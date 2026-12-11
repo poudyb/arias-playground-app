@@ -105,9 +105,7 @@ function createMazeStats() {
   return {
     mazeFriends: 0,
     mazeBoardsMissed: 0,
-    bumps: 0,
-    friendTaps: 0,
-    offTaps: 0
+    bumps: 0
   };
 }
 

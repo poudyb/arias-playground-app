@@ -48,26 +48,29 @@ function walkStraightAt(board) {
   return false;
 }
 
-test('a pattern reads into grass, trees, ponds, a start and the friend', () => {
-  const board = maze.boardFromRows(['.T.', 'K.F', '..P']);
+test('a pattern reads into grass, hedges, ponds, a start and the friend', () => {
+  const board = maze.boardFromRows(['.H.', 'K.F', '..P']);
   assert.strictEqual(board.cols, 3);
   assert.strictEqual(board.rows, 3);
   assert.deepStrictEqual(board.start, { r: 1, c: 0 });
   assert.deepStrictEqual(board.goal, { r: 1, c: 2 });
-  assert.deepStrictEqual(board.cells, [['', 'tree', ''], ['', '', ''], ['', '', 'pond']]);
+  assert.deepStrictEqual(board.cells, [['', 'hedge', ''], ['', '', ''], ['', '', 'pond']]);
   assert.throws(() => maze.boardFromRows(['K.X.F']), 'unknown thing');
   assert.throws(() => maze.boardFromRows(['K..', '.F']), 'ragged rows');
 });
 
 test('a board can be flipped either way and turned on its side', () => {
-  assert.deepStrictEqual(maze.mirrorMazeRows(['K.T', '..F']), ['T.K', 'F..']);
-  assert.deepStrictEqual(maze.flipMazeRows(['K.T', '..F']), ['..F', 'K.T']);
-  assert.deepStrictEqual(maze.transposeMazeRows(['K.T', '..F']), ['K.', '..', 'TF']);
+  assert.deepStrictEqual(maze.mirrorMazeRows(['K.H', '..F']), ['H.K', 'F..']);
+  assert.deepStrictEqual(maze.flipMazeRows(['K.H', '..F']), ['..F', 'K.H']);
+  assert.deepStrictEqual(maze.transposeMazeRows(['K.H', '..F']), ['K.', '..', 'HF']);
 });
 
 test('walking straight at the friend never works on any board', () => {
   everyBoard().forEach(({ rung, rows, board }) => {
-    assert.strictEqual(walkStraightAt(board), false, 'rung ' + rung + ' ' + rows.join('/') + ' can be walked straight');
+    const name = 'rung ' + rung + ' ' + rows.join('/');
+    const tapFriend = maze.mazeWalk(board, maze.mazeCellCenter(board.start), maze.mazeCellCenter(board.goal));
+    assert.ok(tapFriend.result === 'hedge' || tapFriend.result === 'pond', name + ': tapping the friend gets her there');
+    assert.strictEqual(walkStraightAt(board), false, name + ' can be walked straight on the grid');
     const plan = maze.mazePlan(board, board.start);
     assert.ok(plan.taps > manhattan(board.start, board.goal),
       'rung ' + rung + ' ' + rows.join('/') + ' has a straight way that is as short as any');
@@ -83,7 +86,7 @@ test('every board can be finished, and takes a few taps', () => {
   });
 });
 
-test('every board stays sparse: a tree or pond for no more than one tile in six', () => {
+test('every board stays sparse: a hedge or pond for no more than one tile in six', () => {
   everyBoard().forEach(({ rung, rows, board }) => {
     const things = board.cells.flat().filter(Boolean).length;
     assert.ok(things >= 1, 'rung ' + rung + ' ' + rows.join('/') + ' has nothing in the way');
@@ -107,61 +110,82 @@ test('the rungs grow a step at a time: never a smaller garden or a shorter walk'
   }
 });
 
-test('a tap moves her one tile, and a tree, a pond or the edge is a bump in place', () => {
-  const board = maze.boardFromRows(['.T.', 'K.F', 'P..']);
+test('a step on the grid plan is a tile, and a hedge, a pond or the edge stops it', () => {
+  const board = maze.boardFromRows(['.H.', 'K.F', 'P..']);
   assert.deepStrictEqual(maze.mazeMove(board, { r: 1, c: 0 }, 'right'), { pos: { r: 1, c: 1 }, result: 'step' });
   assert.deepStrictEqual(maze.mazeMove(board, { r: 1, c: 0 }, 'left'), { pos: { r: 1, c: 0 }, result: 'edge' });
   assert.deepStrictEqual(maze.mazeMove(board, { r: 1, c: 0 }, 'down'), { pos: { r: 1, c: 0 }, result: 'pond' });
-  assert.deepStrictEqual(maze.mazeMove(board, { r: 1, c: 1 }, 'up'), { pos: { r: 1, c: 1 }, result: 'tree' });
-  assert.deepStrictEqual(maze.mazeMove(board, { r: 0, c: 0 }, 'up'), { pos: { r: 0, c: 0 }, result: 'edge' });
+  assert.deepStrictEqual(maze.mazeMove(board, { r: 1, c: 1 }, 'up'), { pos: { r: 1, c: 1 }, result: 'hedge' });
 });
 
-test('only a tap inside the ring around her counts, toward the side tapped', () => {
-  assert.strictEqual(maze.mazeTapDirection({ x: 0.7, y: 0.1 }), 'right');
-  assert.strictEqual(maze.mazeTapDirection({ x: -0.6, y: -0.2 }), 'left');
-  assert.strictEqual(maze.mazeTapDirection({ x: 0.2, y: -0.8 }), 'up');
-  assert.strictEqual(maze.mazeTapDirection({ x: -0.3, y: 0.5 }), 'down');
-  assert.strictEqual(maze.mazeTapDirection({ x: 0.05, y: 0.05 }), null, 'right on her middle says no side');
-  assert.strictEqual(maze.mazeTapDirection({ x: 1.6, y: 0 }), null, 'outside the ring');
-  assert.strictEqual(maze.mazeTapDirection({ x: 3, y: 2 }), null, 'far away');
+test('a tap walks her straight to the spot, anywhere on the grass, not tile by tile', () => {
+  const board = maze.boardFromRows(['.....', 'K....', '....F']);
+  const from = { x: 0.5, y: 1.5 };
+  const walk = maze.mazeWalk(board, from, { x: 2.37, y: 0.81 });
+  assert.strictEqual(walk.result, 'arrive');
+  assert.ok(maze.mazeDistance(walk.to, { x: 2.37, y: 0.81 }) < 0.01, JSON.stringify(walk.to));
+  assert.strictEqual(maze.mazeWalk(board, from, { x: 0.55, y: 1.52 }).result, 'none', 'a tap on her own feet');
 });
 
-test('a tap on the friend never moves her, even with the friend right beside her', () => {
-  const offsets = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
-  offsets.forEach((friend) => {
-    [0, 0.2, -0.2, 0.3].forEach((jitter) => {
-      const tap = { x: friend.x + (friend.y ? jitter : 0), y: friend.y + (friend.x ? jitter : 0) };
-      assert.strictEqual(maze.mazeTapDirection(tap, friend), null, JSON.stringify({ friend, tap }));
-    });
-    const between = { x: friend.x * 0.4, y: friend.y * 0.4 };
-    assert.ok(maze.mazeTapDirection(between, friend), 'the ring between them still steps toward the friend');
+test('a tap past the edge of the garden takes her to the edge, without a bump', () => {
+  const board = maze.boardFromRows(['K....', '.....', '....F']);
+  const walk = maze.mazeWalk(board, { x: 0.5, y: 0.5 }, { x: -3, y: 0.5 });
+  assert.strictEqual(walk.result, 'arrive');
+  assert.ok(Math.abs(walk.to.x - maze.MAZE_BODY_RADIUS) < 0.01);
+});
+
+test('a hedge or pond on the way stops her right in front of it with a bump', () => {
+  const board = maze.boardFromRows(['.....', 'K.H.F', '..P..']);
+  const hedge = maze.mazeWalk(board, { x: 0.5, y: 1.5 }, { x: 3.5, y: 1.5 });
+  assert.strictEqual(hedge.result, 'hedge');
+  assert.deepStrictEqual(hedge.blocker, { r: 1, c: 2 });
+  assert.ok(Math.abs(hedge.to.x - (2 - maze.MAZE_BODY_RADIUS)) < 0.03, 'stops at the hedge: ' + hedge.to.x);
+  assert.strictEqual(maze.mazeBlockerAt(board, hedge.to), null, 'and is never inside it');
+  const pond = maze.mazeWalk(board, { x: 2.5, y: 0.5 }, { x: 2.5, y: 2.5 });
+  assert.strictEqual(pond.result, 'hedge', 'the hedge comes first going down');
+  assert.strictEqual(maze.mazeWalk(board, { x: 1.5, y: 2.5 }, { x: 4.5, y: 2.5 }).result, 'pond');
+});
+
+test('she stops beside the friend as soon as she reaches them', () => {
+  const board = maze.boardFromRows(['.....', 'K...F', '.....']);
+  const walk = maze.mazeWalk(board, { x: 0.5, y: 1.5 }, { x: 4.5, y: 1.5 });
+  assert.strictEqual(walk.result, 'friend');
+  assert.ok(Math.abs(maze.mazeDistance(walk.to, { x: 4.5, y: 1.5 }) - maze.MAZE_FRIEND_REACH) < 0.03);
+  const past = maze.mazeWalk(board, { x: 0.5, y: 2.2 }, { x: 4.7, y: 2.2 });
+  assert.strictEqual(past.result, 'friend', 'walking past the friend still says hello');
+});
+
+test('the hint is the farthest spot along the way round she can walk straight to', () => {
+  const board = maze.boardFromRows(['...', 'KHF', '...']);
+  const spot = maze.mazeHintSpot(board, maze.mazeCellCenter(board.start));
+  assert.ok(spot.y === 0.5 || spot.y === 2.5, 'goes round above or below: ' + JSON.stringify(spot));
+  assert.strictEqual(spot.x, 0.5, 'a diagonal would clip the hedge');
+  assert.deepStrictEqual(maze.mazeHintSpot(board, { x: 0.5, y: 0.5 }), { x: 2.5, y: 0.5 });
+  assert.deepStrictEqual(maze.mazeHintSpot(board, { x: 2.5, y: 0.5 }), { x: 2.5, y: 1.5 }, 'then the friend');
+});
+
+test('following the hint finishes every board in a few taps, never in one', () => {
+  everyBoard().forEach(({ rung, rows, board }) => {
+    const name = 'rung ' + rung + ' ' + rows.join('/');
+    let at = maze.mazeCellCenter(board.start);
+    let taps = 0;
+    for (; taps < 12; taps++) {
+      const walk = maze.mazeWalk(board, at, maze.mazeHintSpot(board, at));
+      assert.ok(walk.result === 'arrive' || walk.result === 'friend', name + ': the hint led into a ' + walk.result);
+      at = walk.to;
+      if (walk.result === 'friend') break;
+    }
+    assert.ok(taps < 12, name + ' cannot be finished by following the hint');
+    assert.ok(taps >= 1, name + ' is over in one tap');
   });
 });
 
-test('the hint points along the shortest way around', () => {
-  const board = maze.boardFromRows(['...', 'KTF', '...']);
-  const plan = maze.mazePlan(board, board.start);
-  assert.strictEqual(plan.taps, 4);
-  assert.ok(plan.firstDir === 'up' || plan.firstDir === 'down');
-  assert.strictEqual(maze.mazePlan(board, { r: 0, c: 1 }).firstDir, 'right');
-  assert.strictEqual(maze.mazePlan(board, board.goal).taps, 0);
-});
-
-test('a tap counts against her only when it brings her no closer', () => {
-  const board = maze.boardFromRows(['...', 'KTF', '...']);
-  const start = board.start;
-  assert.strictEqual(maze.isMazeTapWasted(board, start, maze.mazeMove(board, start, 'up').pos), false, 'stepping round the tree');
-  assert.strictEqual(maze.isMazeTapWasted(board, start, maze.mazeMove(board, start, 'right').pos), true, 'bumping the tree');
-  assert.strictEqual(maze.isMazeTapWasted(board, start, maze.mazeMove(board, start, 'left').pos), true, 'bumping the edge');
-  assert.strictEqual(maze.isMazeTapWasted(board, { r: 0, c: 1 }, { r: 0, c: 0 }), true, 'walking back');
-});
-
-test('two taps that go nowhere are let go; three make the board a missed one', () => {
+test('two bumps are let go; three make the board a missed one', () => {
   assert.strictEqual(maze.mazeBoardOutcome(0, false), 'clean');
-  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_WASTED_FORGIVEN, false), 'clean');
-  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_WASTED_FORGIVEN + 1, false), 'missed');
+  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_BUMPS_FORGIVEN, false), 'clean');
+  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_BUMPS_FORGIVEN + 1, false), 'missed');
   assert.strictEqual(maze.mazeBoardOutcome(0, true), 'assisted');
-  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_WASTED_FORGIVEN + 1, true), 'missed');
+  assert.strictEqual(maze.mazeBoardOutcome(maze.MAZE_BUMPS_FORGIVEN + 1, true), 'missed');
 });
 
 test('the same board is never dealt twice in a row, and a tall screen gets a tall board', () => {

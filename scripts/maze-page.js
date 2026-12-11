@@ -9,8 +9,9 @@ const MAZE_SESSION_KEY = 'ariaMazeSession';
 const MAZE_LADDER_KEY = 'ariaMazeLadder';
 const PICTURES = GARDEN_PICTURES;
 const CONFETTI_HEX = ['#558b2f', '#9ccc65', '#ffca28', '#e53935', '#1e88e5', '#8e24aa', '#ff9800', '#26c6da'];
-const MOVE_MS = { step: 380, tree: 420, pond: 420, edge: 420 };
-const PIECE_ANIMATIONS = ['is-stepping', 'is-hopping', 'is-bumping', 'is-cheering', 'shake'];
+const BUMP_MS = 420;
+const STEP_SOUND_MS = 340;
+const PIECE_ANIMATIONS = ['is-hopping', 'is-bumping', 'is-cheering'];
 
 let avatar = loadGardenAvatar();
 let board = null;
@@ -19,15 +20,15 @@ let facing = 'right';
 let friend = null;
 let youEl = null;
 let friendEl = null;
-let ringEl = null;
-let spotEl = null;
+let sparkleEl = null;
 let thingEls = {};
 let tile = 0;
 let locked = false;
-let wasted = 0;
+let walk = null;
+let bumps = 0;
 let hinted = false;
 let lastTap = 'none';
-let nowhereStreak = 0;
+let bumpStreak = 0;
 let lastBoardKey = null;
 let lastFriendKey = null;
 let boardSerial = 0;
@@ -36,6 +37,7 @@ let introTimer = null;
 let cheerTimer = null;
 let nextTimer = null;
 let pickerTimer = null;
+let walkFrame = null;
 
 const ladder = createLadderProgression({
   storageKey: MAZE_LADDER_KEY,
@@ -50,17 +52,15 @@ function plural(count, word) {
 
 function renderSummary(boardEl, stats) {
   const body = createIntroBody(stats.mazeFriends === 0
-    ? 'Tap next to you to walk to a friend!'
+    ? 'Tap the grass to walk to a friend!'
     : 'You walked to ' + plural(stats.mazeFriends, 'friend') + '!');
   // For the grown-up: how the boards change, which she is never told.
   appendBodyNote(body, 'Now on boards with ' + MAZE_LEVELS[ladder.getRung()].about + '. ' +
-    'Two tidy boards in a row move her up, where no more than two taps went nowhere; two messy boards in a row move her back' +
+    'She walks in a straight line to wherever she taps, and stops with a bump at a hedge or pond in the way' +
+    (stats.bumps ? ' (' + plural(stats.bumps, 'bump') + ' today)' : '') + '. ' +
+    'Two tidy boards in a row move her up, where she bumped no more than twice; two messy boards in a row move her back' +
     (stats.mazeBoardsMissed ? ' (' + stats.mazeBoardsMissed + ' messy today)' : '') + '. ' +
-    'A bump into a tree, a pond or the edge, a step back, and a tap on the friend each count as a tap that went nowhere' +
-    (stats.friendTaps ? ' (' + plural(stats.friendTaps, 'friend tap') + ' today)' : '') + '. ' +
-    'A tap away from her moves nothing and counts for nothing' +
-    (stats.offTaps ? ' (' + stats.offTaps + ' today)' : '') + '. ' +
-    'A board she finishes only after the hint shows leaves her where she is.');
+    'A board she finishes only after the sparkle hint shows leaves her where she is.');
   appendScoreSection(boardEl, { icon: '🌳', title: 'Garden Maze', body: body });
   cancelSpeech();
 }
@@ -81,11 +81,11 @@ setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 const hint = createHintNudge({
   onFlash: function(speak) {
     hinted = true;
-    showSpot();
-    if (speak) speakText('Tap next to you!', { rate: 0.9 });
+    showSparkle();
+    if (speak) speakText('Tap the sparkle!', { rate: 0.9 });
   },
   isActive: function() {
-    return board != null && !locked && pickerEl.hidden && !session.isSessionEnded();
+    return board != null && !locked && walk == null && pickerEl.hidden && !session.isSessionEnded();
   }
 });
 
@@ -93,6 +93,9 @@ function clearMazeTimers() {
   [moveTimer, introTimer, cheerTimer, nextTimer, pickerTimer].forEach(function(timer) {
     if (timer != null) clearTimeout(timer);
   });
+  if (walkFrame != null) cancelAnimationFrame(walkFrame);
+  walkFrame = null;
+  walk = null;
   moveTimer = null;
   introTimer = null;
   cheerTimer = null;
@@ -114,18 +117,58 @@ function placeAt(el, at) {
   el.style.setProperty('--c', String(at.c));
 }
 
+function placePoint(el, point) {
+  el.style.setProperty('--x', point.x.toFixed(4));
+  el.style.setProperty('--y', point.y.toFixed(4));
+}
+
+function thingAt(r, c) {
+  return r >= 0 && r < board.rows && c >= 0 && c < board.cols ? board.cells[r][c] : '';
+}
+
+// A hedge tile reaches into a hedge beside it, so two or more in a row grow
+// into one long clipped hedge instead of a row of bushes.
 function addThing(thing, at) {
   const el = document.createElement('div');
   el.className = 'maze-thing maze-' + thing;
   el.setAttribute('aria-hidden', 'true');
   placeAt(el, at);
-  if (thing === 'tree') {
-    const crown = document.createElement('span');
-    crown.className = 'maze-tree__crown';
-    el.appendChild(crown);
+  if (thing === 'hedge') {
+    [['up', -1, 0], ['down', 1, 0], ['left', 0, -1], ['right', 0, 1]].forEach(function(side) {
+      if (thingAt(at.r + side[1], at.c + side[2]) === 'hedge') el.classList.add('joins-' + side[0]);
+    });
+    const top = document.createElement('span');
+    top.className = 'maze-hedge__top';
+    el.appendChild(top);
+  } else if (thing === 'pond') {
+    const pad = document.createElement('span');
+    pad.className = 'maze-pond__pad';
+    el.appendChild(pad);
   }
   fieldEl.appendChild(el);
   thingEls[at.r + ',' + at.c] = el;
+}
+
+// A few daisies on the open grass, so the garden doesn't read as a board of
+// squares. They are flat and small, and nothing to walk round.
+function addFlowers() {
+  const open = [];
+  board.cells.forEach(function(row, r) {
+    row.forEach(function(thing, c) {
+      if (thing || (r === board.start.r && c === board.start.c) || (r === board.goal.r && c === board.goal.c)) return;
+      if (thingAt(r - 1, c) || thingAt(r + 1, c) || thingAt(r, c - 1) || thingAt(r, c + 1)) return;
+      open.push({ r: r, c: c });
+    });
+  });
+  const count = Math.min(open.length, Math.round(board.rows * board.cols / 7));
+  for (let i = 0; i < count; i++) {
+    const cell = open.splice(Math.floor(Math.random() * open.length), 1)[0];
+    const flower = document.createElement('span');
+    flower.className = 'maze-flower' + (Math.random() < 0.4 ? ' maze-flower--pink' : '');
+    flower.setAttribute('aria-hidden', 'true');
+    placePoint(flower, { x: cell.c + 0.2 + Math.random() * 0.6, y: cell.r + 0.2 + Math.random() * 0.6 });
+    fieldEl.appendChild(flower);
+  }
 }
 
 function makePiece(picture, className, label) {
@@ -145,31 +188,30 @@ function makePiece(picture, className, label) {
   return piece;
 }
 
+// Whoever stands lower on the screen is nearer, so is drawn in front.
 function placeYou() {
-  placeAt(youEl, pos);
-  placeAt(ringEl, pos);
+  placePoint(youEl, pos);
   youEl.style.setProperty('--flip', facing === 'left' ? '-1' : '1');
+  youEl.style.zIndex = pos.y >= board.goal.r + 0.5 ? '5' : '3';
 }
 
 function renderBoard() {
   fieldEl.innerHTML = '';
   thingEls = {};
+  addFlowers();
   board.cells.forEach(function(row, r) {
     row.forEach(function(thing, c) {
       if (thing) addThing(thing, { r: r, c: c });
     });
   });
 
-  ringEl = document.createElement('div');
-  ringEl.className = 'maze-ring';
-  ringEl.setAttribute('aria-hidden', 'true');
-  spotEl = document.createElement('span');
-  spotEl.className = 'maze-ring__spot';
-  ringEl.appendChild(spotEl);
-  fieldEl.appendChild(ringEl);
+  sparkleEl = document.createElement('div');
+  sparkleEl.className = 'maze-sparkle';
+  sparkleEl.setAttribute('aria-hidden', 'true');
+  fieldEl.appendChild(sparkleEl);
 
   friendEl = makePiece(friend, 'maze-piece--friend', friend.key);
-  placeAt(friendEl, board.goal);
+  placePoint(friendEl, mazeCellCenter(board.goal));
   friendEl.style.setProperty('--flip', friend.facesFront || board.goal.c >= board.start.c ? '-1' : '1');
 
   youEl = makePiece(avatar, 'maze-piece--you', 'You, the ' + avatar.name);
@@ -190,17 +232,16 @@ function replayClass(el, className) {
   el.classList.add(className);
 }
 
-// The ring breathes once to say "tap here, by me".
-function pulseRing() {
-  if (ringEl) replayClass(ringEl, 'is-pulsing');
+// The hint: a sparkle on the grass at a good spot to tap next.
+function showSparkle() {
+  const spot = mazeHintSpot(board, pos);
+  if (!spot) return;
+  placePoint(sparkleEl, spot);
+  replayClass(sparkleEl, 'is-glowing');
 }
 
-// The hint: a glow on the side of the ring that leads the shortest way round.
-function showSpot() {
-  const dir = mazePlan(board, pos).firstDir;
-  if (!dir) return;
-  spotEl.dataset.dir = dir;
-  replayClass(spotEl, 'is-glowing');
+function hideSparkle() {
+  if (sparkleEl) sparkleEl.classList.remove('is-glowing');
 }
 
 function sayIntro(line, greet) {
@@ -208,7 +249,6 @@ function sayIntro(line, greet) {
   introTimer = window.setTimeout(function() {
     introTimer = null;
     if (session.isSessionEnded()) return;
-    pulseRing();
     if (greet) {
       playPieceAnimation(youEl, 'is-hopping');
       speakText("That's you!", { rate: 0.9 });
@@ -234,12 +274,12 @@ function dealMazeBoard(greet) {
   lastBoardKey = board.key;
   friend = pickGardenFriend(avatar, lastFriendKey);
   lastFriendKey = friend.key;
-  pos = board.start;
+  pos = mazeCellCenter(board.start);
   facing = board.goal.c < board.start.c ? 'left' : 'right';
-  wasted = 0;
+  bumps = 0;
   hinted = false;
   lastTap = 'none';
-  nowhereStreak = 0;
+  bumpStreak = 0;
   locked = false;
   renderBoard();
   sayIntro('Walk to the ' + friend.key + '!', greet);
@@ -263,8 +303,8 @@ function spawnFriendConfetti() {
 function finishMazeBoard() {
   locked = true;
   hint.stop();
-  ringEl.classList.add('is-gone');
-  const outcome = mazeBoardOutcome(wasted, hinted);
+  hideSparkle();
+  const outcome = mazeBoardOutcome(bumps, hinted);
   ladder.recordRound(outcome);
   session.mutateStats(function(stats) {
     stats.mazeFriends += 1;
@@ -287,35 +327,27 @@ function finishMazeBoard() {
   }, 2600);
 }
 
-// Arriving on the friend's tile, the two stand side by side instead of on
-// top of each other, each leaning away along the way she came in.
-function standBeside(dir) {
-  const away = { up: [0, 1], down: [0, -1], left: [1, 0], right: [-1, 0] }[dir];
-  youEl.style.setProperty('--nudge-x', (away[0] * 0.24) + '');
-  youEl.style.setProperty('--nudge-y', (away[1] * 0.18) + '');
-  friendEl.style.setProperty('--nudge-x', (-away[0] * 0.2) + '');
-  friendEl.style.setProperty('--nudge-y', (-away[1] * 0.14) + '');
-}
-
-function bumpInto(result, dir) {
-  youEl.dataset.dir = dir;
+// She leans into whatever stopped her, and it rustles or ripples.
+function bumpInto(result, dx, dy, blocker) {
+  const length = Math.hypot(dx, dy) || 1;
+  youEl.style.setProperty('--bx', (dx / length).toFixed(3));
+  youEl.style.setProperty('--by', (dy / length).toFixed(3));
   playPieceAnimation(youEl, 'is-bumping');
   audio.playBump();
-  if (result === 'edge') return;
-  const step = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[dir];
-  const thingEl = thingEls[(pos.r + step[0]) + ',' + (pos.c + step[1])];
+  const thingEl = blocker && thingEls[blocker.r + ',' + blocker.c];
   if (thingEl) replayClass(thingEl, 'is-bumped');
 }
 
-// She is trying something: the voice stops, and the spoken hint waits again.
-function noteTap(wentNowhere) {
-  if (wentNowhere) {
-    wasted += 1;
-    nowhereStreak += 1;
+// A walk ended. A bump counts against the board; a walk that got somewhere
+// lets the spoken hint wait longer.
+function noteWalk(bumped) {
+  if (bumped) {
+    bumps += 1;
+    bumpStreak += 1;
     lastTap = 'nowhere';
-    if (nowhereStreak >= MAZE_STUCK_TAPS) showSpot();
+    if (bumpStreak >= MAZE_STUCK_BUMPS) showSparkle();
   } else {
-    nowhereStreak = 0;
+    bumpStreak = 0;
     lastTap = 'progress';
   }
   hint.reset(mazeHintWaitMs(lastTap));
@@ -330,82 +362,102 @@ function canTap() {
   return board != null && !locked && pickerEl.hidden && !session.isSessionEnded();
 }
 
-function showTapMark(x, y) {
+function showTapMark(point) {
   const mark = document.createElement('span');
   mark.className = 'maze-tap-mark';
-  mark.style.left = x + 'px';
-  mark.style.top = y + 'px';
+  placePoint(mark, point);
   mark.setAttribute('aria-hidden', 'true');
   fieldEl.appendChild(mark);
   window.setTimeout(function() { mark.remove(); }, 500);
 }
 
-function step(dir) {
-  quietForHerTap();
-  const before = pos;
-  const moved = mazeMove(board, pos, dir);
-  const wentNowhere = isMazeTapWasted(board, before, moved.pos);
-  if (dir === 'left' || dir === 'right') facing = dir;
+function endWalk() {
+  const done = walk;
+  walk = null;
+  walkFrame = null;
+  pos = done.to;
+  youEl.classList.remove('is-walking');
+  placeYou();
 
-  if (moved.result === 'step') {
-    pos = moved.pos;
+  if (done.result === 'friend') {
+    facing = board.goal.c + 0.5 < pos.x ? 'left' : 'right';
     placeYou();
-    playPieceAnimation(youEl, 'is-stepping');
-    audio.playStep();
-  } else {
-    placeYou();
-    bumpInto(moved.result, dir);
-    session.mutateStats(function(stats) { stats.bumps += 1; });
+    finishMazeBoard();
+    return;
   }
-
-  const reached = moved.pos.r === board.goal.r && moved.pos.c === board.goal.c;
-  if (reached) standBeside(dir);
-  else noteTap(wentNowhere);
-
+  if (done.result === 'arrive') {
+    noteWalk(false);
+    return;
+  }
+  bumpInto(done.result, done.dx, done.dy, done.blocker);
+  session.mutateStats(function(stats) { stats.bumps += 1; });
+  noteWalk(true);
   const serial = boardSerial;
   locked = true;
   moveTimer = window.setTimeout(function() {
     moveTimer = null;
-    if (serial !== boardSerial) return;
-    if (reached) finishMazeBoard();
-    else locked = false;
-  }, MOVE_MS[moved.result]);
+    if (serial === boardSerial) locked = false;
+  }, BUMP_MS);
 }
 
-function onFriendTap() {
-  quietForHerTap();
-  session.mutateStats(function(stats) { stats.friendTaps += 1; });
-  playPieceAnimation(friendEl, 'shake');
-  audio.playSoftTone();
-  pulseRing();
-  noteTap(true);
+function walkTick(now) {
+  if (!walk) return;
+  const t = Math.min(1, (now - walk.startedAt) / walk.ms);
+  pos = { x: walk.from.x + (walk.to.x - walk.from.x) * t, y: walk.from.y + (walk.to.y - walk.from.y) * t };
+  placeYou();
+  if (now - walk.soundAt >= STEP_SOUND_MS) {
+    walk.soundAt = now;
+    audio.playStep();
+  }
+  if (t >= 1) {
+    endWalk();
+    return;
+  }
+  walkFrame = requestAnimationFrame(walkTick);
+}
+
+// She sets off in a straight line toward the spot. A new tap while she is
+// walking turns her toward the new spot from wherever she has got to.
+function walkToward(target) {
+  haltWalk();
+  const planned = mazeWalk(board, pos, target);
+  if (planned.result === 'none') return;
+  const dx = target.x - pos.x;
+  const dy = target.y - pos.y;
+  if (Math.abs(dx) > 0.05) facing = dx < 0 ? 'left' : 'right';
+  hint.stop();
+  hideSparkle();
+  const now = performance.now();
+  walk = {
+    from: pos,
+    to: planned.to,
+    result: planned.result,
+    blocker: planned.blocker,
+    dx: dx,
+    dy: dy,
+    startedAt: now,
+    soundAt: now - STEP_SOUND_MS,
+    ms: (mazeDistance(pos, planned.to) / MAZE_WALK_SPEED) * 1000
+  };
+  PIECE_ANIMATIONS.forEach(function(name) { youEl.classList.remove(name); });
+  youEl.classList.add('is-walking');
+  if (walk.ms < 16) {
+    endWalk();
+    return;
+  }
+  walkFrame = requestAnimationFrame(walkTick);
 }
 
 function onStageTap(event) {
   if (!canTap()) return;
+  quietForHerTap();
   const fieldRect = fieldEl.getBoundingClientRect();
-  const x = event.clientX - fieldRect.left;
-  const y = event.clientY - fieldRect.top;
-  const offset = { x: x / tile - (pos.c + 0.5), y: y / tile - (pos.r + 0.5) };
-  const friendOffset = { x: board.goal.c - pos.c, y: board.goal.r - pos.r };
-  if (event.target.closest('.maze-piece--friend')) {
-    onFriendTap();
-    return;
-  }
-  const dir = mazeTapDirection(offset, friendOffset);
-  if (dir) {
-    showTapMark(x, y);
-    step(dir);
-    return;
-  }
-  if (Math.hypot(offset.x - friendOffset.x, offset.y - friendOffset.y) <= MAZE_FRIEND_RADIUS) {
-    onFriendTap();
-    return;
-  }
-  // Away from her: nothing moves, and the ring breathes to show where to tap.
-  session.mutateStats(function(stats) { stats.offTaps += 1; });
-  pulseRing();
-  hint.poke();
+  const point = {
+    x: (event.clientX - fieldRect.left) / tile,
+    y: (event.clientY - fieldRect.top) / tile
+  };
+  showTapMark(mazeClampPoint(board, point));
+  walkToward(point);
 }
 
 function renderPickerCards() {
@@ -428,7 +480,16 @@ function renderPickerCards() {
   });
 }
 
+// She stops where she is, partway or not.
+function haltWalk() {
+  if (walkFrame != null) cancelAnimationFrame(walkFrame);
+  walkFrame = null;
+  walk = null;
+  if (youEl) youEl.classList.remove('is-walking');
+}
+
 function openPicker() {
+  haltWalk();
   hint.stop();
   dropIntro();
   renderPickerCards();

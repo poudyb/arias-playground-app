@@ -1,30 +1,34 @@
 // Garden Maze's rules, kept apart from the page so they can be tested.
 //
-// The garden is seen from above: a grid of grass tiles with a few trees and
-// ponds that never move. Her character stands on one tile and a friend on
-// another. She moves only by tapping inside the soft ring around her, one tile
-// per tap, toward the side of the ring she tapped. A tap anywhere else does
-// nothing, and a tap on the friend never moves her, even when the friend is
-// standing right beside her: getting there is the whole lesson.
+// The garden is seen from above, with a few clipped hedges and ponds that
+// never move. Her character stands somewhere on the grass and a friend
+// somewhere else. She walks by tapping the grass: she sets off in a straight
+// line toward the spot she tapped and keeps going until she gets there. She
+// never finds her own way round. If a hedge or a pond is on the line, she
+// walks up to it, bumps, and stops there. So tapping the friend only works
+// once nothing is in the way, and getting round is the whole lesson.
 //
-// Every board puts a tree or a pond across the straight way, so walking
-// straight at the friend never works and she has to go round. A test checks
+// The layout is still written on a grid, which keeps the boards easy to write
+// and test, but she isn't held to it: she can stop anywhere on the grass.
+//
+// Every board puts a hedge or a pond across the straight line from her to
+// the friend, so tapping the friend from the start never works. A test checks
 // every board, flipped and turned, for that.
 //
 // A board is written as rows of characters, top to bottom:
 //
 //   K  where she starts     .  grass
-//   F  the friend           T  a tree
+//   F  the friend           H  a hedge
 //                           P  a pond
 
 const MAZE_DIRECTIONS = ['up', 'down', 'left', 'right'];
 
 const MAZE_LEVELS = [
-  { about: 'one tree between her and the friend, a short walk round',
+  { about: 'a short hedge between her and the friend, a short walk round',
     patterns: [
-      ['.....', '.KTF.', '.....'],
-      ['.....', 'K.TF.', '.....'],
-      ['.....', '.KT.F', '.....']
+      ['..H..', '.KH.F', '.....'],
+      ['.....', 'K.H.F', '..H..'],
+      ['..H..', '.KHF.', '.....']
     ] },
   { about: 'a pond in the way and a longer walk',
     patterns: [
@@ -32,33 +36,33 @@ const MAZE_LEVELS = [
       ['......', '.K.P.F', '......'],
       ['......', 'K.P..F', '......']
     ] },
-  { about: 'one tree or pond along the edge, so only one way round',
+  { about: 'a hedge or pond along the edge, so only one way round',
     patterns: [
-      ['K..T..F', '.......', '.......'],
+      ['K..H..F', '...H...', '.......'],
       ['.K..P.F', '.......', '.......'],
-      ['K...T.F', '.......', '.......']
+      ['K...H.F', '....H..', '.......']
     ] },
-  { about: 'two in a row across the way, a longer way round',
+  { about: 'a long hedge or a hedge and a pond across the way, a longer way round',
     patterns: [
-      ['.......', 'K..T..F', '...T...', '.......'],
-      ['K..T..F', '...P...', '.......', '.......'],
-      ['.......', '.K.T..F', '...P...', '.......']
+      ['...H...', 'K..H..F', '...H...', '.......'],
+      ['K..H..F', '...H...', '...P...', '.......'],
+      ['...H...', '.K.H..F', '...P...', '.......']
     ] },
-  { about: 'the friend tucked behind a tree and a pond, reached from the far side',
+  { about: 'the friend tucked behind a hedge and a pond, reached from the far side',
     patterns: [
-      ['....TF.', '.....P.', '.......', 'K......'],
-      ['.......', 'K.....P', '.....TF', '.......'],
-      ['.......', '..FT...', '..P....', '......K']
+      ['K...HF.', '....HP.', '....H..', '.......'],
+      ['..H...K', '..FH...', '..P....', '.......'],
+      ['......K', '.......', '.PH....', '.FH....']
     ] },
-  { about: 'a bigger garden, the friend tucked away and one more tree on the way',
+  { about: 'a bigger garden, the friend tucked away and one more hedge on the way',
     patterns: [
-      ['........', '......TF', '...T...P', '........', 'K.......'],
-      ['K.......', '...P....', '........', '......P.', '.....TF.'],
-      ['.......K', '........', 'P....T..', 'FT......', '........']
+      ['........', '......HF', '...H..HP', '...H....', 'K.......'],
+      ['K.......', '...P....', '...H....', '...H..P.', '.....HF.'],
+      ['.......K', '........', 'P....H..', 'FH...H..', '........']
     ] }
 ];
 
-const MAZE_THINGS = { '.': '', K: '', F: '', T: 'tree', P: 'pond' };
+const MAZE_THINGS = { '.': '', K: '', F: '', H: 'hedge', P: 'pond' };
 
 const MAZE_STEPS = {
   up: { r: -1, c: 0 },
@@ -67,20 +71,23 @@ const MAZE_STEPS = {
   right: { r: 0, c: 1 }
 };
 
-// The ring is measured in tiles from the middle of her tile. It reaches about
-// halfway into the tiles beside her; a tap right on her middle names no side.
-const MAZE_RING_RADIUS = 1.05;
-const MAZE_RING_HOLE = 0.15;
-// A tap this close to the friend is a tap on the friend, never a step.
-const MAZE_FRIEND_RADIUS = 0.45;
+// Sizes and speeds are in tiles. Her feet take up a circle this wide around
+// the point she stands on; she stops when that circle touches a hedge or pond.
+const MAZE_BODY_RADIUS = 0.3;
+// Close enough to the friend to say hello: she stops right beside them.
+const MAZE_FRIEND_REACH = 0.85;
+const MAZE_WALK_SPEED = 2.4;
+// A tap this close to her own feet is not a walk anywhere.
+const MAZE_TAP_DEADZONE = 0.15;
+const MAZE_WALK_STEP = 0.02;
 
-// Taps that don't bring her closer are let go twice a board: bumping into a
-// tree is how she finds it, so the first bump or two must not hold her back.
-const MAZE_WASTED_FORGIVEN = 2;
+// Bumps are let go twice a board: walking into a hedge is how she finds it,
+// so the first bump or two must not hold her back.
+const MAZE_BUMPS_FORGIVEN = 2;
 
-// Taps in a row that go nowhere before the helpful side of the ring glows,
-// silently: she is stuck but still trying, so she gets a look, not a voice.
-const MAZE_STUCK_TAPS = 2;
+// Bumps in a row before a sparkle shows a good spot to tap, silently: she is
+// stuck but still trying, so she gets a look, not a voice.
+const MAZE_STUCK_BUMPS = 2;
 
 function boardFromRows(rows) {
   const cols = rows[0].length;
@@ -142,12 +149,8 @@ function samePlace(a, b) {
   return a.r === b.r && a.c === b.c;
 }
 
-// What one tap toward `dir` does. `result` is what the page shows:
-//
-//   step  - walked one tile
-//   tree  - walked into a tree; she stays
-//   pond  - walked into a pond; she stays
-//   edge  - walked into the end of the garden; she stays
+// One tile on the grid toward `dir`, for planning the way round (the hint and
+// the tests). `result` is step, hedge, pond or edge.
 function mazeMove(board, pos, dir) {
   const step = MAZE_STEPS[dir];
   if (!step) throw new Error('Unknown maze direction: ' + dir);
@@ -185,24 +188,111 @@ function mazePlan(board, pos) {
   return { taps: Infinity, firstDir: null };
 }
 
-function isMazeTapWasted(board, before, after) {
-  return mazePlan(board, after).taps >= mazePlan(board, before).taps;
+// The tiles of a shortest way from `from` to the friend, both ends included,
+// or null when there is no way there.
+function mazeCellPath(board, from) {
+  const parent = {};
+  const key = function(cell) { return cell.r + ',' + cell.c; };
+  parent[key(from)] = null;
+  let frontier = [from];
+  while (frontier.length > 0) {
+    const next = [];
+    for (const cell of frontier) {
+      if (samePlace(cell, board.goal)) {
+        const path = [];
+        for (let at = cell; at; at = parent[key(at)]) path.unshift(at);
+        return path;
+      }
+      for (const dir of MAZE_DIRECTIONS) {
+        const moved = mazeMove(board, cell, dir);
+        if (moved.result !== 'step' || key(moved.pos) in parent) continue;
+        parent[key(moved.pos)] = cell;
+        next.push(moved.pos);
+      }
+    }
+    frontier = next;
+  }
+  return null;
 }
 
-// Which way a tap steers her. `tap` and `friend` are offsets from the middle
-// of her tile, in tiles, with y growing downward. A tap on the friend, a tap
-// on her middle, and a tap outside the ring all give null: nothing moves.
-function mazeTapDirection(tap, friend) {
-  if (friend && Math.hypot(tap.x - friend.x, tap.y - friend.y) <= MAZE_FRIEND_RADIUS) return null;
-  const reach = Math.hypot(tap.x, tap.y);
-  if (reach < MAZE_RING_HOLE || reach > MAZE_RING_RADIUS) return null;
-  if (Math.abs(tap.x) >= Math.abs(tap.y)) return tap.x < 0 ? 'left' : 'right';
-  return tap.y < 0 ? 'up' : 'down';
+// Points are { x, y } in tiles from the garden's top left corner, so the
+// middle of tile (r, c) is (c + 0.5, r + 0.5).
+function mazeCellCenter(cell) {
+  return { x: cell.c + 0.5, y: cell.r + 0.5 };
+}
+
+function mazeDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+// The nearest spot to `p` she can stand on without her feet leaving the grass.
+function mazeClampPoint(board, p) {
+  const R = MAZE_BODY_RADIUS;
+  return {
+    x: Math.min(Math.max(p.x, R), board.cols - R),
+    y: Math.min(Math.max(p.y, R), board.rows - R)
+  };
+}
+
+// The hedge or pond her feet would touch standing at `p`, or null.
+function mazeBlockerAt(board, p) {
+  const R = MAZE_BODY_RADIUS;
+  for (let r = Math.max(0, Math.floor(p.y - R)); r <= Math.min(board.rows - 1, Math.floor(p.y + R)); r++) {
+    for (let c = Math.max(0, Math.floor(p.x - R)); c <= Math.min(board.cols - 1, Math.floor(p.x + R)); c++) {
+      const thing = board.cells[r][c];
+      if (!thing) continue;
+      const nearX = Math.min(Math.max(p.x, c), c + 1);
+      const nearY = Math.min(Math.max(p.y, r), r + 1);
+      if (Math.hypot(p.x - nearX, p.y - nearY) < R) return { r: r, c: c, thing: thing };
+    }
+  }
+  return null;
+}
+
+// What one tap does: she walks in a straight line from `from` toward
+// `target` and stops at `to`. `result` is what the page shows:
+//
+//   arrive  - she got to the spot tapped (or as near as the grass goes)
+//   friend  - she came up beside the friend on the way: the board is done
+//   hedge   - she walked up to a hedge and bumped; `blocker` is its tile
+//   pond    - the same, at a pond
+//   none    - the tap was on her own feet, so she doesn't go anywhere
+function mazeWalk(board, from, target) {
+  const goal = mazeCellCenter(board.goal);
+  const to = mazeClampPoint(board, target);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (length < MAZE_TAP_DEADZONE) return { to: from, result: 'none', blocker: null };
+  const steps = Math.ceil(length / MAZE_WALK_STEP);
+  let last = from;
+  for (let i = 1; i <= steps; i++) {
+    const p = { x: from.x + dx * i / steps, y: from.y + dy * i / steps };
+    const blocker = mazeBlockerAt(board, p);
+    if (blocker) return { to: last, result: blocker.thing, blocker: { r: blocker.r, c: blocker.c } };
+    last = p;
+    if (mazeDistance(p, goal) <= MAZE_FRIEND_REACH) return { to: p, result: 'friend', blocker: null };
+  }
+  return { to: last, result: 'arrive', blocker: null };
+}
+
+// The hint: a good spot to tap next. It is the farthest tile along a shortest
+// way round that she can walk straight to from where she stands, which is the
+// friend once nothing is in the way.
+function mazeHintSpot(board, from) {
+  const path = mazeCellPath(board, { r: Math.floor(from.y), c: Math.floor(from.x) });
+  if (!path) return null;
+  for (let i = path.length - 1; i >= 1; i--) {
+    const spot = mazeCellCenter(path[i]);
+    const result = mazeWalk(board, from, spot).result;
+    if (result === 'arrive' || result === 'friend') return spot;
+  }
+  return path.length > 1 ? mazeCellCenter(path[1]) : mazeCellCenter(board.goal);
 }
 
 // A voice while she is tapping reads to her as "that was wrong", so a hint
 // only speaks once she has stopped: the wait runs from her last tap, and is
-// longest when that tap was getting her there. `lastTap` is 'none' on a
+// longest when that tap took her somewhere without a bump. `lastTap` is 'none' on a
 // fresh board.
 function mazeHintWaitMs(lastTap) {
   switch (lastTap) {
@@ -216,10 +306,10 @@ function mazeHintWaitMs(lastTap) {
   }
 }
 
-// How a finished board went: missed when more taps went nowhere than the two
+// How a finished board went: missed when she bumped more often than the two
 // forgiven, assisted when she only got there once the hint was showing.
-function mazeBoardOutcome(wasted, hinted) {
-  if (wasted > MAZE_WASTED_FORGIVEN) return 'missed';
+function mazeBoardOutcome(bumps, hinted) {
+  if (bumps > MAZE_BUMPS_FORGIVEN) return 'missed';
   if (hinted) return 'assisted';
   return 'clean';
 }
@@ -229,11 +319,11 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MAZE_DIRECTIONS,
     MAZE_LEVELS,
-    MAZE_RING_RADIUS,
-    MAZE_RING_HOLE,
-    MAZE_FRIEND_RADIUS,
-    MAZE_WASTED_FORGIVEN,
-    MAZE_STUCK_TAPS,
+    MAZE_BODY_RADIUS,
+    MAZE_FRIEND_REACH,
+    MAZE_WALK_SPEED,
+    MAZE_BUMPS_FORGIVEN,
+    MAZE_STUCK_BUMPS,
     boardFromRows,
     mirrorMazeRows,
     flipMazeRows,
@@ -242,8 +332,13 @@ if (typeof module !== 'undefined' && module.exports) {
     buildMazeBoard,
     mazeMove,
     mazePlan,
-    isMazeTapWasted,
-    mazeTapDirection,
+    mazeCellPath,
+    mazeCellCenter,
+    mazeDistance,
+    mazeClampPoint,
+    mazeBlockerAt,
+    mazeWalk,
+    mazeHintSpot,
     mazeHintWaitMs,
     mazeBoardOutcome
   };
