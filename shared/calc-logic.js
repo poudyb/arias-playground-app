@@ -1,62 +1,46 @@
-// The calculator's rules, kept apart from the page so they can be unit-tested.
-//
-// A real calculator does whatever it is told, and most of what a small child
-// tells it turns into something she can't read: a minus pressed first makes a
-// negative number, 3 - 5 makes another one, 5 then 3 makes fifty-three, and
-// pressing = again repeats the last sum. This one only ever does one thing — a
-// number, plus or minus, a number, equals — and at every step only the keys
-// for that step are lit. Everything else is switched off (and drawn greyed
-// out) rather than left to do something surprising.
-//
-//   start  - nothing typed           numbers on
-//   first  - "3"                     + and - on, nothing else: no second
-//                                    number, and no swapping the first one
-//   op     - "3 +"                   numbers on (for minus, only those under 3)
-//                                    — no swapping the operator either
-//   second - "3 + 4"                 only = on
-//   done   - "3 + 4 = 7"             numbers on, starting a fresh sum; + and -,
-//                                    carrying on from 7; and in Free Play C,
-//                                    which just wipes the screen (Quiz has no
-//                                    C: it moves on by itself)
-//
-// Every press counts and nothing can be undone. Pressing number after number,
-// each replacing the last, was a game of its own that never got to a sum. =
-// is the one key lit once a sum is whole, so it's a step she goes through
-// rather than one she has to know about; and it's lit only there, so there's
-// no pressing it again to repeat the sum.
-//
-// Carrying on is what a real calculator does with a plus after the answer, and
-// she reached for it: in front of "3 + 4 = 7" she pressed minus, then plus.
-// The answer becomes the first number of the next sum, so a first number can
-// be anything up to 18, though every key she presses is still 1 to 9.
-//
-// Every answer is 1 to 18: that is what the dots can show and as far as her
-// number words go. There is no 0. Zero is a concept for later, and minus never
-// goes to zero either: 5 - 5 is off.
-//
-// C is only ever on once a sum is finished. The old C was on all the time: it
-// was the key she pressed most, and it only ever took her backwards. Without
-// one, a number pressed after the answer started the next sum, but sitting in
-// front of "3 + 4 = 7" with plus and minus grey she didn't always see that,
-// and tried minus, then plus. So the finished sum has a C, glowing as the next
-// step the way = does, but a number still works too: she was used to that,
-// and it's no less a way on. C means "next sum", never "undo".
-
 const CALC_DIGIT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const CALC_OP_KEYS = ['+', '-'];
 const CALC_CLEAR_KEY = 'C';
 const CALC_KEYS = CALC_DIGIT_KEYS.concat(CALC_OP_KEYS, ['=', CALC_CLEAR_KEY]);
 
-// Free Play: everything a single-digit sum can use, and C to move on from the
-// answer. Quiz's rules (makeRules) have no `clear`: it wipes the screen itself.
-const FREE_RULES = { ops: ['+', '-'], clear: true };
-
-const CALC_NUMBER_WORDS = [
+const CALC_UNDER_TWENTY_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
   'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
-  'seventeen', 'eighteen'
+  'seventeen', 'eighteen', 'nineteen'
 ];
-const CALC_MAX_RESULT = CALC_NUMBER_WORDS.length - 1;
+const CALC_TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const CALC_MAX_RESULT = 100;
+
+function calcNumberWord(n) {
+  if (n === 100) return 'one hundred';
+  if (n < CALC_UNDER_TWENTY_WORDS.length) return CALC_UNDER_TWENTY_WORDS[n];
+  const ones = n % 10;
+  const tens = CALC_TENS_WORDS[Math.floor(n / 10)];
+  return ones === 0 ? tens : tens + '-' + CALC_UNDER_TWENTY_WORDS[ones];
+}
+
+const CALC_NUMBER_WORDS = [];
+for (let n = 0; n <= CALC_MAX_RESULT; n++) CALC_NUMBER_WORDS.push(calcNumberWord(n));
+
+// Free Play: everything a single-digit sum can use, and C to move on from the
+// answer. Quiz's rules (makeRules) have no `clear`: it wipes the screen itself.
+const FREE_RULES = { ops: ['+', '-'], clear: true, lowest: 0, highest: CALC_MAX_RESULT };
+
+const CALC_DOT_ROWS_MAX = 18;
+
+function usesTenFrames(n) {
+  return n > CALC_DOT_ROWS_MAX;
+}
+
+function tenFrameCount(n) {
+  return Math.ceil(n / 10);
+}
+
+const TEN_FRAMES_IN_ONE_COLUMN = 5;
+
+function tenFrameColumns(n) {
+  return tenFrameCount(n) <= TEN_FRAMES_IN_ONE_COLUMN ? 1 : 2;
+}
 
 function emptyCalc() {
   return { a: null, op: null, b: null, result: null };
@@ -83,12 +67,13 @@ function opAllowed(op, rules) {
   return !rules.ops || rules.ops.indexOf(op) !== -1;
 }
 
-// Whether a sum may come out at `result`: 1 to 18, and in a Quiz round that
-// can only go one way, never past the number she's making in the direction
-// she couldn't come back from. With no minus, a key that would take her past
-// it is off, the same way the number itself is off as a first number.
+// Whether a sum may come out at `result`: within the rules' range, and in a
+// Quiz round that can only go one way, never past the number she's making in
+// the direction she couldn't come back from. With no minus, a key that would
+// take her past it is off, the same way the number itself is off as a first
+// number.
 function resultAllowed(result, rules) {
-  if (result < 1 || result > CALC_MAX_RESULT) return false;
+  if (result < rules.lowest || result > rules.highest) return false;
   if (rules.target == null) return true;
   if (!opAllowed('-', rules) && result > rules.target) return false;
   if (!opAllowed('+', rules) && result < rules.target) return false;
@@ -221,10 +206,17 @@ function makeRung(level) {
   return MAKE_RUNGS[i];
 }
 
+const MAKE_HIGHEST_RESULT = 18;
+
 // The keys a Quiz round leaves on: the rung's operators, and `target`, the
 // number to make (see isKeyEnabled).
 function makeRules(rung, target) {
-  return { ops: rung.ops.slice(), target: typeof target === 'number' ? target : null };
+  return {
+    ops: rung.ops.slice(),
+    target: typeof target === 'number' ? target : null,
+    lowest: 1,
+    highest: MAKE_HIGHEST_RESULT
+  };
 }
 
 // Every sum the keys allow that comes out at `target`, smallest first number
@@ -344,7 +336,11 @@ if (typeof module !== 'undefined' && module.exports) {
     CALC_CLEAR_KEY,
     CALC_NUMBER_WORDS,
     CALC_MAX_RESULT,
+    CALC_DOT_ROWS_MAX,
     FREE_RULES,
+    usesTenFrames,
+    tenFrameCount,
+    tenFrameColumns,
     emptyCalc,
     calcPhase,
     calcResult,

@@ -38,10 +38,22 @@ test('after one number only plus and minus are on: no second number, no swapping
   assert.strictEqual(calc.calcPress(s, '3'), s, '5 then 3 does nothing: never 3, never fifty-three');
 });
 
-test('minus needs something left over: off after 1, and only smaller numbers after it', () => {
-  assert.deepStrictEqual(enabledKeys(pressAll(['1'])), ['+']);
-  assert.deepStrictEqual(enabledKeys(pressAll(['4', '-'])), ['1', '2', '3']);
+test('minus can take everything away, down to zero but never below', () => {
+  assert.deepStrictEqual(enabledKeys(pressAll(['1'])), ['+', '-']);
+  assert.deepStrictEqual(enabledKeys(pressAll(['4', '-'])), ['1', '2', '3', '4']);
   assert.deepStrictEqual(enabledKeys(pressAll(['4', '+'])), DIGITS);
+});
+
+test('5 - 5 = 0: zero is an answer, said "zero", and from it only plus carries on', () => {
+  const zero = pressAll(['5', '-', '5', '=']);
+  assert.deepStrictEqual(zero, { a: 5, op: '-', b: 5, result: 0 });
+  assert.strictEqual(calc.equationText(zero), '5 − 5 = 0');
+  assert.strictEqual(calc.equationWords(zero), 'five minus five equals zero');
+  assert.deepStrictEqual(enabledKeys(zero), DIGITS.concat(['+', 'C']), 'nothing can be taken from zero');
+  const carried = calc.calcPress(zero, '+');
+  assert.deepStrictEqual(carried, { a: 0, op: '+', b: null, result: null });
+  assert.deepStrictEqual(enabledKeys(carried), DIGITS);
+  assert.strictEqual(calc.equationWords(pressAll(['5', '-', '5', '=', '+', '3', '='])), 'zero plus three equals three');
 });
 
 test('a whole sum lights only equals, and equals gives the answer', () => {
@@ -87,17 +99,19 @@ test('an operator can\'t be pressed twice or swapped once chosen', () => {
 });
 
 function assertSaneState(s, rules) {
-  const inRange = (v, max) => Number.isInteger(v) && v >= 1 && v <= max;
-  assert.ok(s.a == null || inRange(s.a, 18), 'first number ' + s.a);
-  assert.ok(s.b == null || inRange(s.b, 9), 'second number ' + s.b);
-  assert.ok(s.result == null || (inRange(s.result, 18) && s.result === calc.calcResult(s.a, s.op, s.b)), 'result ' + s.result);
+  const inRange = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+  assert.ok(s.a == null || inRange(s.a, rules.lowest, rules.highest), 'first number ' + s.a);
+  assert.ok(s.a !== 0 || s.op === '+', 'zero only ever carries on with plus');
+  assert.ok(s.b == null || inRange(s.b, 1, 9), 'second number ' + s.b);
+  assert.ok(s.result == null || (inRange(s.result, rules.lowest, rules.highest) && s.result === calc.calcResult(s.a, s.op, s.b)), 'result ' + s.result);
+  assert.ok(s.result !== 0 || s.op === '-', 'zero is only ever the answer to a minus');
   const ops = rules.ops.join('');
   const finished = rules.target != null && s.result != null;
   assert.ok(!finished || ops !== '+' || s.result <= rules.target, 'past ' + rules.target + ' with no minus');
   assert.ok(!finished || ops !== '-' || s.result >= rules.target, 'below ' + rules.target + ' with no plus');
 }
 
-test('no run of key presses can make zero, a negative, a two-digit key, or an answer past 18', () => {
+test('no run of key presses can make a negative, a two-digit key, or an answer out of range', () => {
   const random = seeded(42);
   const ruleSets = [calc.FREE_RULES];
   calc.MAKE_RUNGS.forEach((rung) => {
@@ -232,16 +246,56 @@ test('Free Play: after the answer, plus and minus carry on from it', () => {
   assert.strictEqual(calc.calcPress(s, '='), s, 'equals still never repeats');
 });
 
-test('carrying on keeps every answer from 1 to 18', () => {
-  const eleven = pressAll(['5', '+', '6', '=', '+']);
-  assert.strictEqual(eleven.a, 11);
-  assert.deepStrictEqual(enabledKeys(eleven), ['1', '2', '3', '4', '5', '6', '7']);
+test('carrying on goes past 18, up to 100 and no further', () => {
   const eighteen = pressAll(['9', '+', '9', '=']);
-  assert.ok(!calc.isKeyEnabled(eighteen, '+'), 'nothing fits on top of 18');
-  assert.ok(calc.isKeyEnabled(eighteen, '-'));
-  assert.deepStrictEqual(enabledKeys(calc.calcPress(eighteen, '-')), DIGITS);
-  assert.deepStrictEqual(enabledKeys(pressAll(['3', '+', '2', '=', '-'])), ['1', '2', '3', '4'], 'never down to 0');
-  assert.ok(!calc.isKeyEnabled(pressAll(['3', '-', '2', '=']), '-'), 'nothing can be taken from 1');
+  assert.ok(calc.isKeyEnabled(eighteen, '+'), '18 carries on upward');
+  assert.deepStrictEqual(enabledKeys(calc.calcPress(eighteen, '+')), DIGITS);
+  assert.strictEqual(pressAll(['9', '+', '9', '=', '+', '1', '=']).result, 19);
+  const upToNinety = ['9', '+', '9', '='].concat(...Array(8).fill(['+', '9', '=']));
+  assert.strictEqual(pressAll(upToNinety).result, 90);
+  const ninetyFive = pressAll(upToNinety.concat(['+', '5', '=', '+']));
+  assert.strictEqual(ninetyFive.a, 95);
+  assert.deepStrictEqual(enabledKeys(ninetyFive), ['1', '2', '3', '4', '5'], 'nothing past 100');
+  const hundred = calc.calcPress(calc.calcPress(ninetyFive, '5'), '=');
+  assert.strictEqual(hundred.result, 100);
+  assert.ok(!calc.isKeyEnabled(hundred, '+'), 'nothing fits on top of 100');
+  assert.deepStrictEqual(enabledKeys(calc.calcPress(hundred, '-')), DIGITS);
+  assert.deepStrictEqual(enabledKeys(pressAll(['3', '+', '2', '=', '-'])), ['1', '2', '3', '4', '5'], 'down to 0, never below');
+  assert.ok(calc.isKeyEnabled(pressAll(['3', '-', '2', '=']), '-'), '1 can be taken away from 1');
+});
+
+test('the big numbers have words: nineteen, forty-seven, one hundred', () => {
+  assert.strictEqual(calc.CALC_NUMBER_WORDS.length, 101);
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[18], 'eighteen');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[19], 'nineteen');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[20], 'twenty');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[47], 'forty-seven');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[90], 'ninety');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[99], 'ninety-nine');
+  assert.strictEqual(calc.CALC_NUMBER_WORDS[100], 'one hundred');
+  assert.strictEqual(calc.equationWords(pressAll(['9', '+', '9', '=', '+', '1', '='])), 'eighteen plus one equals nineteen');
+});
+
+test('up to 18 keeps its rows of dots; 19, 47 and 100 go in ten frames', () => {
+  assert.ok(!calc.usesTenFrames(7));
+  assert.ok(!calc.usesTenFrames(18));
+  assert.ok(calc.usesTenFrames(19));
+  assert.strictEqual(calc.tenFrameCount(19), 2);
+  assert.strictEqual(calc.tenFrameCount(20), 2);
+  assert.strictEqual(calc.tenFrameCount(47), 5);
+  assert.strictEqual(calc.tenFrameCount(100), 10);
+  assert.strictEqual(calc.tenFrameColumns(19), 1, 'two frames stack, so their dots stay near full size');
+  assert.strictEqual(calc.tenFrameColumns(47), 1);
+  assert.strictEqual(calc.tenFrameColumns(50), 1);
+  assert.strictEqual(calc.tenFrameColumns(51), 2);
+  assert.strictEqual(calc.tenFrameColumns(100), 2);
+});
+
+test('Quiz keeps its answers from 1 to 18: no zero, nothing past 18', () => {
+  const rules = calc.makeRules(calc.makeRung(3), 7);
+  assert.ok(!calc.isKeyEnabled(pressAll(['5', '-'], rules), '5', rules), '5 - 5 is off in Quiz');
+  const eighteen = pressAll(['9', '+', '9', '='], rules);
+  assert.ok(!calc.isKeyEnabled(eighteen, '+', rules), 'nothing past 18 in Quiz');
 });
 
 test('Quiz, plus only: no key can take her past the number', () => {

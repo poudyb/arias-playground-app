@@ -17,6 +17,9 @@ body.calc-page {
   --dot-a: #4caf50;
   --num-op: #ef5350;
   --dot-b: #42a5f5;
+  --whole-dot: var(--dot);
+  --frames-room-w: calc(var(--dot) * 7.1);
+  --frames-room-h: calc(100dvh - 70px - clamp(8px, 1.6vh, 16px) - 48px - var(--dot) * 5.02);
   min-height: 100vh;
   min-height: 100dvh;
   height: 100dvh;
@@ -37,6 +40,8 @@ body.calc-page {
   body.calc-page {
     --calc-w: min(88vw, 50vh, 460px);
     --dot: min(6.2vw, 3.6vh, 46px);
+    --frames-room-w: calc(min(100vw - 24px, 1100px, var(--dot) * 17) - var(--dot) * 8.78);
+    --frames-room-h: calc(100dvh - 70px - var(--calc-w) * 1.194 - clamp(10px, 2vh, 24px) - clamp(8px, 1.6vh, 16px) - 48px - var(--dot) * 0.9);
   }
 }
 
@@ -334,7 +339,7 @@ body.calc-page {
   .dots-work {
     display: grid;
     grid-template-rows:
-      calc(var(--dot) * (var(--a-rows, 2) + 0.5) + var(--dot-gap) * (var(--a-rows, 2) - 1))
+      minmax(calc(var(--dot) * (var(--a-rows, 2) + 0.5) + var(--dot-gap) * (var(--a-rows, 2) - 1)), auto)
       calc(var(--dot) * 1.4)
       calc(var(--dot) * 2.5 + var(--dot-gap));
     justify-items: center;
@@ -379,6 +384,32 @@ body.calc-page {
 .dots-board.has-rings .tray--result { display: grid; }
 /* The rows are evenly spaced. (An extra gap after ten, meant to show two full
    rows then the rest, just looked like dots out of place.) */
+
+.tray:empty { grid-template-rows: var(--dot); }
+
+.tray.tray--frames {
+  --frames-wide: calc(var(--frame-cols) * 6.38 + (var(--frame-cols) - 1) * 0.45);
+  --frames-tall: calc(var(--frame-rows) * 2.72 + (var(--frame-rows) - 1) * 0.45);
+  --dot: min(var(--whole-dot), var(--frames-room-w) / var(--frames-wide), var(--frames-room-h) / var(--frames-tall));
+  --dot-gap: calc(var(--dot) * 0.22);
+  grid-template-columns: repeat(var(--frame-cols), auto);
+  grid-auto-rows: auto;
+  justify-content: start;
+  gap: calc(var(--dot) * 0.45);
+  padding: 0;
+  background: none;
+}
+.frame {
+  display: grid;
+  grid-template-columns: repeat(5, var(--dot));
+  grid-auto-rows: var(--dot);
+  gap: var(--dot-gap);
+  padding: calc(var(--dot) * 0.25);
+  border-radius: calc(var(--dot) * 0.5);
+}
+.tray--a .frame { background: rgba(76, 175, 80, 0.12); }
+.tray--result .frame { background: rgba(102, 187, 106, 0.12); }
+.slot--open { box-shadow: inset 0 0 0 calc(var(--dot) * 0.08) rgba(69, 90, 100, 0.25); }
 
 .slot {
   position: relative;

@@ -3,9 +3,9 @@
 //               minus, a number, equals, and after the answer plus or minus
 //               carries on from it. At each step only that step's keys are
 //               lit; everything else (a second number in a row, a minus first,
-//               a minus that goes to zero or below, an answer past 18, a
+//               a minus that goes below zero, an answer past 100, a
 //               second operator, equals again) is greyed out and does
-//               nothing. See shared/calc-logic.js. There is no 0.
+//               nothing. See shared/calc-logic.js. There is no 0 key.
 //   Quiz      — a number to make ("Make 7!") and the calculator to make it
 //               with. An answer short of it is a step on the way: she carries
 //               on from it. Climbs a ladder (MAKE_RUNGS).
@@ -29,6 +29,9 @@ const CONFETTI_HEX = ['#ff8f3a', '#3a8dff', '#ffd54f', '#66bb6a', '#ba68c8', '#4
 const LEAVE_MS = 450;
 const GATHER_MS = 520;
 const GATHER_STAGGER_MS = 22;
+const FRAME_GATHER_STAGGER_MS = 5;
+const POP_STAGGER_MS = 70;
+const FRAME_POP_STAGGER_MS = 15;
 // How long Quiz waits without a key press before the hint lights a key.
 const QUIZ_HINT_IDLE_MS = 12000;
 // Free Play holds the keys after = until the answer has landed and been said,
@@ -327,20 +330,26 @@ function buildDotsBoard(options) {
     stopAuto();
   }
 
-  function makeDot(kind, i) {
+  function makeDot(kind, delayMs) {
     const dot = document.createElement('span');
     dot.className = 'dot dot--' + kind;
     // They pop in one after another, so a number arrives as a count.
-    dot.style.animationDelay = (i * 70) + 'ms';
+    dot.style.animationDelay = delayMs + 'ms';
     return dot;
   }
 
   function fillTray(tray, n, kind) {
     tray.innerHTML = '';
-    for (let i = 0; i < n; i++) tray.appendChild(makeDot(kind, i));
-    setCols(tray, n);
+    const framed = usesTenFrames(n);
+    tray.classList.toggle('tray--frames', framed);
+    if (framed) {
+      frameSlots(tray, n).forEach(function(slot, i) { slot.appendChild(makeDot(kind, i * FRAME_POP_STAGGER_MS)); });
+    } else {
+      for (let i = 0; i < n; i++) tray.appendChild(makeDot(kind, i * POP_STAGGER_MS));
+      setCols(tray, n);
+    }
     tray.classList.add('is-set');
-    if (tray === trayA) el.style.setProperty('--a-rows', String(Math.max(2, Math.ceil(n / 5))));
+    if (tray === trayA) el.style.setProperty('--a-rows', String(framed ? 2 : Math.max(2, Math.ceil(n / 5))));
   }
 
   // Rows of five, like a ten-frame, but a plate no wider than it needs: three
@@ -349,14 +358,40 @@ function buildDotsBoard(options) {
     tray.style.setProperty('--cols', String(Math.max(1, Math.min(5, n))));
   }
 
+  function frameSlots(tray, n) {
+    const columns = tenFrameColumns(n);
+    tray.style.setProperty('--frame-cols', String(columns));
+    tray.style.setProperty('--frame-rows', String(Math.ceil(tenFrameCount(n) / columns)));
+    const slots = [];
+    for (let f = 0; f < tenFrameCount(n); f++) {
+      const frame = document.createElement('span');
+      frame.className = 'frame';
+      for (let i = 0; i < 10; i++) {
+        const slot = document.createElement('span');
+        slot.className = 'slot';
+        frame.appendChild(slot);
+        slots.push(slot);
+      }
+      tray.appendChild(frame);
+    }
+    slots.slice(n).forEach(function(slot) { slot.classList.add('slot--open'); });
+    return slots.slice(0, n);
+  }
+
   function buildSlots(n) {
-    setCols(result, n);
     result.innerHTML = '';
+    const framed = usesTenFrames(n);
+    result.classList.toggle('tray--frames', framed);
+    if (framed) return frameSlots(result, n);
+    setCols(result, n);
+    const slots = [];
     for (let i = 0; i < n; i++) {
       const slot = document.createElement('span');
       slot.className = 'slot' + (i < rings ? ' slot--ring' : '');
       result.appendChild(slot);
+      slots.push(slot);
     }
+    return slots;
   }
 
   function clear() {
@@ -429,7 +464,7 @@ function buildDotsBoard(options) {
     // Minus: the last few of her dots get a blue ring, the colour of the
     // number taking them away. They're still there until she presses =, and
     // still hers to count: the green number is all of them.
-    const dots = trayA.children;
+    const dots = trayA.querySelectorAll('.dot');
     for (let i = next.a - next.b, k = 0; i < next.a; i++, k++) {
       dots[i].classList.add('dot--leaving');
       dots[i].style.animationDelay = (k * 70) + 'ms';
@@ -439,13 +474,17 @@ function buildDotsBoard(options) {
   // Slide the dots that stay into the answer tray. Measured before and after
   // the move, then each one is played back from where it was, so they glide
   // across rather than jump.
+  function gatherStagger(count) {
+    return usesTenFrames(count) ? FRAME_GATHER_STAGGER_MS : GATHER_STAGGER_MS;
+  }
+
   function gather(dots) {
     const first = dots.map(function(d) { return d.getBoundingClientRect(); });
-    buildSlots(Math.max(rings, dots.length));
+    const slots = buildSlots(Math.max(rings, dots.length));
     dots.forEach(function(d, i) {
       // A moved element restarts its CSS animation; the pop-in has been seen.
       d.classList.add('dot--settled');
-      result.children[i].appendChild(d);
+      slots[i].appendChild(d);
     });
     sign.textContent = '';
     el.classList.add('is-resolved');
@@ -453,15 +492,16 @@ function buildDotsBoard(options) {
     if (reduceMotion || dots.length === 0 || typeof dots[0].animate !== 'function') return;
     dots.forEach(function(d, i) {
       const last = d.getBoundingClientRect();
-      const dx = first[i].left - last.left;
-      const dy = first[i].top - last.top;
-      if (!dx && !dy) return;
+      const dx = (first[i].left + first[i].width / 2) - (last.left + last.width / 2);
+      const dy = (first[i].top + first[i].height / 2) - (last.top + last.height / 2);
+      const scale = first[i].width / last.width;
+      if (!dx && !dy && scale === 1) return;
       d.animate([
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px)' },
-        { transform: 'translate(0, 0)' }
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')' },
+        { transform: 'translate(0, 0) scale(1)' }
       ], {
         duration: GATHER_MS,
-        delay: i * GATHER_STAGGER_MS,
+        delay: i * gatherStagger(dots.length),
         easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)',
         fill: 'backwards'
       });
@@ -480,7 +520,7 @@ function buildDotsBoard(options) {
     later(function() {
       leaving.forEach(function(d) { d.remove(); });
       gather(staying);
-      const settle = reduceMotion ? 0 : GATHER_MS + staying.length * GATHER_STAGGER_MS;
+      const settle = reduceMotion ? 0 : GATHER_MS + staying.length * gatherStagger(staying.length);
       later(function() {
         if (rings > 0) {
           result.classList.toggle('is-full', staying.length === rings);
