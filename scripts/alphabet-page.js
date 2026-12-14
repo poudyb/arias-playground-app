@@ -223,6 +223,7 @@ activity = createCollectionActivity({
     chaseArena
   },
   onModeEnter: function(mode) {
+    document.body.classList.toggle('grid-shown', isTouch || mode === 'quiz');
     displayArea.style.display = mode === 'chase' ? 'none' : '';
     if (mode === 'freeplay') {
       letter.style.display = 'none';
