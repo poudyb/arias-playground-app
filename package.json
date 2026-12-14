@@ -2,8 +2,12 @@
   "name": "arias-playground-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Aria's Playroom — static learning games. No runtime or dev dependencies; tests use Node's built-in test runner.",
+  "description": "Aria's Playroom — static learning games. No runtime dependencies; unit tests use Node's built-in runner, end-to-end checks use Playwright.",
   "scripts": {
-    "test": "node --test \"test/*.test.js\""
+    "test": "node --test \"test/*.test.js\"",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
   }
 }

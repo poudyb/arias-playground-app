@@ -35,6 +35,17 @@ in `shared/speech.js` before making a fourth.
 
 Run `node --test "test/*.test.js"` for the shared logic.
 
+Before pushing a change she can see or touch, prove it end to end:
+`heavy npm run e2e` (after `npm install` on a fresh checkout). It serves the
+app over HTTP as GitHub Pages does, opens it in headless Chrome at desktop, iPad portrait and iPad landscape sizes, plays it,
+and ends with `E2E PASSED` or `E2E FAILED` and a folder per check under
+`e2e-proof/` holding screenshots, `video.webm` and `trace.zip`
+(`npx playwright show-trace <trace.zip>`). Each run replaces the last one's
+folders. Add to `e2e/` a check that plays the behavior you changed, using
+`press` (a click or a tap, to suit the size) and `proof` from `e2e/play.js`,
+and look at its screenshots. The iPad sizes are Chrome emulating touch, not
+Safari, so something that depends on WebKit still needs a real iPad.
+
 Finished work goes straight to `master`: no feature branch, no pull request, and
 no need to ask first. One person works on this and there is no CI, so a PR has
 nobody to review it and nothing to run. Push once the tests pass and the change
