@@ -1,8 +1,8 @@
 # Aria's Playroom
 
-This is a static child-facing web app. It works directly from `file://`; use a
-local server only when a browser automation tool requires one. There is no build
-step.
+This is a static child-facing web app, served over HTTP (GitHub Pages). Don't
+open it from `file://`: Chrome blocks the animal sound fetches there. Locally,
+run `python3 -m http.server 8080`. There is no build step.
 
 Before extending a game, read the closest existing mode from start to finish and
 match its round, difficulty, feedback, and cleanup patterns. Difficulty changes

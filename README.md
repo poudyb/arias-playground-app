@@ -4,10 +4,8 @@
 
 ## Run locally
 
-Open `index.html` directly. The app supports `file://` and needs no server
-or build step.
-
-For browser automation that requires HTTP, run:
+The app is served over HTTP and has no build step. Opened from `file://`,
+Chrome blocks the animal sound fetches, so run a local server:
 
 ```bash
 python3 -m http.server 8080
