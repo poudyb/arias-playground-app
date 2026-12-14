@@ -18,8 +18,10 @@ const test = base.test.extend({
   },
 
   proof: async ({ page }, use, testInfo) => {
-    await use(function (name) {
-      return page.screenshot({ path: testInfo.outputPath(name + '.png') });
+    await use(async function (name) {
+      const file = testInfo.outputPath(name + '.png');
+      await page.screenshot({ path: file });
+      testInfo.attachments.push({ name: name, path: file, contentType: 'image/png' });
     });
   }
 });

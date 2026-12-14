@@ -6,13 +6,15 @@ class ProofReporter {
   }
 
   onTestEnd(test, result) {
-    const video = result.attachments.find(function (a) { return a.name === 'video' && a.path; });
-    const folder = video ? path.relative(process.cwd(), path.dirname(video.path)) + '/' : 'no artifacts';
-    this.lines.push([result.status.toUpperCase(), test.titlePath().filter(Boolean).join(' › '), folder].join('  '));
+    const files = result.attachments.filter(function (a) { return a.path; }).map(function (a) {
+      return path.relative(process.cwd(), a.path);
+    });
+    const title = test.titlePath().filter(Boolean).join(' › ') + (result.retry ? ' (retry)' : '');
+    this.lines.push([result.status.toUpperCase(), title].join('  ') + files.map(function (file) { return '\n      ' + file; }).join(''));
   }
 
   onEnd(result) {
-    console.log('\nProof (screenshots, video.webm, trace.zip in each folder):');
+    console.log('\nProof:');
     this.lines.sort().forEach(function (line) { console.log('  ' + line); });
     console.log('E2E ' + result.status.toUpperCase());
   }
