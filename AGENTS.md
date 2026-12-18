@@ -37,10 +37,11 @@ added it says what each attempt broke.
 Run `node --test "test/*.test.js"` for the shared logic.
 
 Before pushing a change she can see or touch, prove it end to end:
-`heavy npm run e2e` (after `npm install` on a fresh checkout). It serves the
-app over HTTP as GitHub Pages does, opens it in headless Chrome at desktop, iPad portrait and iPad landscape sizes, plays it,
-and ends with each check's screenshots listed under `e2e-proof/` and
-`E2E PASSED` or `E2E FAILED`. A failed check is retried once with
+`npm run e2e` (after `npm install` on a fresh checkout), or `heavy npm run e2e`
+on Tyler's Macs, the only place `heavy` exists. It serves the app over HTTP as
+GitHub Pages does, opens it in headless Chrome at desktop, iPad portrait and
+iPad landscape sizes, plays it, and ends with each check's screenshots listed
+under `e2e-proof/` and `E2E PASSED` or `E2E FAILED`. A failed check is retried once with
 `video.webm` and `trace.zip` (`npx playwright show-trace <trace.zip>`), and a
 check that passes only on the retry still fails the run. Recording costs a lot
 of CPU on a shared Mac, so a passing run records nothing; add
@@ -51,10 +52,17 @@ and look at its screenshots. The iPad sizes are Chrome emulating touch, not
 Safari, so something that depends on WebKit still needs a real iPad.
 
 Finished work goes straight to `master`: no feature branch, no pull request, and
-no need to ask first. One person works on this and there is no CI, so a PR has
-nobody to review it and nothing to run. Push once the tests pass and the change
-has been tried in a browser. If a session starts you on a branch anyway, land it
-on `master` before you finish rather than leaving it open.
+no need to ask first. One person works on this, so a PR has nobody to review it.
+Push once the tests pass and the change has been tried in a browser. If a
+session starts you on a branch anyway, land it on `master` before you finish
+rather than leaving it open.
+
+GitHub runs the unit tests and the end-to-end checks on every push to master
+(`.github/workflows/checks.yml`), with the screenshots in the run's
+`e2e-proof` artifacts. Pages waits for them only when the repo's Pages source is
+GitHub Actions; while it is the master branch, a push reaches her in under a
+minute whether they pass or not. So run them before you push, watch the run
+after, and if it fails, fix master right away.
 
 Several sessions push to master at once, so never force-push: if a push is
 rejected, rebase onto the latest master, rerun the tests and push again.
