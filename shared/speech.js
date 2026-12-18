@@ -45,32 +45,6 @@ try {
 
 let activeUtterance = null;
 
-// Never set `utterance.voice`. This has been "fixed" three times and every fix
-// made the app sound worse, so it is worth being blunt about why.
-//
-// Every page is `<html lang="en">`, so an utterance with no voice set already
-// asks for English, and the device answers with the voice it is set up to use —
-// the good one, including a voice a parent chose in Settings. Naming a voice
-// instead means naming one out of getVoices(), and on iOS that list is not the
-// device's voices: it is the *compact* ones, the cheap robotic speech that ships
-// for offline use. The device's real voice is not in it at all. So every pick
-// from that list sounds archaic no matter which entry it is, and the three
-// regressions were only ever arguments about which archaic voice to use:
-//
-//   * the first `en*` entry — iOS sorts by language tag, so every iPad went
-//     Australian (Karen);
-//   * then the first entry matching navigator.language, with the `default` flag
-//     as a tie-break that WebKit doesn't reliably set — so list order decided
-//     again and every iPad went to some other wrong voice;
-//   * then, briefly, no pick at all for an English device but a forced en-US
-//     one for a device set to another language. Nobody here has such a device,
-//     and that path would have handed a child the same robot voice, so it went
-//     too rather than sit here waiting to be "improved" back into the common
-//     case.
-//
-// If English words ever do come out with another language's phonetics, that is
-// the utterance language to fix (`utterance.lang`), not the voice.
-
 // Voices can load asynchronously on first use; speaking before they're ready
 // drops the utterance silently. Run `go` now if voices are present, otherwise
 // once `voiceschanged` fires (one-shot).

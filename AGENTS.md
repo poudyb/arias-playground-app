@@ -30,8 +30,9 @@ lowercase are shown side by side.
 Speech never sets `utterance.voice`. Pages are `<html lang="en">`, so the device
 answers with the voice it is set up to use; naming one instead means naming one
 out of `getVoices()`, which on iOS lists only the cheap compact voices. Three
-separate attempts to choose a voice each made the app sound worse — see the note
-in `shared/speech.js` before making a fourth.
+separate attempts to choose a voice each made the app sound worse, so
+`test/speech-voice.test.js` fails if a page or script sets one; the commit that
+added it says what each attempt broke.
 
 Run `node --test "test/*.test.js"` for the shared logic.
 
