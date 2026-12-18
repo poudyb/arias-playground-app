@@ -52,7 +52,13 @@ jobs:
       source: ${{ steps.pages.outputs.source }}
     steps:
       - id: pages
-        run: echo "source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)" >> "$GITHUB_OUTPUT"
+        run: |
+          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "Pages source: $source"
+          case $source in
+            legacy | workflow) echo "source=$source" >> "$GITHUB_OUTPUT" ;;
+            *) exit 1 ;;
+          esac
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@v7
