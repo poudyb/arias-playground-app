@@ -34,35 +34,32 @@ separate attempts to choose a voice each made the app sound worse, so
 `test/speech-voice.test.js` fails if a page or script sets one; the commit that
 added it says what each attempt broke.
 
-Run `node --test "test/*.test.js"` for the shared logic.
+Run `npm run check` before every push (`heavy npm run check` on Tyler's Macs, the
+only place `heavy` exists). It plays the app in headless Chrome at desktop, iPad
+portrait and iPad landscape sizes, runs the unit tests beside that, and installs
+what it needs the first time. It takes a few seconds and ends with `CHECK PASSED`,
+or with `CHECK FAILED` under a list of what broke and where its screenshots are.
+The one exception is when Tyler is playing with her and wants a change right
+away: push first, then run it straight after and fix whatever it finds.
 
-Before pushing a change she can see or touch, prove it end to end:
-`npm run e2e` (after `npm install` on a fresh checkout), or `heavy npm run e2e`
-on Tyler's Macs, the only place `heavy` exists. It serves the app over HTTP as
-GitHub Pages does, opens it in headless Chrome at desktop, iPad portrait and
-iPad landscape sizes, plays it, and ends with each check's screenshots listed
-under `e2e-proof/` and `E2E PASSED` or `E2E FAILED`. A failed check is retried once with
-`video.webm` and `trace.zip` (`npx playwright show-trace <trace.zip>`), and a
-check that passes only on the retry still fails the run. Recording costs a lot
-of CPU on a shared Mac, so a passing run records nothing; add
-`-- --trace on` for a step-by-step trace of one. Each run replaces the last
-one's files. Add to `e2e/` a check that plays the behavior you changed, using
-`press` (a click or a tap, to suit the size) and `proof` from `e2e/play.js`,
-and look at its screenshots. The iPad sizes are Chrome emulating touch, not
-Safari, so something that depends on WebKit still needs a real iPad.
+Each run replaces the screenshots in `e2e-proof/`. A failed check is retried once
+with `video.webm` and `trace.zip` (`npx playwright show-trace <trace.zip>`), and a
+check that passes only on the retry still fails the run. When you change
+something she can see or touch, add to `e2e/` a check that plays it, using
+`open`, `press` and `proof` from `e2e/play.js`, and look at its screenshots. Skip
+the app's own pauses with `page.clock.runFor(ms)` instead of sitting through
+them. The iPad sizes are Chrome emulating touch, not Safari, so something that
+depends on WebKit still needs a real iPad.
 
 Finished work goes straight to `master`: no feature branch, no pull request, and
 no need to ask first. One person works on this, so a PR has nobody to review it.
-Push once the tests pass and the change has been tried in a browser. If a
+Push once the check passes and the change has been tried in a browser. If a
 session starts you on a branch anyway, land it on `master` before you finish
 rather than leaving it open.
 
-GitHub runs the unit tests and the end-to-end checks on every push to master
-(`.github/workflows/checks.yml`), with the screenshots in the run's
-`e2e-proof` artifacts. Pages waits for them only when the repo's Pages source is
-GitHub Actions; while it is the master branch, a push reaches her in under a
-minute whether they pass or not. So run them before you push, watch the run
-after, and if it fails, fix master right away.
+GitHub runs the same command on every push to master, with the screenshots in the
+run's `e2e-proof` artifact. It holds nothing back: a push reaches her in under a
+minute either way. If that run fails, fix master right away.
 
 Several sessions push to master at once, so never force-push: if a push is
-rejected, rebase onto the latest master, rerun the tests and push again.
+rejected, rebase onto the latest master, rerun the check and push again.

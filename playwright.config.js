@@ -1,27 +1,17 @@
-const { defineConfig, devices } = require('@playwright/test');
-
-const PORT = 8765;
-
-function ipad(name) {
-  return { ...devices[name], browserName: 'chromium' };
-}
+const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({
   testDir: 'e2e',
   outputDir: 'e2e-proof',
-  workers: 2,
+  fullyParallel: true,
+  workers: 4,
   retries: 1,
   failOnFlakyTests: true,
   reporter: [['list'], ['./e2e/proof-reporter.js']],
   webServer: {
-    command: 'python3 -m http.server ' + PORT + ' --bind 127.0.0.1',
-    port: PORT,
+    command: 'python3 -u -m http.server 0 --bind 127.0.0.1',
+    wait: { stdout: /port (?<e2e_port>\d+)/ },
     stderr: 'ignore'
   },
-  use: { baseURL: 'http://127.0.0.1:' + PORT, channel: 'chrome', video: 'on-first-retry', trace: 'on-first-retry', screenshot: 'only-on-failure' },
-  projects: [
-    { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'ipad-portrait', use: ipad('iPad Pro 11') },
-    { name: 'ipad-landscape', use: ipad('iPad Pro 11 landscape') }
-  ]
+  use: { baseURL: 'http://127.0.0.1:' + process.env.E2E_PORT, video: 'on-first-retry', trace: 'on-first-retry', screenshot: 'only-on-failure' }
 });

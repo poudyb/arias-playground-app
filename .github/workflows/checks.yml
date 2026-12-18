@@ -13,72 +13,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: npm test
-
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      - name: Load Chrome while the next steps run
-        run: (google-chrome --headless --no-sandbox --dump-dom about:blank > /dev/null 2>&1 &)
-      - uses: actions/checkout@v7
-      - run: npm ci
-      - run: npx playwright install ffmpeg
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - run: npm run check
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: e2e-proof-${{ matrix.shard }}
+          name: e2e-proof
           path: e2e-proof/
           compression-level: 0
-
-  site:
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: read
-    outputs:
-      source: ${{ steps.pages.outputs.source }}
-    steps:
-      - id: pages
-        run: |
-          source=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
-          echo "Pages source: $source"
-          case $source in
-            legacy | workflow) echo "source=$source" >> "$GITHUB_OUTPUT" ;;
-            *) exit 1 ;;
-          esac
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/checkout@v7
-        if: steps.pages.outputs.source == 'workflow'
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.pages.outputs.source == 'workflow'
-        with:
-          path: .
-
-  deploy:
-    needs: [unit, e2e, site]
-    if: needs.site.outputs.source == 'workflow'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

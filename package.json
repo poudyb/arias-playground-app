@@ -5,9 +5,10 @@
   "description": "Aria's Playroom — static learning games. No runtime dependencies; unit tests use Node's built-in runner, end-to-end checks use Playwright.",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "e2e": "playwright test"
+    "precheck": "[ node_modules/.package-lock.json -nt package-lock.json ] || { npm ci && playwright install chromium --only-shell; }",
+    "check": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.1"
   }
 }

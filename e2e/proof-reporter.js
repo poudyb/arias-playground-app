@@ -1,22 +1,33 @@
 const path = require('node:path');
 
-class ProofReporter {
-  constructor() {
-    this.lines = [];
-  }
+function describe(test) {
+  const images = test.results.flatMap(function (result) { return result.attachments; }).filter(function (a) {
+    return a.path && a.contentType.startsWith('image/');
+  });
+  const folders = new Set(images.map(function (a) { return path.relative(process.cwd(), path.dirname(a.path)) + '/'; }));
+  return [
+    '  ' + test.titlePath().filter(Boolean).join(' › ') + (test.outcome() === 'flaky' ? ' (passed only on the retry)' : ''),
+    ...Array.from(folders, function (folder) { return '      ' + folder; })
+  ].join('\n');
+}
 
-  onTestEnd(test, result) {
-    const files = result.attachments.filter(function (a) { return a.path; }).map(function (a) {
-      return path.relative(process.cwd(), a.path);
-    });
-    const title = test.titlePath().filter(Boolean).join(' › ') + (result.retry ? ' (retry)' : '');
-    this.lines.push([result.status.toUpperCase(), title].join('  ') + files.map(function (file) { return '\n      ' + file; }).join(''));
+class ProofReporter {
+  onBegin(config, suite) {
+    this.suite = suite;
   }
 
   onEnd(result) {
-    console.log('\nProof:');
-    this.lines.sort().forEach(function (line) { console.log('  ' + line); });
-    console.log('E2E ' + result.status.toUpperCase());
+    const tests = this.suite ? this.suite.allTests() : [];
+    const broken = tests.filter(function (test) { return test.results.length && test.outcome() !== 'expected'; });
+    const seconds = (result.duration / 1000).toFixed(1) + 's';
+    if (result.status === 'passed') {
+      console.log('\nCHECK PASSED: ' + tests.length + ' checks in ' + seconds + ', screenshots in e2e-proof/');
+    } else if (broken.length) {
+      console.log('\nBroken, with the folders that hold each one\'s screenshots:\n' + broken.map(describe).join('\n'));
+      console.log('\nCHECK FAILED: ' + broken.length + ' of ' + tests.length + ' checks broke, listed above');
+    } else {
+      console.log('\nCHECK FAILED: ' + result.status + ' before any check broke, see the error above');
+    }
   }
 }
 

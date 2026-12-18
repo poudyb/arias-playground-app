@@ -30,12 +30,12 @@ These functions live in `shared/*.js` and end with a small
 `if (typeof module !== 'undefined') module.exports = …` guard so they can be
 `require`d under Node while remaining plain globals in the browser.
 
-The end-to-end checks play the app in headless Chrome at desktop and iPad
-sizes. They use Playwright, so they need `npm install` first and Google Chrome
-installed.
+One command runs those and plays the app in headless Chrome at desktop and iPad
+sizes. It needs Node and Python 3, and installs Playwright and its Chrome the
+first time.
 
 ```bash
-npm run e2e
+npm run check
 ```
 
 ## Repository
