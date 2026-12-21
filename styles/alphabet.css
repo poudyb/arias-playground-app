@@ -49,6 +49,10 @@ body {
 #letter.is-pair {
     font-size: 40vw;
   }
+/* Faded rather than recoloured, so it follows whatever colour its capital is. */
+.small-twin {
+    opacity: 0.5;
+  }
 #letter.pop {
     animation: pop 0.2s ease-out;
   }

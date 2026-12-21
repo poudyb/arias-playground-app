@@ -44,9 +44,16 @@ function isCasePaired(ch) {
   return pairedLetters().indexOf(ch) !== -1;
 }
 
-// What a letter looks like right now: "A" normally, "Aa" once she's earned it.
-function itemText(ch) {
-  return isCasePaired(ch) ? CASE_CONFIG.pairText(ch) : ch;
+// Writes a letter as it looks right now: "A" normally, "Aa" once she's earned
+// it. The small twin gets its own element so it can be drawn fainter and the
+// capital stays the one the eye goes to.
+function writeItem(el, ch) {
+  el.textContent = ch;
+  if (!isCasePaired(ch)) return;
+  const small = document.createElement('span');
+  small.className = 'small-twin';
+  small.textContent = CASE_CONFIG.pairText(ch).slice(ch.length);
+  el.appendChild(small);
 }
 
 // Re-paint everything that spells a letter out. Called when the level changes
@@ -142,7 +149,7 @@ function showChar(ch, color) {
   hint.style.display = 'none';
   letter.style.display = 'block';
   letter.style.opacity = '1';
-  letter.textContent = itemText(ch);
+  writeItem(letter, ch);
   letter.classList.toggle('is-pair', isCasePaired(ch));
   letter.style.color = color;
   letter.classList.remove('pop', 'fade-out');
@@ -174,7 +181,7 @@ activity = createCollectionActivity({
     const btn = document.createElement('button');
     btn.className = 'grid-btn';
     btn.dataset.key = ch;
-    btn.textContent = itemText(ch);
+    writeItem(btn, ch);
     return btn;
   },
   createChaseElement: function(ch, position) {
