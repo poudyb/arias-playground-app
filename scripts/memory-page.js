@@ -24,9 +24,10 @@ function renderSummary(board, stats) {
   // For the grown-up: how the boards move, which she is never told.
   appendBodyNote(body, 'Now on boards of ' + (rung.pairs * 2) + ' cards, ' + faceDownSentence(rung) + '. ' +
     'The first boards are all face up; then one card of each pair goes face down, then whole pairs, ' +
-    'and only then does the board grow. A board with no wasted picks moves her up a step. Picking a card ' +
-    'she could see, or had already seen, when it couldn\'t be the match gets the X; going back to a seen ' +
-    'card first is let go once a board. A board finished only once the hint pointed the way stays where ' +
+    'and only then does the board grow. A clean board moves her up. Start with a new card or a known pair. ' +
+    'Starting on a visible card without knowing its twin makes it shake. A blind guess from there always ' +
+    'misses while another unseen picture is possible. Revealed cards stay fixed. Missing a known match or ' +
+    'choosing a known wrong card gets the X. A board finished with a hint stays where ' +
     'it is, and two messy boards in a row step her back' +
     (stats.boardsFailed ? ' (' + stats.boardsFailed + ' messy today)' : '') + '.');
   appendScoreSection(board, { icon: '🧠', title: 'Memory', body: body });
@@ -53,14 +54,6 @@ setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 // of each pair goes face down, then whole pairs. There used to be a face-up
 // Free Play beside a face-down Flip It, and Free Play, the one she landed on,
 // was the one she stayed on.
-//
-// Only a board played without a slip moves her up; a slip is a pick she had
-// the information to avoid. Picking a card she could see, or had already
-// seen, as the second card when it isn't the match gets the big X; going back
-// to a turned card first is milder, the first one let go and later ones a
-// buzzer and a shake. The board never ends early: slips only decide the next
-// one. Honest first looks at new cards never count against her and only get
-// the soft tone.
 //
 // Face-down cards she has never turned over shimmer, a slow sheen across the
 // back, so the board itself shows where there is still something to find.
@@ -164,11 +157,9 @@ function createMemoryCard(card, index, cols, shown) {
   front.className = 'memory-card__face memory-card__front';
   const art = document.createElement('span');
   art.className = 'memory-card__art';
-  renderMemoryArt(art, card);
   front.appendChild(art);
   const name = document.createElement('span');
   name.className = 'picture-card__name';
-  name.textContent = card.name;
   front.appendChild(name);
 
   inner.appendChild(back);
@@ -177,7 +168,17 @@ function createMemoryCard(card, index, cols, shown) {
 
   btn.addEventListener('click', function() { onMemoryTap(index); });
 
-  return { key: card.key, name: card.name, el: btn, artEl: art, shown: shown, faceUp: shown, matched: false, seen: shown };
+  const slot = { el: btn, artEl: art, nameEl: name, shown, faceUp: shown, matched: false, seen: shown };
+  setMemoryFace(slot, card);
+  return slot;
+}
+
+function setMemoryFace(slot, picture) {
+  slot.picture = picture;
+  slot.key = picture.key;
+  slot.name = picture.name;
+  slot.nameEl.textContent = picture.name;
+  renderMemoryArt(slot.artEl, picture);
 }
 
 function clearMemoryTimers() {
@@ -326,20 +327,31 @@ function onMemoryTap(index) {
 
   dropIntroPrompt();
 
-  const spoken = flipMemoryUp(card, memoryFirstIdx !== -1);
+  const first = memoryCards[memoryFirstIdx];
+  if (first) {
+    const other = memorySwapCandidate(memoryCards, first, card);
+    if (other) {
+      const original = card.picture;
+      setMemoryFace(card, other.picture);
+      setMemoryFace(other, original);
+    }
+  }
+  const spoken = flipMemoryUp(card, !!first);
   card.el.classList.add('is-picked');
 
   if (memoryFirstIdx === -1) {
+    // Flag the opener immediately. The inevitable miss counts once,
+    // with the usual X and buzzer after she sees both pictures.
+    if (memoryBlindStart(memoryCards, card)) shakeMemoryCard(card);
     memoryFirstIdx = index;
     hint.poke();
     return;
   }
 
-  const first = memoryCards[memoryFirstIdx];
   memoryFirstIdx = -1;
 
   // Judged on what she knew before this turn, then both count as seen.
-  const outcome = classifyMemoryTurn(first, card);
+  const outcome = classifyMemoryTurn(first, card, memoryCards);
   first.seen = true;
   card.seen = true;
 

@@ -5,37 +5,11 @@
 // and the pairs fall out — so that was no evidence of anything, and she climbed
 // while guessing.
 //
-// What counts against her is a pick she had the information to avoid, and
-// there are two kinds, one worse than the other:
-//
-//   known  - the second card of a turn is one she has seen before, and it
-//            isn't the match. She knew its face, and with the first card just
-//            turned over she knew it wasn't the one. That is a wrong answer
-//            given knowing better, so it always counts, and it gets the big
-//            red X like any wrong answer.
-//   gamble - the first card of a turn is one she has seen before, and the
-//            second card (a new one) doesn't match it. She went back to a card
-//            she knew and gambled on finding its partner, which spends a turn
-//            learning one new card where starting on a new card would have
-//            learned two. Turning 1 and 2, then 1 and 3, then 1 and 4 is that,
-//            twice. Milder: the first one on a board is let go, later ones get
-//            the buzzer and a shake.
-//
-// A first look at two new cards is honest exploring, never a slip. So is a turn
-// that finds a match, however it got there. Forgetting where a seen card's
-// partner was, when she starts a turn on a new card, isn't counted either:
-// that is the memory part of the game, still being learned.
-//
-// None of it ever ends the board. She is two: a board that stopped and started
-// over on her would only teach her that the game is frustrating. Slips decide
-// only where the NEXT board goes (memoryBoardOutcome, nextMemoryLevel).
-//
-// Some cards are dealt face up and stay that way (`shown`), and those count as
-// seen from the start: picking one that isn't the match is a wrong answer given
-// knowing better, the same as a card she turned over earlier. Starting a turn
-// on a face-up card is never a gamble, though. On a board where one card of a
-// pair is up and its twin is down, that is the game: hold the one you can see
-// and find its twin.
+// A wrong second pick is avoidable if she knew either that card's face
+// or where the right one was. Starting on a visible card with no way to
+// locate its twin also wastes a pick. Start with a fresh card instead.
+// Reopening a remembered face-down card to guess is a milder gamble.
+// Slips affect only the next board. She always gets to finish this one.
 
 // The boards she climbs, from all face up to all face down. Early-years advice
 // for this game is to begin with two to four pairs face up and add pairs only
@@ -71,15 +45,30 @@ function memoryHiddenCopies(pairIndex, pairs, hidden) {
 // How many gambles a board forgives before they start to count.
 const MEMORY_GAMBLES_FORGIVEN = 1;
 
-// `first` and `second` as they were BEFORE this turn turned them over: each has
-// `key` (its picture), `seen` (it was face up in an earlier turn, or dealt face
-// up) and `shown` (dealt face up). A turn that is both (a seen card, then
-// another seen card that isn't its partner) is the worse kind.
-function classifyMemoryTurn(first, second) {
+function memoryTwinSeen(cards, first) {
+  return cards.some(card => card !== first && !card.matched && card.seen && card.key === first.key);
+}
+
+// With just one unknown left, she can locate the twin by elimination.
+function memoryBlindStart(cards, first) {
+  return !!first.shown && !memoryTwinSeen(cards, first) &&
+    cards.filter(card => !card.seen && !card.matched).length > 1;
+}
+
+// Only an unseen position can trade faces, and only before the second
+// reveal. Leave a natural miss alone. Never change a face she has learned.
+function memorySwapCandidate(cards, first, second) {
+  if (!first.shown || second.seen || second.key !== first.key) return null;
+  const alternatives = cards.filter(card =>
+    !card.seen && !card.faceUp && !card.matched && card.key !== first.key);
+  return alternatives[Math.floor(Math.random() * alternatives.length)] || null;
+}
+
+// Judge before marking either newly revealed card as seen.
+function classifyMemoryTurn(first, second, cards = [first, second]) {
   if (first.key === second.key) return 'match';
-  if (second.seen) return 'known';
-  if (first.seen && !first.shown) return 'gamble';
-  return 'honest';
+  if (second.seen || first.shown || memoryTwinSeen(cards, first)) return 'known';
+  return first.seen ? 'gamble' : 'honest';
 }
 
 // Whether this gamble is one that counts (the board's first is let go).
@@ -152,6 +141,8 @@ if (typeof module !== 'undefined' && module.exports) {
     MEMORY_GAMBLES_FORGIVEN,
     MEMORY_LADDER,
     memoryHiddenCopies,
+    memoryBlindStart,
+    memorySwapCandidate,
     classifyMemoryTurn,
     memoryGambleCounts,
     memoryBoardOutcome,

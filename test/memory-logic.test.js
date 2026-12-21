@@ -36,7 +36,7 @@ test('1 & 2, then 1 & 3, then 1 & 4: two gambles, the second one counts', () => 
   const board = [card('a'), card('b'), card('c'), card('d'), card('a'), card('b')];
   let gambles = 0;
   function turn(i, j) {
-    const outcome = mem.classifyMemoryTurn(board[i], board[j]);
+    const outcome = mem.classifyMemoryTurn(board[i], board[j], board);
     board[i].seen = true;
     board[j].seen = true;
     if (outcome === 'gamble') gambles++;
@@ -84,9 +84,42 @@ test('a face-up card counts as seen: picking it when it is not the match is a kn
   assert.strictEqual(mem.classifyMemoryTurn(shownCard('cat'), shownCard('cat')), 'match');
 });
 
-test('holding a face-up card and turning over a new one is how the game is played, not a gamble', () => {
-  assert.strictEqual(mem.classifyMemoryTurn(shownCard('cat'), card('dog')), 'honest');
-  assert.strictEqual(mem.classifyMemoryTurn(card('cat', true), card('dog')), 'gamble', 'a turned card still is');
+test('missing a known twin counts even when both picks were fresh', () => {
+  for (const twin of [shownCard('cat'), card('cat', true)]) {
+    for (const first of [card('cat'), card('cat', true), shownCard('cat')]) {
+      const second = card('dog');
+      const board = [first, twin, second, card('dog')];
+      assert.strictEqual(mem.classifyMemoryTurn(first, second, board), 'known');
+      assert.strictEqual(mem.memoryBlindStart(board, first), false);
+    }
+  }
+});
+
+test('a blind visible start counts immediately and only its unseen twin can be displaced', () => {
+  const first = shownCard('cat');
+  const twin = card('cat');
+  const other = card('dog');
+  const board = [first, twin, other, shownCard('dog'), card('fox', true), shownCard('fox')];
+  assert.ok(mem.memoryBlindStart(board, first));
+  assert.strictEqual(mem.memorySwapCandidate(board, first, twin), other);
+  assert.strictEqual(mem.memorySwapCandidate(board, first, other), null);
+  assert.strictEqual(mem.classifyMemoryTurn(first, other, board), 'known');
+  other.seen = true;
+  assert.strictEqual(mem.memoryBlindStart(board, first), false);
+  assert.strictEqual(mem.memorySwapCandidate(board, first, twin), null);
+  assert.strictEqual(mem.classifyMemoryTurn(first, twin, board), 'match');
+});
+
+test('remembered pairs and face-down starts keep their original matches', () => {
+  for (const [first, twin] of [
+    [shownCard('cat'), card('cat', true)],
+    [card('cat', true), card('cat')],
+    [card('cat'), card('cat')]
+  ]) {
+    const board = [first, twin, card('dog'), card('dog')];
+    assert.strictEqual(mem.memoryBlindStart(board, first), false);
+    assert.strictEqual(mem.memorySwapCandidate(board, first, twin), null);
+  }
 });
 
 test('a board finished only once the hint showed cannot move her up', () => {
