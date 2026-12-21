@@ -127,13 +127,13 @@
     border-radius: 18px;
   }
 
-  :root .slot,
-  :root .slot.filled,
-  :root .slot.shown.speaking {
+  :root .spell-slots .slot,
+  :root .spell-slots .slot.filled,
+  :root .spell-slots .slot.shown.speaking {
     background: var(--night-card-solid);
   }
 
-  :root .slot.shown:not(.speaking) {
+  :root .spell-slots .slot.shown:not(.speaking) {
     background: #1b2a40;
     border-color: var(--night-rim);
     color: var(--night-muted);
