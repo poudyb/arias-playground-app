@@ -25,7 +25,8 @@ Type comes from `styles/fonts.css`, which every page links before its own
 stylesheet: `var(--font-letters)` for anything the child reads as letters, and
 `var(--font-ui)` for small parent-facing chrome. Don't hard-code a family. The
 letter face has to keep I, l and 1 as three different shapes, since capitals and
-lowercase are shown side by side.
+lowercase are shown side by side. Wherever they are paired, the capital leads and the
+lowercase is faded (`.small-twin`), so the two don't compete for her eye.
 
 Speech never sets `utterance.voice`. Pages are `<html lang="en">`, so the device
 answers with the voice it is set up to use; naming one instead means naming one
