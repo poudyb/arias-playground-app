@@ -1,0 +1,76 @@
+name: Doorbell
+
+# Rings for a Claude session when another repository has enough new code to be
+# worth a look. Looking happens here, where it is free, so nothing is spent on a
+# quiet day. It is off until both secrets are set, and deleting one turns it off.
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: doorbell
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REPO: ${{ secrets.DOORBELL_REPO }}
+      TOKEN: ${{ secrets.DOORBELL_TOKEN }}
+      BELL: https://api.anthropic.com/v1/claude_code/routines/trig_019zqJSa6x4pcFbMPtZLDrLi/fire
+      # Small fixes add up until they reach this many lines, and a session gets
+      # this long to finish before the next one starts.
+      ENOUGH_LINES: 40
+      REST_SECONDS: 7200
+    steps:
+      - id: head
+        run: |
+          if [ -z "$REPO" ] || [ -z "$TOKEN" ]; then echo "Off: the secrets aren't set."; exit 0; fi
+          now=$(git ls-remote "https://github.com/$REPO" HEAD | cut -f1)
+          [[ "$now" =~ ^[0-9a-f]{40}$ ]] && echo "now=$now" >> "$GITHUB_OUTPUT"
+      - id: last
+        if: steps.head.outputs.now
+        uses: actions/cache/restore@v6
+        with:
+          path: last-rung
+          key: doorbell-${{ steps.head.outputs.now }}
+          restore-keys: doorbell-
+      - id: ring
+        if: steps.head.outputs.now && steps.last.outputs.cache-hit != 'true'
+        env:
+          NOW: ${{ steps.head.outputs.now }}
+        run: |
+          # What was there before the first look is old news.
+          if [ ! -f last-rung ]; then
+            echo "$NOW 0" > last-rung
+            echo "keep=yes" >> "$GITHUB_OUTPUT"
+            echo "First look."
+            exit 0
+          fi
+          read -r was rung < last-rung
+          if (( $(date +%s) - rung < REST_SECONDS )); then echo "Something new, but the last ring was a short while ago."; exit 0; fi
+          git clone -q --bare --filter=blob:none "https://github.com/$REPO" theirs
+          added=$ENOUGH_LINES
+          if git -C theirs cat-file -e "$was" 2>/dev/null; then
+            added=$(git -C theirs diff --numstat "$was" "$NOW" -- '*.js' '*.ts' '*.jsx' '*.tsx' '*.html' '*.css' | awk '{ n += $1 } END { print n + 0 }')
+          fi
+          if (( added < ENOUGH_LINES )); then echo "Something new, but too small so far."; exit 0; fi
+          # Remembered even when the call fails, so that one push can only ever
+          # fail one run.
+          echo "$NOW $(date +%s)" > last-rung
+          echo "keep=yes" >> "$GITHUB_OUTPUT"
+          curl -sS --fail-with-body -o /dev/null --max-time 60 --retry 3 --retry-max-time 90 "$BELL" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\": \"$was $NOW\"}"
+          echo "Rang."
+      - if: always() && steps.ring.outputs.keep
+        uses: actions/cache/save@v6
+        with:
+          path: last-rung
+          key: doorbell-${{ steps.head.outputs.now }}
