@@ -144,6 +144,21 @@ function normalizeTangramStats(parsed) {
   return normalizeStatsBySchema(parsed, createTangramStats());
 }
 
+function createDotsStats() {
+  return {
+    numbersDone: 0,
+    numbersMixedUp: [],
+    lettersDone: 0,
+    lettersMixedUp: [],
+    usedNumbers: false,
+    usedLetters: false
+  };
+}
+
+function normalizeDotsStats(parsed) {
+  return normalizeStatsBySchema(parsed, createDotsStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -223,6 +238,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizePaintStats,
     createTangramStats,
     normalizeTangramStats,
+    createDotsStats,
+    normalizeDotsStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

@@ -111,6 +111,26 @@ const ACTIVITIES = [
     defaultStats: function() { return createTangramStats(); }
   },
   {
+    id: 'dots',
+    href: 'dots.html',
+    title: 'Connect the Dots',
+    hint: 'What will it be?',
+    tileClass: 'game-tile--dots',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="-8 -6 126 100" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M94 58 C94 36 72 27 52 31 C38 34 30 43 24 46 C21 37 14 31 5 29" stroke="#fff" stroke-width="10"/>' +
+      '<path d="M94 58 C94 36 72 27 52 31" stroke="#ff7043" stroke-width="6"/><path d="M52 31 C38 34 30 43 24 46" stroke="#ffca28" stroke-width="6"/>' +
+      '<path d="M24 46 C21 37 14 31 5 29" stroke="#66bb6a" stroke-width="6"/>' +
+      '<g fill="#fff" stroke="#4527a0" stroke-width="3"><circle cx="94" cy="58" r="5.5"/><circle cx="52" cy="31" r="5.5"/><circle cx="24" cy="46" r="5.5"/>' +
+      '<circle cx="5" cy="29" r="5.5"/><circle cx="4" cy="68" r="5.5"/><circle cx="50" cy="81" r="5.5"/></g>' +
+      '<g fill="currentColor" font-family="Andika, sans-serif" font-weight="700" font-size="20" text-anchor="middle">' +
+      '<text x="109" y="65">1</text><text x="55" y="20">2</text><text x="35" y="64">3</text><text x="6" y="17">4</text></g></svg>',
+    sessionKey: 'ariaDotsSession',
+    statsKey: 'ariaDotsStats',
+    defaultStats: function() { return createDotsStats(); }
+  },
+  {
     id: 'same-as',
     href: 'same-as.html',
     title: 'Same As',

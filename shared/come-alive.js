@@ -11,7 +11,9 @@
 // `d` is an SVG path (M L C Q Z, all absolute, plus "O cx cy rx ry" for an oval).
 // A bone moves the parts whose `on` it names, or all of them. With `dir` and
 // `reach` it bends them instead: points further along `dir` turn more, which is
-// how a fish's tail sweeps and a neck sways.
+// how a fish's tail sweeps and a neck sways. `box` [x0, y0, x1, y1] keeps a bone
+// to one corner of the drawing, for a leg that is part of a longer line.
+// A `late` part isn't on the board: it grows in as the picture wakes.
 
 const ALIVE_MELT_SECONDS = 0.9;
 const ALIVE_ACT_SECONDS = 6.2;
@@ -103,6 +105,7 @@ function bendPoint(p, on, bones, clock, strength) {
   let y = p[1];
   bones.forEach(function(bone) {
     if (!boneReaches(bone, on)) return;
+    if (bone.box && (p[0] < bone.box[0] || p[1] < bone.box[1] || p[0] > bone.box[2] || p[1] > bone.box[3])) return;
     const ax = bone.at[0];
     const ay = bone.at[1];
     let pull = 1;
@@ -253,6 +256,22 @@ const ALIVE_ACTS = {
       busy: 1
     };
   },
+  // Dancing on the spot, for things that wouldn't go anywhere.
+  dance: function(t, c) {
+    const beat = t * Math.PI * 1.7;
+    const bounce = Math.abs(Math.sin(beat));
+    c.once('beat' + Math.floor(t * 1.7), t < 5.6, function() { c.sound('boing'); });
+    c.once('song', t > 0.4, function() { c.sound('twinkle'); });
+    if (Math.random() < c.dt * 5) c.emit(Math.random() < 0.4 ? 'heart' : 'spark', c.anywhere(), { color: '#fff59d' });
+    return {
+      x: Math.sin(beat / 2) * c.size * 0.12,
+      y: -bounce * c.size * 0.16,
+      turn: Math.sin(beat / 2) * 0.2 + (t > 3.4 ? aliveEase((t - 3.4) / 1.1) * Math.PI * 2 : 0),
+      sx: 1 + (1 - bounce) * 0.06,
+      sy: 1 - (1 - bounce) * 0.09 + bounce * 0.05,
+      busy: 1.4
+    };
+  },
   // A house at bedtime: the sky goes dark and the windows come on.
   cozy: function(t, c) {
     c.scroll(aliveEase((t - 0.3) / 2.4));
@@ -279,6 +298,7 @@ const ALIVE_PLACES = {
   sky: { size: 0.46, at: [0.5, 0.48] },
   meadow: { size: 0.5, at: [0.5, 0.84], feet: true },
   flowers: { size: 0.42, at: [0.5, 0.46] },
+  night: { size: 0.44, at: [0.5, 0.48] },
   water: { size: 0.52, at: [0.5, 0.7], feet: true },
   road: { size: 0.5, at: [0.5, 0.835], feet: true },
   space: { size: 0.5, at: [0.5, 0.86], feet: true },
@@ -504,6 +524,16 @@ const ALIVE_SCENES = {
     ctx.fillStyle = '#fff59d';
     for (let i = 0; i < 9; i++) ctx.fillRect(w * (0.02 + i * 0.115), h * 0.858, w * 0.055, h * 0.012);
     drawFlowers(ctx, w, h, t, 0.91);
+  },
+  night: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#0d1440', '#283593', '#7e57c2']);
+    ctx.fillRect(0, 0, w, h);
+    drawStars(ctx, w, h * 0.8, t, 1);
+    for (let i = 0; i < 6; i++) {
+      drawSpark(ctx, w * ((i * 0.618 + 0.1) % 1), h * (0.1 + (i * 0.37) % 0.6), h * 0.016 * (1 + Math.sin(t * 2 + i * 2)), '#fff9c4');
+    }
+    drawHill(ctx, w, h, h * 0.82, h * 0.04, 0.4, '#3a3f86');
+    drawHill(ctx, w, h, h * 0.9, h * 0.025, 2.6, '#2a2f6b');
   },
   // From the launch pad up through the clouds to the stars.
   space: function(ctx, w, h, t, up) {
@@ -943,17 +973,21 @@ function createComeAlive(audio) {
     // One line around the whole picture: every part's edge first, then every
     // part's color over the inside half of it.
     const body = show.parts.filter(function(part) { return !part.detail; });
+    const grown = aliveEase((show.age - 0.35) / 0.5);
     function edge(part) {
+      if (part.late && grown === 0) return;
       trace(ctx, part, strength);
       ctx.strokeStyle = ALIVE_INK;
       ctx.lineWidth = ink * 2;
-      ctx.globalAlpha = figure.inked ? 1 : melt;
+      ctx.globalAlpha = part.late ? grown : figure.inked ? 1 : melt;
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
     body.forEach(function(part) { if (!part.front) edge(part); });
     body.forEach(function(part) {
+      if (part.late && grown === 0) return;
       if (part.front) edge(part);
+      ctx.globalAlpha = part.late ? grown : 1;
       trace(ctx, part, strength);
       const color = part.coat ? mixHexColors(part.fill, part.coat, melt) : part.fill;
       ctx.fillStyle = color;
@@ -962,6 +996,7 @@ function createComeAlive(audio) {
       ctx.strokeStyle = color;
       ctx.lineWidth = ink * 0.5 * melt;
       if (melt > 0) ctx.stroke();
+      ctx.globalAlpha = 1;
     });
 
     const arrive = Math.max(0, Math.min(1, (show.age - 0.55) / 0.5));

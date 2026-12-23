@@ -38,7 +38,7 @@ added it says what each attempt broke.
 Run `npm run check` before every push (`heavy npm run check` on Tyler's Macs, the
 only place `heavy` exists). It plays the app in headless Chrome at desktop, iPad
 portrait and iPad landscape sizes, runs the unit tests beside that, and installs
-what it needs the first time. It takes a few seconds and ends with `CHECK PASSED`,
+what it needs the first time. It takes about a minute and ends with `CHECK PASSED`,
 or with `CHECK FAILED` under a list of what broke and where its screenshots are.
 The one exception is when Tyler is playing with her and wants a change right
 away: push first, then run it straight after and fix whatever it finds.

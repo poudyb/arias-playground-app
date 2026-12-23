@@ -304,6 +304,8 @@
   :root .game-tile--shapes .game-tile__label { color: #ce93d8; }
   :root .game-tile--paint .game-tile__label { color: #f48fb1; }
   :root .game-tile--tangram .game-tile__label { color: #80cbc4; }
+  :root .game-tile--dots .game-tile__art { color: #ede7f6; }
+  :root .game-tile--dots .game-tile__label { color: #b39ddb; }
   :root .game-tile--same .game-tile__label { color: #80deea; }
   :root .game-tile--memory .game-tile__label { color: #f48fb1; }
   :root .game-tile--walk .game-tile__label { color: #c5e1a5; }

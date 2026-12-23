@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Connect the Dots — Aria's Playroom</title>
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/puzzle.css">
+<link rel="stylesheet" href="styles/night.css">
+</head>
+<body class="puzzle--dots">
+
+<div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="session-end-overlay" aria-modal="true" role="dialog" aria-labelledby="session-end-title" aria-hidden="true">
+  <div class="session-end-card">
+    <h2 id="session-end-title">Time's up!</h2>
+    <p class="session-end-sub">Here's how your drawing went!</p>
+    <div class="session-end-stats" id="session-end-stats"></div>
+    <a href="index.html" class="session-end-home" id="session-end-home">Back to home</a>
+  </div>
+</div>
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+
+<div id="mode-buttons">
+  <button type="button" class="mode-btn active" data-mode="numbers">Numbers</button>
+  <button type="button" class="mode-btn" data-mode="letters">ABC</button>
+</div>
+
+<main id="app-main">
+  <div class="puzzle-stage" id="puzzle-stage">
+    <canvas class="puzzle-canvas" id="puzzle-canvas"></canvas>
+    <div class="picture-name" id="picture-name" aria-live="polite"></div>
+  </div>
+</main>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/stats.js"></script>
+<script src="shared/speech.js"></script>
+<script src="shared/summary.js"></script>
+<script src="shared/portal-storage.js"></script>
+<script src="shared/session.js"></script>
+<script src="shared/hints.js"></script>
+<script src="shared/progression.js"></script>
+<script src="shared/page-boot.js"></script>
+<script src="shared/play-canvas.js"></script>
+<script src="shared/come-alive.js"></script>
+<script src="shared/dots-logic.js"></script>
+<script src="data/dot-pictures.js"></script>
+<script src="scripts/dots-page.js"></script>
+</body>
+</html>
