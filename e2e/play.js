@@ -45,6 +45,26 @@ const test = base.test.extend({
   }
 });
 
+// For a game drawn on a canvas. These checks run with no graphics chip, so it
+// draws 20 frames a second here, not 60. Call it before `open`.
+async function drawLess(page) {
+  await page.addInitScript(function () {
+    window.requestAnimationFrame = function (draw) {
+      return setTimeout(function () { draw(performance.now()); }, 50);
+    };
+    window.cancelAnimationFrame = function (id) { clearTimeout(id); };
+  });
+}
+
+// Plays on until `isTrue` holds in the page, for at most `most` ms of its time.
+async function playUntil(page, isTrue, most) {
+  for (let played = 0; played < most; played += 400) {
+    if (await page.evaluate(isTrue)) return;
+    await page.clock.runFor(400);
+  }
+  base.expect(await page.evaluate(isTrue), 'within ' + most + ' ms: ' + isTrue).toBe(true);
+}
+
 function atEverySize(checks) {
   Object.keys(SIZES).forEach(function (name) {
     test.describe(name, function () {
@@ -54,4 +74,4 @@ function atEverySize(checks) {
   });
 }
 
-module.exports = { atEverySize, expect: base.expect };
+module.exports = { atEverySize, drawLess, playUntil, expect: base.expect };

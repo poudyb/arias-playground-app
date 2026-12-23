@@ -1,0 +1,219 @@
+/* Tangrams and Connect the Dots: one big canvas, a name card and a few buttons.
+   Each page sets its own colors on <body>. */
+body {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font-ui);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+    background: var(--table);
+    padding-top: 56px;
+  }
+.puzzle--tangram {
+    --table: #b2dfdb;
+    --accent: #00897b;
+    --accent-dark: #00695c;
+    --accent-ink: #004d40;
+    --accent-pale: #e0f2f1;
+  }
+.puzzle--dots {
+    --table: #d1c4e9;
+    --accent: #5e35b1;
+    --accent-dark: #4527a0;
+    --accent-ink: #311b92;
+    --accent-pale: #ede7f6;
+  }
+.home-btn {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 150;
+    font-family: var(--font-letters);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: 3px solid var(--accent-dark);
+    background: #fff;
+    color: var(--accent-ink);
+    text-decoration: none;
+    box-shadow: 0 3px 0 var(--accent-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+.home-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 var(--accent-ink);
+  }
+#mode-buttons {
+    position: fixed;
+    top: 12px;
+    right: 12px;
+    z-index: 100;
+    display: flex;
+    gap: 6px;
+  }
+.mode-btn {
+    background: #eee;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-family: var(--font-ui);
+    color: #666;
+    cursor: pointer;
+  }
+.mode-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent-dark);
+  }
+#play-timer {
+    display: none;
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    font-family: var(--font-ui);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--accent-ink);
+  }
+#app-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+.puzzle-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+.puzzle-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+/* What the finished picture is, in letters. */
+.picture-name {
+    position: absolute;
+    left: 50%;
+    top: 3%;
+    z-index: 5;
+    transform: translate(-50%, -160%);
+    padding: 0.1em 0.7em 0.16em;
+    border-radius: 999px;
+    background: #fff;
+    border: 5px solid var(--accent);
+    font-family: var(--font-letters);
+    font-size: clamp(1.9rem, 6vmin, 3.3rem);
+    font-weight: 700;
+    color: #263238;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.2s;
+  }
+.picture-name.is-shown {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+
+.puzzle-buttons {
+    position: absolute;
+    left: 14px;
+    bottom: 14px;
+    z-index: 4;
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+  }
+.puzzle-buttons[hidden] { display: none; }
+.puzzle-btn {
+    width: clamp(58px, 10vmin, 84px);
+    height: clamp(58px, 10vmin, 84px);
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: linear-gradient(160deg, #fff59d, #ffb300);
+    box-shadow: 0 5px 0 #ef6c00, 0 8px 16px rgba(0, 0, 0, 0.2);
+    font-size: clamp(1.7rem, 5vmin, 2.5rem);
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+.puzzle-btn--plain {
+    background: linear-gradient(160deg, #ffffff, var(--accent-pale));
+    box-shadow: 0 5px 0 var(--accent-dark), 0 8px 16px rgba(0, 0, 0, 0.2);
+  }
+.puzzle-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+  }
+.puzzle-btn:disabled { opacity: 0.35; }
+.puzzle-btn.is-ready { animation: puzzle-ready 1.6s ease-in-out infinite; }
+@keyframes puzzle-ready {
+    0%, 100% { box-shadow: 0 5px 0 #ef6c00, 0 0 0 0 rgba(255, 213, 79, 0.9); }
+    60%, 99% { box-shadow: 0 5px 0 #ef6c00, 0 0 0 22px rgba(255, 213, 79, 0); }
+  }
+
+/* ---- Time's up ---------------------------------------------------------------------------- */
+.session-end-card {
+    max-width: 24rem;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: linear-gradient(160deg, #fff 0%, var(--accent-pale) 100%);
+    border-radius: 24px;
+    padding: clamp(1.35rem, 4vw, 1.85rem);
+    font-family: var(--font-letters);
+    box-shadow: 0 4px 0 var(--accent-dark), 0 16px 48px rgba(0, 0, 0, 0.2);
+    border: 4px solid #fff;
+  }
+.session-end-card h2 {
+    font-size: clamp(1.5rem, 5.5vw, 1.85rem);
+    color: var(--accent-ink);
+    margin-bottom: 0.25rem;
+    text-align: center;
+  }
+.score-section {
+    border-radius: 16px;
+    padding: 0.75rem 0.85rem;
+    border: 3px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
+    background: linear-gradient(135deg, #fff 0%, var(--accent-pale) 100%);
+  }
+.score-section__header {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.35rem;
+  }
+.score-section__title { color: var(--accent-ink); }
+.score-section--muted { opacity: 0.8; }
+.score-pill-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
+.score-pill {
+    padding: 0.1rem 0.6rem;
+    border-radius: 999px;
+    background: var(--accent-pale);
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent-ink);
+  }
+.session-end-home { background: var(--accent); box-shadow: 0 3px 0 var(--accent-dark); }

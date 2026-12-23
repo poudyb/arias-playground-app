@@ -1,0 +1,1116 @@
+// A finished picture comes alive. Tangrams and Connect the Dots both end this
+// way: a scene opens up around the picture, its lines melt away, it opens its
+// eyes, and then it does what that thing does. A fish swims off the screen and
+// back, a rocket leaves for space, a tree lights up.
+//
+// A figure is drawn in its own units (y down):
+//   { name, act, place, faces, sound, box: {x, y, w, h},
+//     parts: [{ d | points, fill, coat, on, detail, front, line, w }],
+//     bones: [{ at, on, swing, hz, phase, dir, reach, kind }],
+//     eyes: [{ at, r, on }] }
+// `d` is an SVG path (M L C Q Z, all absolute, plus "O cx cy rx ry" for an oval).
+// A bone moves the parts whose `on` it names, or all of them. With `dir` and
+// `reach` it bends them instead: points further along `dir` turn more, which is
+// how a fish's tail sweeps and a neck sways.
+
+const ALIVE_MELT_SECONDS = 0.9;
+const ALIVE_ACT_SECONDS = 6.2;
+const ALIVE_OPEN_SECONDS = 1;
+const ALIVE_INK = '#37474f';
+
+function aliveEase(t) {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+}
+
+// Past the end and back, for things that pop into place.
+function alivePop(t) {
+  const c = Math.max(0, Math.min(1, t)) - 1;
+  return c * c * (2.7 * c + 1.7) + 1;
+}
+
+function mixHexColors(a, b, t) {
+  const from = parseInt(a.slice(1), 16);
+  const to = parseInt(b.slice(1), 16);
+  const at = function(shift) {
+    const x = (from >> shift) & 255;
+    return Math.round(x + (((to >> shift) & 255) - x) * t);
+  };
+  return 'rgb(' + at(16) + ',' + at(8) + ',' + at(0) + ')';
+}
+
+// An SVG path as lists of points, one list per stroke, close enough together to bend.
+function pathPoints(d) {
+  const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+/g) || [];
+  const strokes = [];
+  let i = 0;
+  let command = '';
+  let stroke = null;
+  const next = function() { return Number(tokens[i++]); };
+  while (i < tokens.length) {
+    if (/[A-Za-z]/.test(tokens[i])) command = tokens[i++];
+    const from = stroke && stroke.points[stroke.points.length - 1];
+    if (command === 'M') {
+      stroke = { points: [[next(), next()]], closed: false };
+      strokes.push(stroke);
+      command = 'L';
+    } else if (command === 'L') {
+      const to = [next(), next()];
+      const steps = 4;
+      for (let k = 1; k <= steps; k++) {
+        stroke.points.push([from[0] + (to[0] - from[0]) * k / steps, from[1] + (to[1] - from[1]) * k / steps]);
+      }
+    } else if (command === 'C' || command === 'Q') {
+      const p = [from];
+      for (let k = 0; k < (command === 'C' ? 3 : 2); k++) p.push([next(), next()]);
+      for (let k = 1; k <= 12; k++) stroke.points.push(curvePoint(p, k / 12));
+    } else if (command === 'O') {
+      const c = [next(), next()];
+      const r = [next(), next()];
+      stroke = { points: [], closed: true };
+      strokes.push(stroke);
+      for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12;
+        stroke.points.push([c[0] + Math.cos(a) * r[0], c[1] + Math.sin(a) * r[1]]);
+      }
+    } else if (command === 'Z' || command === 'z') {
+      stroke.closed = true;
+    } else {
+      throw new Error('Path command ' + command + ' in ' + d);
+    }
+  }
+  return strokes;
+}
+
+function curvePoint(p, t) {
+  let row = p;
+  while (row.length > 1) {
+    row = row.slice(1).map(function(q, i) {
+      return [row[i][0] + (q[0] - row[i][0]) * t, row[i][1] + (q[1] - row[i][1]) * t];
+    });
+  }
+  return row[0];
+}
+
+function boneReaches(bone, on) {
+  return !bone.on || bone.on.indexOf(on) >= 0;
+}
+
+// Where a point of the picture goes when its bones have moved. `clock` runs
+// faster when the picture is busy; `strength` grows from 0 as it wakes.
+function bendPoint(p, on, bones, clock, strength) {
+  let x = p[0];
+  let y = p[1];
+  bones.forEach(function(bone) {
+    if (!boneReaches(bone, on)) return;
+    const ax = bone.at[0];
+    const ay = bone.at[1];
+    let pull = 1;
+    if (bone.dir) {
+      const along = (p[0] - ax) * bone.dir[0] + (p[1] - ay) * bone.dir[1];
+      pull = Math.max(0, Math.min(1.4, along / bone.reach));
+      pull = pull * pull * (3 - 2 * Math.min(1, pull));
+    }
+    if (pull === 0) return;
+    const wave = Math.sin(clock * (bone.hz || 1) * Math.PI * 2 + (bone.phase || 0));
+    if (bone.kind === 'flap') {
+      // Folds toward the line through `at`, the way a wing looks from the front.
+      const fold = 1 - (bone.fold || 0.6) * strength * (0.5 - 0.5 * wave);
+      const nx = bone.axis[0];
+      const ny = bone.axis[1];
+      const off = (x - ax) * nx + (y - ay) * ny;
+      x += nx * off * (fold - 1) * pull;
+      y += ny * off * (fold - 1) * pull;
+      return;
+    }
+    if (bone.kind === 'puff') {
+      const size = 1 + (bone.swing || 0.1) * wave * strength;
+      x = ax + (x - ax) * size;
+      y = ay + (y - ay) * size;
+      return;
+    }
+    const angle = bone.kind === 'spin'
+      ? clock * (bone.hz || 1) * Math.PI * 2 * (bone.swing < 0 ? -1 : 1) * strength
+      : ((bone.swing || 10) * wave + (bone.rest || 0)) * strength * pull * Math.PI / 180;
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    const dx = x - ax;
+    const dy = y - ay;
+    x = ax + dx * c - dy * s;
+    y = ay + dx * s + dy * c;
+  });
+  return [x, y];
+}
+
+// ---- What each thing does ----------------------------------------------------------
+//
+// t is seconds since the act began; the answer is how far the picture is from
+// its resting place (px), its turn (radians), its squash, and how busy it is.
+
+function lapAcross(t, seconds, c) {
+  const lap = c.w + c.size * 1.5;
+  let along = lap * aliveEase(t / seconds);
+  if (along > lap / 2) along -= lap;
+  return along * c.faces;
+}
+
+const ALIVE_ACTS = {
+  swim: function(t, c) {
+    if (Math.random() < c.dt * 7) c.emit('bubble', c.nose(), {});
+    const x = lapAcross(t, 5, c);
+    const dive = Math.sin(t * 2.1) * c.h * 0.07 * aliveEase(t);
+    return { x: x, y: dive, turn: Math.cos(t * 2.1) * 0.13 * c.faces * aliveEase(t), busy: t < 5 ? 1.9 : 1 };
+  },
+  fly: function(t, c) {
+    const lift = aliveEase(t / 1);
+    return {
+      x: lapAcross(t - 0.3, 5, c),
+      y: -lift * c.h * 0.06 - Math.sin(t * 1.7) * c.h * 0.1 * lift,
+      turn: -Math.cos(t * 1.7) * 0.2 * c.faces * lift,
+      busy: 2.4 - Math.abs(Math.sin(t * 0.85))
+    };
+  },
+  flutter: function(t, c) {
+    const out = aliveEase(t / 1) * (1 - aliveEase((t - 5) / 1));
+    if (Math.random() < c.dt * 4) c.emit('spark', c.middle(), { color: '#fff59d' });
+    return {
+      x: Math.sin(t * 1.35) * c.w * 0.3 * out,
+      y: -Math.sin(t * 2.7) * c.h * 0.16 * out + Math.sin(t * 9) * c.size * 0.03 * out,
+      turn: Math.cos(t * 1.35) * 0.3 * out,
+      busy: 1.6 + out
+    };
+  },
+  hop: function(t, c) {
+    const each = 0.62;
+    const n = Math.floor(t / each);
+    const u = t / each - n;
+    const air = Math.max(0, Math.min(1, (u - 0.16) / 0.68));
+    const hopping = n < 8;
+    if (hopping) c.once('hop' + n, u > 0.16, function() { c.sound('boing'); c.emit('puff', c.feet(), { n: 4 }); });
+    const height = hopping ? Math.sin(air * Math.PI) : 0;
+    const low = hopping ? Math.max(0, 1 - u / 0.16) + Math.max(0, (u - 0.84) / 0.16) : 0;
+    return {
+      x: lapAcross(Math.min(t, 4.96), 4.96, c),
+      y: -height * c.size * 0.5,
+      turn: hopping ? -Math.cos(air * Math.PI) * 0.2 * c.faces : 0,
+      sx: 1 + low * 0.14 - height * 0.05,
+      sy: 1 - low * 0.18 + height * 0.09,
+      busy: 1.4
+    };
+  },
+  walk: function(t, c) {
+    const step = Math.sin(t * Math.PI * 3.6);
+    const going = t < 5.4 ? 1 : 0;
+    c.once('step' + Math.floor(t * 3.6), going, function() { c.sound(c.heavy ? 'thud' : 'step'); c.emit('puff', c.feet(), { n: c.heavy ? 3 : 1 }); });
+    return {
+      x: lapAcross(t, 5.4, c),
+      y: -Math.abs(step) * c.size * 0.05 * going,
+      turn: step * 0.045 * going,
+      sy: 1 + Math.abs(step) * 0.03 * going,
+      busy: going ? 1.8 : 0.8
+    };
+  },
+  sail: function(t, c) {
+    return {
+      x: lapAcross(t, 5.6, c),
+      y: Math.sin(t * 2.4) * c.size * 0.035,
+      turn: Math.sin(t * 2.4 + 1) * 0.075,
+      busy: 1.2
+    };
+  },
+  drive: function(t, c) {
+    const going = Math.sin(Math.min(1, t / 5) * Math.PI);
+    c.once('horn', t > 0.1, function() { c.sound('horn'); });
+    if (Math.random() < c.dt * 9 * going) c.emit('puff', c.tail(), { n: 1 });
+    return {
+      x: lapAcross(t, 5, c),
+      y: -Math.abs(Math.sin(t * 13)) * c.size * 0.012 * going,
+      turn: -Math.cos(Math.min(1, t / 5) * Math.PI) * 0.05 * c.faces * (t < 5 ? 1 : 0),
+      busy: 0.2 + going * 2.6
+    };
+  },
+  launch: function(t, c) {
+    const shake = t < 1.2 ? aliveEase(t / 0.8) : Math.max(0.25, 1 - (t - 1.2) * 0.7);
+    const up = aliveEase((t - 1) / 4.4);
+    c.scroll(up);
+    c.once('rumble', t > 0, function() { c.sound('rumble'); });
+    if (t < 5.6 && Math.random() < c.dt * 60) c.emit(t < 2 ? 'puff' : 'flame', c.feet(), { n: 1, spread: t < 1.4 ? 3 : 1 });
+    if (t < 5.6 && Math.random() < c.dt * 50) c.emit('flame', c.feet(), { n: 1 });
+    return {
+      x: Math.sin(t * 61) * c.size * 0.012 * shake + Math.sin(t * 1.6) * c.w * 0.05 * up,
+      y: -aliveEase((t - 1) / 1.2) * c.h * 0.24 + Math.sin(t * 1.9) * c.size * 0.04 * up,
+      turn: Math.sin(t * 1.6 + 1.4) * 0.12 * up,
+      sy: 1 + Math.max(0, Math.sin(Math.min(1, Math.max(0, t - 1) / 1.2) * Math.PI)) * 0.14,
+      busy: 2.4
+    };
+  },
+  float: function(t, c) {
+    const up = Math.sin(Math.min(1, t / 6) * Math.PI);
+    return {
+      x: Math.sin(t * 0.9) * c.w * 0.16 * up,
+      y: -up * c.h * 0.17,
+      turn: Math.sin(t * 1.3) * 0.09,
+      busy: 1
+    };
+  },
+  // A house at bedtime: the sky goes dark and the windows come on.
+  cozy: function(t, c) {
+    c.scroll(aliveEase((t - 0.3) / 2.4));
+    c.once('lamp', t > 1.7, function() { c.sound('twinkle'); });
+    c.light(aliveEase((t - 1.7) / 0.4));
+    if (Math.random() < c.dt * 3) c.emit(Math.random() < 0.3 ? 'heart' : 'smoke', c.top(), {});
+    const bounce = Math.sin(t * 5) * Math.exp(-t * 1.2);
+    return { x: 0, y: 0, turn: 0, sx: 1 - bounce * 0.05, sy: 1 + bounce * 0.07 + Math.sin(t * 2.2) * 0.008, busy: 1 };
+  },
+  // A tree on a snowy night: it sways, and its lights come on one by one.
+  sparkle: function(t, c) {
+    c.once('bells', t > 0.7, function() { c.sound('twinkle'); });
+    c.once('bells2', t > 2.6, function() { c.sound('twinkle'); });
+    c.light(aliveEase((t - 0.5) / 2));
+    if (Math.random() < c.dt * 6) c.emit('spark', c.anywhere(), { color: '#fff59d' });
+    return { x: 0, y: 0, turn: Math.sin(t * 2.2) * 0.045, sy: 1 + Math.sin(t * 4.4) * 0.012, busy: 1 };
+  }
+};
+
+// Where each act happens, how big the picture is there (of the shorter side of
+// the screen), and where it rests: `feet` for things that stand on something.
+const ALIVE_PLACES = {
+  sea: { size: 0.46, at: [0.5, 0.47] },
+  sky: { size: 0.46, at: [0.5, 0.48] },
+  meadow: { size: 0.5, at: [0.5, 0.84], feet: true },
+  flowers: { size: 0.42, at: [0.5, 0.46] },
+  water: { size: 0.52, at: [0.5, 0.7], feet: true },
+  road: { size: 0.5, at: [0.5, 0.835], feet: true },
+  space: { size: 0.5, at: [0.5, 0.86], feet: true },
+  town: { size: 0.56, at: [0.5, 0.85], feet: true },
+  snow: { size: 0.66, at: [0.5, 0.88], feet: true }
+};
+
+// ---- The scenes ------------------------------------------------------------------
+
+function sceneGradient(ctx, h, stops) {
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  stops.forEach(function(color, i) { g.addColorStop(i / (stops.length - 1), color); });
+  return g;
+}
+
+function drawCloud(ctx, x, y, r, color) {
+  ctx.fillStyle = color || 'rgba(255, 255, 255, 0.92)';
+  ctx.beginPath();
+  [[-1.1, 0.1, 0.62], [-0.4, -0.3, 0.8], [0.45, -0.15, 0.72], [1.15, 0.15, 0.52], [0, 0.25, 0.7]].forEach(function(b) {
+    ctx.moveTo(x + b[0] * r + b[2] * r, y + b[1] * r);
+    ctx.arc(x + b[0] * r, y + b[1] * r, b[2] * r, 0, Math.PI * 2);
+  });
+  ctx.fill();
+}
+
+function drawClouds(ctx, w, h, t, speed, low) {
+  for (let i = 0; i < 5; i++) {
+    const r = h * (0.045 + (i % 3) * 0.018);
+    const span = w + r * 5;
+    const x = ((i * 0.27 * span + t * speed * (0.6 + (i % 3) * 0.3)) % span + span) % span - r * 2.5;
+    drawCloud(ctx, x, h * (0.12 + ((i * 0.37) % 1) * low), r);
+  }
+}
+
+function drawSun(ctx, x, y, r, t) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(255, 241, 118, 0.35)';
+  ctx.rotate(t * 0.12);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.17, r * 1.15);
+    ctx.lineTo(r * 0.17, r * 1.15);
+    ctx.lineTo(0, r * (1.75 + 0.1 * Math.sin(t * 2 + i)));
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffee58';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawHill(ctx, w, h, y, bump, shift, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let x = 0; x <= 24; x++) {
+    const u = x / 24;
+    ctx.lineTo(u * w, y + Math.sin(u * 5 + shift) * bump + Math.sin(u * 11 + shift * 2.3) * bump * 0.3);
+  }
+  ctx.lineTo(w, h);
+  ctx.fill();
+}
+
+function drawStars(ctx, w, h, t, shine, drop) {
+  for (let i = 0; i < 70; i++) {
+    const x = ((i * 0.6180339) % 1) * w;
+    const y = (((i * 0.7548776) % 1) * h + (drop || 0) * (0.5 + (i % 3) * 0.4)) % h;
+    ctx.globalAlpha = shine * (0.55 + 0.45 * Math.sin(t * 2.5 + i * 1.7));
+    ctx.fillStyle = i % 5 === 0 ? '#ffe082' : '#ffffff';
+    const r = (1 + (i % 3) * 0.7) * Math.max(1, h / 800);
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawFlowers(ctx, w, h, t, top) {
+  const colors = ['#f06292', '#ffd54f', '#ba68c8', '#ffffff', '#ff8a65'];
+  for (let i = 0; i < 17; i++) {
+    const x = ((i * 0.6180339 + 0.11) % 1) * w;
+    const y = h * (top + 0.035 + ((i * 0.37) % 1) * (0.97 - top - 0.035));
+    const r = h * 0.009 * (0.7 + y / h);
+    const lean = Math.sin(t * 1.8 + i) * r * 0.8;
+    ctx.strokeStyle = '#558b2f';
+    ctx.lineWidth = r * 0.45;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x, y - r * 2, x + lean, y - r * 3.4);
+    ctx.stroke();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = k * Math.PI * 0.4 + i;
+      ctx.moveTo(x + lean, y - r * 3.4);
+      ctx.arc(x + lean + Math.cos(a) * r * 0.9, y - r * 3.4 + Math.sin(a) * r * 0.9, r * 0.75, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.fillStyle = '#ffb300';
+    ctx.beginPath();
+    ctx.arc(x + lean, y - r * 3.4, r * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawWeed(ctx, x, floor, tall, t, color) {
+  ctx.strokeStyle = color;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = tall * 0.075;
+  for (let k = -1; k <= 1; k++) {
+    ctx.beginPath();
+    ctx.moveTo(x + k * tall * 0.1, floor);
+    for (let i = 1; i <= 8; i++) {
+      const u = i / 8;
+      ctx.lineTo(x + k * tall * (0.1 + u * 0.12) + Math.sin(t * 1.6 + u * 4 + k + x) * tall * 0.09 * u, floor - u * tall * (1 - Math.abs(k) * 0.3));
+    }
+    ctx.stroke();
+  }
+}
+
+function drawWaves(ctx, w, h, y, size, t, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let i = 0; i <= 40; i++) {
+    const x = i / 40 * w;
+    ctx.lineTo(x, y + Math.sin(x / size * 1.1 + t * 1.7) * size * 0.16 + Math.sin(x / size * 0.47 - t) * size * 0.1);
+  }
+  ctx.lineTo(w, h);
+  ctx.fill();
+}
+
+const ALIVE_SCENES = {
+  sea: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#80deea', '#29b6f6', '#0288d1', '#01579b']);
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 0; i < 5; i++) {
+      const x = w * (0.08 + i * 0.23) + Math.sin(t * 0.5 + i) * w * 0.03;
+      ctx.fillStyle = 'rgba(255, 255, 255, ' + (0.09 + 0.04 * Math.sin(t * 0.9 + i * 2)) + ')';
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + w * 0.07, 0);
+      ctx.lineTo(x - w * 0.04, h * 0.9);
+      ctx.lineTo(x - w * 0.2, h * 0.9);
+      ctx.fill();
+    }
+    for (let i = 0; i < 4; i++) {
+      const r = h * 0.018;
+      const x = w - ((t * h * 0.05 + i * w * 0.31) % (w * 1.2)) + w * 0.1;
+      const y = h * (0.18 + i * 0.15) + Math.sin(t + i) * r;
+      ctx.fillStyle = 'rgba(1, 87, 155, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, r * 1.6, r, 0, 0, Math.PI * 2);
+      ctx.moveTo(x + r * 1.2, y);
+      ctx.lineTo(x + r * 2.7, y - r);
+      ctx.lineTo(x + r * 2.7, y + r);
+      ctx.fill();
+    }
+    drawHill(ctx, w, h, h * 0.88, h * 0.022, 1, '#ffcc80');
+    drawHill(ctx, w, h, h * 0.92, h * 0.016, 3.4, '#ffe0b2');
+    drawWeed(ctx, w * 0.07, h * 0.93, h * 0.32, t, '#2e7d32');
+    drawWeed(ctx, w * 0.93, h * 0.94, h * 0.4, t, '#00897b');
+    drawWeed(ctx, w * 0.83, h * 0.92, h * 0.2, t, '#66bb6a');
+    [[0.2, '#ff8a80'], [0.71, '#f48fb1']].forEach(function(coral) {
+      ctx.fillStyle = coral[1];
+      ctx.beginPath();
+      for (let k = 0; k < 5; k++) {
+        const a = Math.PI * (1.15 + k * 0.175);
+        const x = w * coral[0];
+        ctx.moveTo(x, h * 0.93);
+        ctx.arc(x + Math.cos(a) * h * 0.045, h * 0.93 + Math.sin(a) * h * 0.055, h * 0.018, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    });
+  },
+  sky: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#4fc3f7', '#b3e5fc', '#fff8e1']);
+    ctx.fillRect(0, 0, w, h);
+    drawSun(ctx, w * 0.86, h * 0.17, h * 0.075, t);
+    drawHill(ctx, w, h, h * 0.88, h * 0.03, 0.6, '#aed581');
+    drawHill(ctx, w, h, h * 0.94, h * 0.02, 2.2, '#7cb342');
+    drawClouds(ctx, w, h, t, -h * 0.09, 0.62);
+  },
+  meadow: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#81d4fa', '#e1f5fe', '#e1f5fe']);
+    ctx.fillRect(0, 0, w, h);
+    drawSun(ctx, w * 0.14, h * 0.17, h * 0.075, t);
+    drawClouds(ctx, w, h, t, h * 0.02, 0.24);
+    drawHill(ctx, w, h, h * 0.62, h * 0.05, 0.4, '#c5e1a5');
+    drawHill(ctx, w, h, h * 0.7, h * 0.035, 2.6, '#aed581');
+    drawHill(ctx, w, h, h * 0.78, h * 0.012, 4.4, '#8bc34a');
+    drawFlowers(ctx, w, h, t, 0.79);
+  },
+  flowers: function(ctx, w, h, t) {
+    ALIVE_SCENES.meadow(ctx, w, h, t);
+  },
+  water: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h * 0.7, ['#4fc3f7', '#b3e5fc', '#ffecb3']);
+    ctx.fillRect(0, 0, w, h);
+    drawSun(ctx, w * 0.82, h * 0.2, h * 0.08, t);
+    drawClouds(ctx, w, h, t, h * 0.02, 0.22);
+    ctx.fillStyle = '#9ccc65';
+    ctx.beginPath();
+    ctx.ellipse(w * 0.24, h * 0.63, Math.min(w, h) * 0.34, h * 0.085, 0, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.4, h * 0.63, Math.min(w, h) * 0.22, h * 0.05, 0, 0, Math.PI * 2);
+    ctx.fill();
+    drawWaves(ctx, w, h, h * 0.62, h * 0.12, t * 0.7, '#4dd0e1');
+    drawWaves(ctx, w, h, h * 0.66, h * 0.14, -t * 0.8 + 2, '#26c6da');
+  },
+  road: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#81d4fa', '#e1f5fe', '#e1f5fe']);
+    ctx.fillRect(0, 0, w, h);
+    drawSun(ctx, w * 0.86, h * 0.17, h * 0.075, t);
+    drawClouds(ctx, w, h, t, h * 0.02, 0.26);
+    drawHill(ctx, w, h, h * 0.62, h * 0.04, 1.6, '#c5e1a5');
+    drawHill(ctx, w, h, h * 0.71, h * 0.02, 3.6, '#9ccc65');
+    ctx.fillStyle = '#78909c';
+    ctx.fillRect(0, h * 0.775, w, h * 0.13);
+    ctx.fillStyle = '#cfd8dc';
+    ctx.fillRect(0, h * 0.765, w, h * 0.012);
+    ctx.fillRect(0, h * 0.9, w, h * 0.012);
+    ctx.fillStyle = '#fff59d';
+    for (let i = 0; i < 9; i++) ctx.fillRect(w * (0.02 + i * 0.115), h * 0.858, w * 0.055, h * 0.012);
+    drawFlowers(ctx, w, h, t, 0.91);
+  },
+  // From the launch pad up through the clouds to the stars.
+  space: function(ctx, w, h, t, up) {
+    const mix = function(a, b, c) {
+      return up < 0.5 ? mixHexColors(a, b, up * 2) : mixHexColors(b, c, up * 2 - 1);
+    };
+    ctx.fillStyle = sceneGradient(ctx, h, [mix('#4fc3f7', '#283593', '#0b1030'), mix('#e1f5fe', '#7986cb', '#1a1f4d')]);
+    ctx.fillRect(0, 0, w, h);
+    const drop = up * h * 2.6;
+    if (up > 0.3) drawStars(ctx, w, h, t, Math.min(1, (up - 0.3) * 2), drop * 0.6 + t * h * 0.03);
+    for (let i = 0; i < 6; i++) {
+      drawCloud(ctx, w * ((i * 0.41 + 0.08) % 1), -h * (0.05 + i * 0.22) + drop, h * 0.07, 'rgba(255, 255, 255, 0.85)');
+    }
+    if (up > 0.45) {
+      const near = aliveEase((up - 0.45) / 0.5);
+      const moon = h * 0.1;
+      ctx.fillStyle = '#eceff1';
+      ctx.beginPath();
+      ctx.arc(w * 0.83, h * (-0.15 + near * 0.37), moon, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#b0bec5';
+      [[-0.35, -0.2, 0.22], [0.3, 0.3, 0.28], [0.25, -0.4, 0.14], [-0.3, 0.42, 0.13]].forEach(function(crater) {
+        ctx.beginPath();
+        ctx.arc(w * 0.83 + crater[0] * moon, h * (-0.15 + near * 0.37) + crater[1] * moon, crater[2] * moon, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      const x = w * 0.15;
+      const y = h * (-0.2 + near * 0.55);
+      ctx.fillStyle = '#ffab91';
+      ctx.beginPath();
+      ctx.arc(x, y, h * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffe082';
+      ctx.lineWidth = h * 0.012;
+      ctx.beginPath();
+      ctx.ellipse(x, y, h * 0.1, h * 0.025, -0.35, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawHill(ctx, w, h + drop, h * 0.8 + drop, h * 0.02, 0.8, '#9ccc65');
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillRect(w * 0.5 - h * 0.24, h * 0.855 + drop, h * 0.48, h * 0.03);
+    ctx.fillStyle = '#78909c';
+    ctx.fillRect(w * 0.5 - h * 0.28, h * 0.885 + drop, h * 0.56, h * 0.2);
+  },
+  town: function(ctx, w, h, t, late) {
+    ctx.fillStyle = sceneGradient(ctx, h, [mixHexColors('#81d4fa', '#1a237e', late), mixHexColors('#e1f5fe', '#ff8a65', late * 0.55)]);
+    ctx.fillRect(0, 0, w, h);
+    if (late > 0) drawStars(ctx, w, h * 0.5, t, late);
+    drawSun(ctx, w * 0.14, h * (0.2 + late * 0.75), h * 0.075, t);
+    ctx.globalAlpha = late;
+    ctx.fillStyle = '#fff9c4';
+    ctx.beginPath();
+    ctx.arc(w * 0.85, h * (0.5 - late * 0.32), h * 0.065, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = mixHexColors('#81d4fa', '#1f2a80', late);
+    ctx.beginPath();
+    ctx.arc(w * 0.85 + h * 0.032, h * (0.485 - late * 0.32), h * 0.056, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1 - late * 0.75;
+    drawClouds(ctx, w, h, t, h * 0.02, 0.2);
+    ctx.globalAlpha = 1;
+    drawHill(ctx, w, h, h * 0.66, h * 0.045, 0.4, mixHexColors('#c5e1a5', '#33527a', late));
+    drawHill(ctx, w, h, h * 0.78, h * 0.016, 4.4, mixHexColors('#8bc34a', '#3b6e58', late));
+    drawFlowers(ctx, w, h, t, 0.84);
+  },
+  snow: function(ctx, w, h, t) {
+    ctx.fillStyle = sceneGradient(ctx, h, ['#1a237e', '#3949ab', '#9fa8da']);
+    ctx.fillRect(0, 0, w, h);
+    drawStars(ctx, w, h * 0.6, t, 0.9);
+    ctx.fillStyle = '#fffde7';
+    ctx.beginPath();
+    ctx.arc(w * 0.84, h * 0.17, h * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    drawHill(ctx, w, h, h * 0.68, h * 0.05, 0.4, '#c5cae9');
+    drawHill(ctx, w, h, h * 0.8, h * 0.02, 3.2, '#ffffff');
+  }
+};
+
+// What passes in front of the picture.
+const ALIVE_FRONTS = {
+  sea: function(ctx, w, h, t) {
+    drawWeed(ctx, w * 0.17, h * 1.02, h * 0.24, t, '#1b5e20');
+    drawWeed(ctx, w * 0.77, h * 1.03, h * 0.2, t, '#00695c');
+  },
+  water: function(ctx, w, h, t) {
+    drawWaves(ctx, w, h, h * 0.69, h * 0.13, t, 'rgba(0, 172, 193, 0.72)');
+    drawWaves(ctx, w, h, h * 0.8, h * 0.16, -t * 0.9 + 1, 'rgba(0, 151, 167, 0.85)');
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    for (let i = 0; i < 12; i++) {
+      const x = ((i * 0.6180339) % 1) * w;
+      const y = h * (0.75 + ((i * 0.37) % 1) * 0.2);
+      const long = h * 0.03 * (1 + Math.sin(t * 2 + i * 2));
+      ctx.fillRect(x - long / 2, y, long, Math.max(2, h * 0.004));
+    }
+  },
+  snow: function(ctx, w, h, t) {
+    ctx.fillStyle = '#ffffff';
+    for (let i = 0; i < 60; i++) {
+      const r = h * (0.003 + (i % 4) * 0.0016);
+      const x = (((i * 0.6180339) % 1) * w + Math.sin(t + i) * h * 0.02);
+      const y = (((i * 0.7548776) % 1) * h + t * h * (0.05 + (i % 4) * 0.02)) % h;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+};
+
+// ---- Sounds ------------------------------------------------------------------------
+
+function createAliveSounds(audio) {
+  const clips = {};
+
+  function tone(ctx, at, type, from, to, volume, length) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(from, at);
+    osc.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.03, length * 0.3));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(at);
+    osc.stop(at + length + 0.02);
+  }
+
+  function rush(ctx, at, from, to, volume, length) {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(from, at);
+    low.frequency.exponentialRampToValueAtTime(to, at + length);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(volume, at + length * 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+    noise.connect(low);
+    low.connect(gain);
+    gain.connect(ctx.destination);
+    noise.start(at);
+  }
+
+  const made = {
+    boing: function(ctx, at) { tone(ctx, at, 'sine', 210, 520, 0.12, 0.17); },
+    step: function(ctx, at) { tone(ctx, at, 'sine', 190, 110, 0.07, 0.07); },
+    thud: function(ctx, at) { tone(ctx, at, 'sine', 95, 45, 0.3, 0.2); },
+    pop: function(ctx, at) { tone(ctx, at, 'sine', 420, 980, 0.1, 0.09); },
+    splash: function(ctx, at) { rush(ctx, at, 2600, 380, 0.13, 0.7); },
+    whoosh: function(ctx, at) { rush(ctx, at, 500, 2400, 0.1, 0.6); },
+    rumble: function(ctx, at) {
+      rush(ctx, at, 160, 900, 0.4, 4.6);
+      tone(ctx, at + 1, 'sawtooth', 60, 220, 0.05, 3);
+    },
+    horn: function(ctx, at) {
+      [0, 0.24].forEach(function(gap) {
+        tone(ctx, at + gap, 'triangle', 392, 390, 0.13, 0.17);
+        tone(ctx, at + gap, 'triangle', 494, 492, 0.1, 0.17);
+      });
+    },
+    toot: function(ctx, at) {
+      [0, 0.4].forEach(function(gap, i) {
+        [466, 587, 698].forEach(function(f) { tone(ctx, at + gap, 'triangle', f, f * 0.98, 0.07, i ? 0.7 : 0.3); });
+      });
+    },
+    twinkle: function(ctx, at) {
+      [1047, 1319, 1568, 2093].forEach(function(f, i) { tone(ctx, at + i * 0.09, 'sine', f, f, 0.07, 0.4); });
+    },
+    tweet: function(ctx, at) {
+      [0, 0.16, 0.32, 0.56].forEach(function(gap, i) { tone(ctx, at + gap, 'sine', 2100 + i * 160, 3000 + i * 100, 0.06, 0.1); });
+    },
+    whale: function(ctx, at) {
+      tone(ctx, at, 'sine', 160, 330, 0.16, 0.9);
+      tone(ctx, at + 0.85, 'sine', 340, 140, 0.16, 1.1);
+    },
+    roar: function(ctx, at) {
+      tone(ctx, at, 'sawtooth', 150, 62, 0.16, 0.9);
+      tone(ctx, at, 'square', 78, 44, 0.07, 0.9);
+      rush(ctx, at, 900, 180, 0.12, 0.9);
+    },
+    buzz: function(ctx, at) {
+      tone(ctx, at, 'sawtooth', 190, 230, 0.05, 0.5);
+      tone(ctx, at + 0.5, 'sawtooth', 230, 180, 0.05, 0.5);
+    }
+  };
+
+  // A recording for the animals that have one (assets/animals/sounds).
+  function playClip(key) {
+    audio.whenRunning(function(ctx) {
+      if (!clips[key]) {
+        clips[key] = fetch('assets/animals/sounds/' + key + '.m4a')
+          .then(function(answer) { return answer.arrayBuffer(); })
+          .then(function(data) {
+            return new Promise(function(resolve, reject) { ctx.decodeAudioData(data, resolve, reject); });
+          });
+      }
+      clips[key].then(function(buffer) {
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.start();
+      }).catch(function() { delete clips[key]; });
+    });
+  }
+
+  return function play(key) {
+    if (!key) return;
+    if (!made[key]) {
+      playClip(key);
+      return;
+    }
+    audio.whenRunning(function(ctx) { made[key](ctx, ctx.currentTime); });
+  };
+}
+
+// ---- The show ------------------------------------------------------------------------
+
+function createComeAlive(audio) {
+  const sound = createAliveSounds(audio);
+  let show = null;
+
+  // `from` says where the picture stands on the board: x and y are where its
+  // point (0, 0) is, in px, and `scale` is px per unit.
+  function start(figure, from) {
+    show = {
+      figure: figure,
+      parts: figure.parts.map(function(part) {
+        return Object.assign({}, part, {
+          strokes: part.points ? [{ points: part.points, closed: true }] : pathPoints(part.d)
+        });
+      }),
+      from: from,
+      age: 0,
+      act: -1,
+      clock: 0,
+      scroll: 0,
+      light: 0,
+      done: {},
+      bits: [],
+      now: null,
+      poked: 0,
+      trick: 0,
+      blink: 1.6,
+      blinked: 0,
+      dots: Math.random() * 6
+    };
+    sound('pop');
+  }
+
+  function stop() {
+    show = null;
+  }
+
+  // Where the picture is resting: on the board at first, then at home in its scene.
+  function restingAt(w, h) {
+    const place = ALIVE_PLACES[show.figure.place];
+    const box = show.figure.box;
+    const size = place.size * Math.min(w, h) * (show.figure.size || 1);
+    const scale = size / Math.max(box.w, box.h);
+    const pivot = [box.x + box.w / 2, place.feet ? box.y + box.h : box.y + box.h / 2];
+    const moved = aliveEase((show.age - 0.25) / 0.95);
+    const from = show.from;
+    const fx = from.x + pivot[0] * from.scale;
+    const fy = from.y + pivot[1] * from.scale;
+    return {
+      pivot: pivot,
+      scale: from.scale + (scale - from.scale) * moved,
+      x: fx + (place.at[0] * w - fx) * moved,
+      y: fy + ((place.at[1] + (show.figure.sink || 0)) * h - fy) * moved,
+      size: size
+    };
+  }
+
+  function toScreen(p) {
+    const n = show.now;
+    const x = (p[0] - n.pivot[0]) * n.scale * n.sx;
+    const y = (p[1] - n.pivot[1]) * n.scale * n.sy;
+    const c = Math.cos(n.turn);
+    const s = Math.sin(n.turn);
+    return [n.x + x * c - y * s, n.y + x * s + y * c];
+  }
+
+  function emit(kind, at, options) {
+    const size = show.now.size;
+    const spread = options.spread || 1;
+    for (let i = 0; i < (options.n || 1); i++) {
+      const side = Math.random() * 2 - 1;
+      const bit = { kind: kind, x: at[0], y: at[1], vx: side * size * 0.3 * spread, vy: 0, age: 0, life: 1, r: size * 0.03, color: options.color };
+      if (kind === 'bubble') {
+        Object.assign(bit, { vx: side * size * 0.06, vy: -size * (0.3 + Math.random() * 0.3), life: 2.4, r: size * (0.015 + Math.random() * 0.03) });
+      } else if (kind === 'puff') {
+        Object.assign(bit, { vy: -size * 0.08 * Math.random(), life: 0.9, r: size * (0.05 + Math.random() * 0.05) });
+      } else if (kind === 'smoke' || kind === 'heart') {
+        Object.assign(bit, { vx: side * size * 0.06 + size * 0.04, vy: -size * 0.2, life: 2.4, r: size * 0.045 });
+      } else if (kind === 'flame') {
+        Object.assign(bit, { x: at[0] + side * size * 0.07, vx: side * size * 0.12, vy: size * (0.9 + Math.random() * 0.6), life: 0.45, r: size * (0.04 + Math.random() * 0.04) });
+      } else if (kind === 'spark') {
+        Object.assign(bit, { vx: side * size * 0.2, vy: -size * 0.12 * Math.random(), life: 0.9, r: size * 0.03 });
+      } else if (kind === 'love') {
+        Object.assign(bit, { kind: 'heart', vx: side * size * 0.5, vy: -size * (0.5 + Math.random() * 0.4), life: 1.2, r: size * 0.06 });
+      }
+      show.bits.push(bit);
+    }
+  }
+
+  function step(dt, w, h) {
+    if (!show) return;
+    show.age += dt;
+    const figure = show.figure;
+    const rest = restingAt(w, h);
+    const began = show.act < 0;
+    if (show.age > ALIVE_OPEN_SECONDS + 0.35) show.act = show.act < 0 ? 0 : show.act + dt;
+    let pose = { x: 0, y: 0, turn: 0, busy: 1 };
+    if (!show.now) show.now = Object.assign({ turn: 0, sx: 1, sy: 1 }, rest);
+    if (show.act >= 0) {
+      if (began) sound(figure.sound);
+      const box = figure.box;
+      const c = {
+        w: w, h: h, dt: dt, size: rest.size, faces: figure.faces || 1, heavy: figure.heavy,
+        emit: emit, sound: sound,
+        once: function(key, when, run) {
+          if (!when || show.done[key]) return;
+          show.done[key] = true;
+          run();
+        },
+        scroll: function(to) { show.scroll = to; },
+        light: function(to) { show.light = to; },
+        nose: function() { return toScreen([box.x + (figure.faces < 0 ? 0 : box.w), box.y + box.h * 0.45]); },
+        tail: function() { return toScreen([box.x + (figure.faces < 0 ? box.w : 0), box.y + box.h * 0.9]); },
+        middle: function() { return toScreen([box.x + box.w / 2, box.y + box.h / 2]); },
+        feet: function() { return toScreen([box.x + box.w / 2, box.y + box.h]); },
+        top: function() { return toScreen(figure.chimney || [box.x + box.w / 2, box.y]); },
+        anywhere: function() { return toScreen([box.x + Math.random() * box.w, box.y + Math.random() * box.h]); }
+      };
+      pose = ALIVE_ACTS[figure.act](show.act, c);
+    }
+    // One squash as it wakes, and a jump with a twirl each time it is tapped.
+    const wake = Math.sin(Math.min(1, show.age / 0.5) * Math.PI) * 0.1;
+    let jump = 0;
+    let twirl = 0;
+    if (show.trick > 0) {
+      show.trick = Math.max(0, show.trick - dt / 0.8);
+      jump = Math.sin(show.trick * Math.PI);
+      twirl = aliveEase(1 - show.trick) * Math.PI * 2 * (figure.faces || 1);
+      if (show.trick === 0) twirl = 0;
+    }
+    show.now = {
+      pivot: rest.pivot,
+      scale: rest.scale,
+      size: rest.size,
+      x: rest.x + pose.x,
+      y: rest.y + pose.y - jump * rest.size * 0.35,
+      turn: pose.turn + (ALIVE_PLACES[figure.place].feet ? Math.sin(twirl) * 0.4 : twirl),
+      sx: (pose.sx || 1) * (1 + wake),
+      sy: (pose.sy || 1) * (1 + wake) * (1 + jump * 0.08)
+    };
+    show.clock += dt * pose.busy;
+    show.blink -= dt;
+    if (show.blink < 0) {
+      show.blink = 1.4 + Math.random() * 2.4;
+      show.blinked = 0.16;
+    }
+    show.blinked = Math.max(0, show.blinked - dt);
+    show.bits = show.bits.filter(function(bit) {
+      bit.age += dt;
+      bit.x += bit.vx * dt;
+      bit.y += bit.vy * dt;
+      bit.vx *= 1 - dt * 1.4;
+      return bit.age < bit.life;
+    }).slice(-140);
+  }
+
+  function drawBits(ctx) {
+    show.bits.forEach(function(bit) {
+      const u = bit.age / bit.life;
+      ctx.globalAlpha = Math.min(1, (1 - u) * 2);
+      if (bit.kind === 'bubble') {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = Math.max(1.5, bit.r * 0.18);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.beginPath();
+        ctx.arc(bit.x + Math.sin(bit.age * 6 + bit.r) * bit.r * 0.6, bit.y, bit.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (bit.kind === 'heart') {
+        drawHeart(ctx, bit.x, bit.y, bit.r * (0.6 + alivePop(u * 3) * 0.5), '#f06292');
+      } else if (bit.kind === 'spark') {
+        drawSpark(ctx, bit.x, bit.y, bit.r * Math.sin(u * Math.PI) * 1.4, bit.color || '#ffffff');
+      } else if (bit.kind === 'flame') {
+        ctx.fillStyle = u < 0.35 ? '#fff176' : u < 0.7 ? '#ffb300' : '#ff7043';
+        ctx.beginPath();
+        ctx.arc(bit.x, bit.y, bit.r * (1.2 - u * 0.8), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha *= bit.kind === 'smoke' ? 0.6 : 0.85;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(bit.x, bit.y, bit.r * (0.6 + u), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function trace(ctx, part, strength) {
+    const bones = show.figure.bones || [];
+    ctx.beginPath();
+    part.strokes.forEach(function(stroke) {
+      stroke.points.forEach(function(p, i) {
+        const q = bendPoint(p, part.on, bones, show.clock, strength);
+        if (i) ctx.lineTo(q[0], q[1]);
+        else ctx.moveTo(q[0], q[1]);
+      });
+      if (stroke.closed) ctx.closePath();
+    });
+  }
+
+  function drawFigure(ctx) {
+    const figure = show.figure;
+    const n = show.now;
+    const melt = aliveEase(show.age / ALIVE_MELT_SECONDS);
+    const strength = aliveEase((show.age - 0.7) / 0.7);
+    const ink = figure.ink || Math.max(figure.box.w, figure.box.h) * 0.024;
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    ctx.rotate(n.turn);
+    ctx.scale(n.scale * n.sx, n.scale * n.sy);
+    ctx.translate(-n.pivot[0], -n.pivot[1]);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    // One line around the whole picture: every part's edge first, then every
+    // part's color over the inside half of it.
+    const body = show.parts.filter(function(part) { return !part.detail; });
+    function edge(part) {
+      trace(ctx, part, strength);
+      ctx.strokeStyle = ALIVE_INK;
+      ctx.lineWidth = ink * 2;
+      ctx.globalAlpha = figure.inked ? 1 : melt;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    body.forEach(function(part) { if (!part.front) edge(part); });
+    body.forEach(function(part) {
+      if (part.front) edge(part);
+      trace(ctx, part, strength);
+      const color = part.coat ? mixHexColors(part.fill, part.coat, melt) : part.fill;
+      ctx.fillStyle = color;
+      ctx.fill();
+      // The seam between two pieces closes as the color spreads over it.
+      ctx.strokeStyle = color;
+      ctx.lineWidth = ink * 0.5 * melt;
+      if (melt > 0) ctx.stroke();
+    });
+
+    const arrive = Math.max(0, Math.min(1, (show.age - 0.55) / 0.5));
+    if (arrive > 0) {
+      ctx.globalAlpha = arrive;
+      show.parts.forEach(function(part) {
+        if (!part.detail) return;
+        trace(ctx, part, strength);
+        if (part.fill) {
+          ctx.fillStyle = part.lit ? mixHexColors(part.fill, part.lit, lightOf(part)) : part.fill;
+          ctx.fill();
+        }
+        if (part.line) {
+          ctx.strokeStyle = part.line;
+          ctx.lineWidth = (part.w || 1) * ink;
+          ctx.stroke();
+        }
+      });
+      ctx.globalAlpha = 1;
+      (figure.eyes || []).forEach(function(eye) { drawEye(ctx, eye, strength, alivePop((show.age - 0.75) / 0.45)); });
+    }
+    ctx.restore();
+  }
+
+  // Lights on a tree take turns once they are on.
+  function lightOf(part) {
+    if (part.blinks == null) return show.light;
+    const on = Math.max(0, Math.min(1, show.light * 6 - part.blinks));
+    return on * (0.6 + 0.4 * Math.sin(show.age * 5 + part.blinks * 2));
+  }
+
+  function drawEye(ctx, eye, strength, size) {
+    if (size <= 0) return;
+    const at = bendPoint(eye.at, eye.on, show.figure.bones || [], show.clock, strength);
+    const r = eye.r * size;
+    const happy = show.trick > 0;
+    const open = happy ? 0 : show.blinked > 0 ? 0.12 : 1;
+    ctx.save();
+    ctx.translate(at[0], at[1]);
+    if (open === 0) {
+      ctx.strokeStyle = '#263238';
+      ctx.lineWidth = r * 0.4;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.4, r * 0.8, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+    ctx.scale(1, open);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#263238';
+    ctx.lineWidth = r * 0.22;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    const look = [(show.figure.faces || 1) * r * 0.24 + Math.sin(show.age * 1.1) * r * 0.16, Math.sin(show.age * 0.7) * r * 0.14];
+    ctx.fillStyle = '#263238';
+    ctx.beginPath();
+    ctx.arc(look[0], look[1], r * 0.58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(look[0] - r * 0.2, look[1] - r * 0.24, r * 0.21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function draw(ctx, w, h, dim) {
+    if (!show || !show.now) return;
+    const place = show.figure.place;
+    const open = aliveEase((show.age - 0.1) / ALIVE_OPEN_SECONDS);
+    if (open > 0) {
+      ctx.save();
+      if (open < 1) {
+        ctx.beginPath();
+        ctx.arc(show.now.x, show.now.y - (ALIVE_PLACES[place].feet ? show.now.size * 0.4 : 0), open * Math.hypot(w, h), 0, Math.PI * 2);
+        ctx.clip();
+      }
+      ALIVE_SCENES[place](ctx, w, h, show.age + show.dots, show.scroll);
+      if (dim) {
+        ctx.fillStyle = 'rgba(8, 14, 32, 0.34)';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
+    }
+    const flying = show.figure.act === 'launch';
+    if (flying) drawBits(ctx);
+    drawFigure(ctx);
+    if (!flying) drawBits(ctx);
+    if (open >= 1 && ALIVE_FRONTS[place]) ALIVE_FRONTS[place](ctx, w, h, show.age + show.dots);
+  }
+
+  // A tap on the picture: it jumps, and says its sound again.
+  function poke(x, y) {
+    if (!show || !show.now || show.age < ALIVE_OPEN_SECONDS) return false;
+    const n = show.now;
+    const middle = ALIVE_PLACES[show.figure.place].feet ? n.y - n.size * 0.4 : n.y;
+    if (Math.hypot(x - n.x, y - middle) > n.size * 0.7) return false;
+    if (show.trick > 0) return true;
+    show.trick = 1;
+    show.poked += 1;
+    emit('love', [n.x, middle - n.size * 0.2], { n: 5 });
+    sound(show.figure.sound);
+    return true;
+  }
+
+  return {
+    start: start,
+    stop: stop,
+    step: step,
+    draw: draw,
+    poke: poke,
+    sound: sound,
+    isOn: function() { return !!show; },
+    // Until its scene has opened all the way, the board still shows around it.
+    isOpen: function() { return !!show && show.age > ALIVE_OPEN_SECONDS + 0.1; },
+    // Each tap keeps it on a little longer.
+    isOver: function() { return !!show && show.act > ALIVE_ACT_SECONDS + Math.min(4, show.poked) * 1.2 && show.trick === 0; }
+  };
+}
+
+function drawHeart(ctx, x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y + r);
+  ctx.bezierCurveTo(x - r * 1.6, y - r * 0.1, x - r * 0.8, y - r * 1.2, x, y - r * 0.4);
+  ctx.bezierCurveTo(x + r * 0.8, y - r * 1.2, x + r * 1.6, y - r * 0.1, x, y + r);
+  ctx.fill();
+}
+
+function drawSpark(ctx, x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4;
+    const d = i % 2 ? r * 0.35 : r;
+    ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
+  }
+  ctx.fill();
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    pathPoints,
+    bendPoint,
+    mixHexColors,
+    ALIVE_ACTS,
+    ALIVE_PLACES,
+    ALIVE_SCENES
+  };
+}

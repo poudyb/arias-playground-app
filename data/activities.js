@@ -94,6 +94,23 @@ const ACTIVITIES = [
     defaultStats: function() { return createPaintStats(); }
   },
   {
+    id: 'tangram',
+    href: 'tangram.html',
+    title: 'Tangrams',
+    hint: 'Build it, then wake it up!',
+    tileClass: 'game-tile--tangram',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="-60 -44 112 88" stroke="#fff" stroke-width="2" stroke-linejoin="round">' +
+      '<path d="M-28 0 L0 -28 L0 28 Z" fill="#ef5350"/><path d="M28 0 L0 28 L0 -28 Z" fill="#42a5f5"/>' +
+      '<path d="M-28 0 L-48 20 L-48 -20 Z" fill="#ab47bc"/><path d="M0 -28 L-14 -14 L-42 -14 L-28 -28 Z" fill="#26c6da"/>' +
+      '<path d="M0 28 L-14 14 L-28 28 Z" fill="#66bb6a"/><path d="M-14 14 L-28 28 L-42 14 Z" fill="#ffca28"/>' +
+      '<circle cx="14" cy="-6" r="5" fill="#fff" stroke="#263238"/><circle cx="15" cy="-6" r="2.6" fill="#263238" stroke="none"/></svg>',
+    sessionKey: 'ariaTangramSession',
+    statsKey: 'ariaTangramStats',
+    defaultStats: function() { return createTangramStats(); }
+  },
+  {
     id: 'same-as',
     href: 'same-as.html',
     title: 'Same As',

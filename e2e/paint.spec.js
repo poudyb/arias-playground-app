@@ -1,11 +1,12 @@
-const { atEverySize, expect } = require('./play');
+const { atEverySize, drawLess, expect } = require('./play');
 
 // The checks run without a graphics chip, so they start on the coarsest paint,
-// the one an old iPad that can't keep up settles on, and draw one frame in six.
+// the one an old iPad that can't keep up settles on, and draw one frame in two.
 async function openPaint(page, open) {
   await page.evaluate(function () { localStorage.setItem('ariaPaintQuality', '3'); });
+  await drawLess(page);
   await open('paint.html');
-  await page.evaluate(function () { FLUID_SIZES[3].every = 6; });
+  await page.evaluate(function () { FLUID_SIZES[3].every = 2; });
 }
 
 // The colour on screen in the middle of the bowl, so a shader that draws nothing
@@ -75,6 +76,7 @@ atEverySize(function (test) {
         return kind === 'webgl' ? null : real.call(this, kind, options);
       };
     });
+    await drawLess(page);
     await open('paint.html');
     await press(page.locator('.mode-btn[data-mode="make"]'));
     await page.clock.runFor(500);

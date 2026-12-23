@@ -130,6 +130,20 @@ function normalizePaintStats(parsed) {
   return normalizeStatsBySchema(parsed, createPaintStats());
 }
 
+function createTangramStats() {
+  return {
+    freeWoken: 0,
+    puzzlesDone: 0,
+    puzzlesHard: [],
+    usedFreeplay: false,
+    usedPuzzle: false
+  };
+}
+
+function normalizeTangramStats(parsed) {
+  return normalizeStatsBySchema(parsed, createTangramStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -207,6 +221,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeMazeStats,
     createPaintStats,
     normalizePaintStats,
+    createTangramStats,
+    normalizeTangramStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

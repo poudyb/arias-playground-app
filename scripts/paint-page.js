@@ -912,7 +912,7 @@ function updateTip(dt) {
 function onFrame(now) {
   loopFrame = null;
   const gap = now - lastFrame;
-  const dt = Math.max(0.004, Math.min(0.034, gap / 1000));
+  const dt = Math.max(0.004, Math.min(0.05, gap / 1000));
   lastFrame = now;
   watchSpeed(gap);
 
@@ -941,7 +941,7 @@ function drawPaint(dt, blend) {
   const fill = fillFor(shownTotal);
   const pouring = pour && pour.rate > 0;
   const landing = pouring ? 0.11 / Math.max(fill, 0.3) : 1;
-  const steps = fill === 0 ? 0 : dt > 0.024 ? 2 : 1;
+  const steps = fill === 0 ? 0 : Math.min(3, Math.ceil(dt / 0.024));
   for (let i = 0; i < steps; i++) {
     fluid.step(dt / steps, {
       drag: washing ? 0.1 : 0.55,
