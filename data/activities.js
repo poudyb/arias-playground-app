@@ -154,6 +154,26 @@ const ACTIVITIES = [
     defaultStats: function() { return createFishingStats(); }
   },
   {
+    id: 'write',
+    href: 'write.html',
+    title: 'Write Letters',
+    hint: 'Pick a marker and draw!',
+    tileClass: 'game-tile--write',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="0 0 120 92" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#263238" stroke-width="23"/>' +
+      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#fff" stroke-width="17"/>' +
+      '<path d="M46 15 C43 26 39 34 36 42 C33 52 26 62 23 77" stroke="#e53935" stroke-width="5.5"/>' +
+      '<path d="M46 15 C51 25 52 32 56 41 C59 46 60 50 62 54" stroke="#e53935" stroke-width="5.5"/>' +
+      '<g stroke="#263238" stroke-width="2.6"><path d="M62 54 L66 44 L73 49 Z" fill="#e53935"/>' +
+      '<path d="M66 44 L68 36 L82 46 L73 49 Z" fill="#fff"/><path d="M68 36 L90 6 L104 16 L82 46 Z" fill="#e53935"/></g>' +
+      '<path d="M76 34 L92 12" stroke="#fff" stroke-width="3" opacity="0.5"/></svg>',
+    sessionKey: 'ariaWritingSession',
+    statsKey: 'ariaWritingStats',
+    defaultStats: function() { return createWritingStats(); }
+  },
+  {
     id: 'same-as',
     href: 'same-as.html',
     title: 'Same As',

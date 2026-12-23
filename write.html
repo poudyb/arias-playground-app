@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Write Letters — Aria's Playroom</title>
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/puzzle.css">
+<link rel="stylesheet" href="styles/write.css">
+<link rel="stylesheet" href="styles/night.css">
+</head>
+<body class="writing">
+
+<div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="session-end-overlay" aria-modal="true" role="dialog" aria-labelledby="session-end-title" aria-hidden="true">
+  <div class="session-end-card">
+    <h2 id="session-end-title">Time's up!</h2>
+    <p class="session-end-sub">Here's how your writing went!</p>
+    <div class="session-end-stats" id="session-end-stats"></div>
+    <a href="index.html" class="session-end-home" id="session-end-home">Back to home</a>
+  </div>
+</div>
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+
+<div id="mode-buttons">
+  <button type="button" class="mode-btn active" data-mode="letters">Letters</button>
+  <button type="button" class="mode-btn" data-mode="words">Words</button>
+  <button type="button" class="mode-btn" data-mode="mine">My Letters</button>
+</div>
+
+<main id="app-main">
+  <div class="puzzle-stage" id="puzzle-stage">
+    <canvas class="puzzle-canvas" id="puzzle-canvas"></canvas>
+    <button type="button" class="puzzle-btn write-again" id="again-btn" aria-label="Write this letter" hidden>✏️</button>
+    <div class="marker-bar" id="marker-bar">
+      <button type="button" class="puzzle-btn puzzle-btn--plain" id="show-btn" aria-label="Show me how">👀</button>
+      <div class="marker-tray">
+      <button type="button" class="marker marker--red" data-marker="0" aria-label="Red marker"></button>
+      <button type="button" class="marker marker--orange" data-marker="1" aria-label="Orange marker"></button>
+      <button type="button" class="marker marker--green" data-marker="2" aria-label="Green marker"></button>
+      <button type="button" class="marker marker--blue" data-marker="3" aria-label="Blue marker"></button>
+      <button type="button" class="marker marker--purple" data-marker="4" aria-label="Purple marker"></button>
+      <button type="button" class="marker marker--rainbow" data-marker="5" aria-label="Rainbow marker"></button>
+      </div>
+      <button type="button" class="puzzle-btn puzzle-btn--plain" id="wipe-btn" aria-label="Wipe it clean">🧽</button>
+    </div>
+  </div>
+</main>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/stats.js"></script>
+<script src="shared/speech.js"></script>
+<script src="shared/summary.js"></script>
+<script src="shared/portal-storage.js"></script>
+<script src="shared/session.js"></script>
+<script src="shared/hints.js"></script>
+<script src="shared/progression.js"></script>
+<script src="shared/page-boot.js"></script>
+<script src="shared/play-canvas.js"></script>
+<script src="shared/come-alive.js"></script>
+<script src="shared/writing-logic.js"></script>
+<script src="data/spelling.js"></script>
+<script src="data/letter-strokes.js"></script>
+<script src="scripts/write-page.js"></script>
+</body>
+</html>

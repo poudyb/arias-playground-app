@@ -174,6 +174,21 @@ function normalizeFishingStats(parsed) {
   return normalizeStatsBySchema(parsed, createFishingStats());
 }
 
+function createWritingStats() {
+  return {
+    lettersDone: 0,
+    lettersHard: [],
+    wordsWritten: [],
+    usedLetters: false,
+    usedWords: false,
+    usedMine: false
+  };
+}
+
+function normalizeWritingStats(parsed) {
+  return normalizeStatsBySchema(parsed, createWritingStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -257,6 +272,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeDotsStats,
     createFishingStats,
     normalizeFishingStats,
+    createWritingStats,
+    normalizeWritingStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

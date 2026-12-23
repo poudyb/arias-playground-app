@@ -267,8 +267,31 @@ function createAudioFeedback() {
     });
   }
 
+  // A plucked string, a step up a scale that keeps climbing, so that joining the
+  // dots of a picture or the parts of a letter makes a tune.
+  function playPluck(step) {
+    const scale = [0, 2, 4, 7, 9];
+    whenRunning(function(ctx) {
+      const at = ctx.currentTime;
+      const note = 262 * Math.pow(2, (scale[step % 5] + 12 * (step < 15 ? Math.floor(step / 5) : 2)) / 12);
+      [[1, 0.5, 0.17, 'triangle'], [2, 0.3, 0.06, 'sine'], [3, 0.12, 0.04, 'sine']].forEach(function(t) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = t[3];
+        osc.frequency.value = note * t[0];
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(t[2], at + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + t[1]);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + t[1] + 0.02);
+      });
+    });
+  }
+
   // `whenRunning` lets a game lay down sounds of its own on the same context.
-  return { getAudioCtx, whenRunning, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump };
+  return { getAudioCtx, whenRunning, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playPluck };
 }
 
 function setupInteractionUnlock(callbacks = []) {

@@ -42,7 +42,8 @@ function mixHexColors(a, b, t) {
 }
 
 // An SVG path as lists of points, one list per stroke, close enough together to bend.
-function pathPoints(d) {
+function pathPoints(d, curveSteps) {
+  const bends = curveSteps || 12;
   const tokens = d.match(/[A-Za-z]|-?\d*\.?\d+/g) || [];
   const strokes = [];
   let i = 0;
@@ -65,7 +66,7 @@ function pathPoints(d) {
     } else if (command === 'C' || command === 'Q') {
       const p = [from];
       for (let k = 0; k < (command === 'C' ? 3 : 2); k++) p.push([next(), next()]);
-      for (let k = 1; k <= 12; k++) stroke.points.push(curvePoint(p, k / 12));
+      for (let k = 1; k <= bends; k++) stroke.points.push(curvePoint(p, k / bends));
     } else if (command === 'O') {
       const c = [next(), next()];
       const r = [next(), next()];

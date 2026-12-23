@@ -15,8 +15,6 @@ const FLOOD_SECONDS = 0.95;
 const FLOOD_REST_SECONDS = 0.25;
 
 const LINE_COLORS = ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#26c6da', '#42a5f5', '#7e57c2', '#ec407a'];
-// A scale that keeps climbing, so a finished picture is a tune.
-const DOT_NOTES = [0, 2, 4, 7, 9];
 
 let mode = 'numbers';
 let picture = null;
@@ -123,27 +121,6 @@ function layout(w, h) {
 }
 
 // ---- Sounds and sparkles --------------------------------------------------------------
-
-// A plucked string, a step up the scale for each dot.
-function playPluck(step) {
-  audio.whenRunning(function(ctx) {
-    const at = ctx.currentTime;
-    const note = 262 * Math.pow(2, (DOT_NOTES[step % 5] + 12 * Math.floor(step / 5) * (step < 15 ? 1 : 0) + (step < 15 ? 0 : 24)) / 12);
-    [[1, 0.5, 0.17, 'triangle'], [2, 0.3, 0.06, 'sine'], [3, 0.12, 0.04, 'sine']].forEach(function(t) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = t[3];
-      osc.frequency.value = note * t[0];
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(t[2], at + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + t[1]);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(at);
-      osc.stop(at + t[1] + 0.02);
-    });
-  });
-}
 
 function sparkle(at, n, color, reach) {
   for (let i = 0; i < n; i++) {
@@ -516,7 +493,7 @@ function reachDot() {
   picture.nudged = false;
   picture.marks[i].pop = 1;
   if (i > 0) picture.lines.push({ age: 0, grow: 1 });
-  playPluck(i);
+  audio.playPluck(i);
   sparkle(at, 9, lineColor(i), picture.r * 9);
   dropIntro();
   speakText(spoken(i), { rate: 0.95 });

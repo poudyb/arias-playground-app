@@ -1,4 +1,5 @@
-/* Tangrams, Connect the Dots and Go Fishing: one big canvas and what sits on it.
+/* Tangrams, Connect the Dots, Go Fishing and Write Letters: one big canvas and
+   what sits on it.
    Each page sets its own colors on <body>. */
 body {
     height: 100vh;
@@ -34,6 +35,13 @@ body {
     --accent-dark: #01579b;
     --accent-ink: #01416f;
     --accent-pale: #e1f5fe;
+  }
+.writing {
+    --table: #ffcc80;
+    --accent: #e65100;
+    --accent-dark: #bf360c;
+    --accent-ink: #8a2a06;
+    --accent-pale: #fff3e0;
   }
 .home-btn {
     position: fixed;
