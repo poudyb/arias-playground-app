@@ -1,0 +1,134 @@
+const { atEverySize, drawLess, playUntil, expect } = require('./play');
+
+// Where the animal at the front, a home, a food or a baby is on the screen.
+// `isRight` picks a right answer or a wrong one.
+async function place(page, what, isRight) {
+  const at = await page.evaluate(function (go) {
+    const friend = ANIMAL_FRIENDS[subject.key];
+    let x = subject.x;
+    let y = subject.y - subject.size * 50;
+    if (go.what === 'answer' && mode === 'homes') {
+      const home = land.homes[Object.keys(land.homes).find(function (key) { return friend.home.includes(key) === go.isRight; })];
+      x = home.x;
+      y = home.y - home.u * 34;
+    } else if (go.what === 'answer') {
+      const c = choices.find(function (c) { return isFriendsAnswer(ANIMAL_FRIENDS, mode, subject.key, c.key) === go.isRight; });
+      x = c.x;
+      y = c.y - (mode === 'babies' ? c.size * 45 : 0);
+    }
+    const box = canvasEl.getBoundingClientRect();
+    return [box.left + x, box.top + y];
+  }, { what: what, isRight: isRight });
+  return at;
+}
+
+async function carry(page, from, to) {
+  await page.mouse.move(from[0], from[1]);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) {
+    await page.mouse.move(from[0] + (to[0] - from[0]) * i / 5, from[1] + (to[1] - from[1]) * i / 5);
+    await page.clock.runFor(50);
+  }
+  await page.clock.runFor(200);
+}
+
+function asked() { return stage === 'ask' && !wrongPause.isResting(); }
+
+atEverySize(function (test) {
+  test('Homes: the same 8 homes stay, the wrong one gets the X, and at the end they all sleep', async ({ page, open, proof }) => {
+    await drawLess(page);
+    await open('animal-friends.html');
+    await playUntil(page, asked, 5000);
+    await proof('who-lives-where');
+    const homes = await page.evaluate(function () { return Object.keys(land.homes); });
+    expect(homes.length).toBe(8);
+
+    await carry(page, await place(page, 'animal'), await place(page, 'answer', false));
+    await page.mouse.up();
+    await expect(page.locator('.celebration-emoji')).toHaveText('❌');
+    await page.clock.runFor(2000);
+    await expect(page.locator('.celebration-emoji')).toHaveCount(0);
+
+    await carry(page, await place(page, 'animal'), await place(page, 'answer', true));
+    await proof('door-opens');
+    await page.mouse.up();
+    await page.clock.runFor(1500);
+    await proof('home');
+    await playUntil(page, asked, 6000);
+    const many = await page.evaluate(function () { return round.queue.length; });
+    for (let i = 1; i < many; i++) {
+      const spot = await place(page, 'answer', true);
+      await page.mouse.click(spot[0], spot[1]);
+      await playUntil(page, i < many - 1 ? asked : function () { return stage === 'party'; }, 7000);
+    }
+    expect(await page.evaluate(function () { return Object.keys(land.homes); })).toEqual(homes);
+    expect(await page.evaluate(function () { return Object.keys(land.homes).reduce(function (n, key) { return n + land.homes[key].here.length; }, 0); }), 'they stay in their homes').toBe(many);
+    await playUntil(page, function () { return night > 0.95; }, 7000);
+    await page.clock.runFor(900);
+    await proof('asleep');
+    await playUntil(page, function () { return stage === 'ask' && round.at === 0; }, 12000);
+  });
+
+  test('Food: it says yuck to the wrong one, and wants as many as its dots say', async ({ page, open, press, proof }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 2, hits: 0, misses: 0 })); });
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="food"]'));
+    // The pig eats everything, so there is nothing wrong to give it.
+    await page.evaluate(function () { round.queue = round.queue.map(function (key) { return key === 'pig' ? 'rabbit' : key; }); if (subject.key === 'pig') subject.key = 'rabbit'; });
+    await playUntil(page, asked, 5000);
+    const wants = await page.evaluate(function () { return round.wants; });
+    expect(wants).toBeGreaterThan(1);
+    await carry(page, await place(page, 'answer', false), await place(page, 'animal'));
+    await page.mouse.up();
+    await page.clock.runFor(300);
+    await proof('yuck');
+    await expect(page.locator('.celebration-emoji')).toHaveText('❌');
+    await page.clock.runFor(2000);
+    for (let i = 0; i < wants; i++) {
+      expect(await page.evaluate(function () { return round.eaten; })).toBe(i);
+      const spot = await place(page, 'answer', true);
+      if (i) await page.mouse.click(spot[0], spot[1]);
+      else {
+        await carry(page, spot, await place(page, 'animal'));
+        await proof('open-wide');
+        await page.mouse.up();
+      }
+      await page.clock.runFor(700);
+      if (i === 0) await proof('munch');
+      await page.clock.runFor(900);
+    }
+    await proof('full');
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
+    expect(await page.evaluate(function () { return settled.length; })).toBe(1);
+  });
+
+  test('Babies: the baby she carries to its mother stays with her', async ({ page, open, press, proof }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaFriends_babies', JSON.stringify({ rung: 3, hits: 0, misses: 0 })); });
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="babies"]'));
+    await playUntil(page, asked, 6000);
+    await proof('six-babies');
+    const spot = await place(page, 'answer', false);
+    await page.mouse.click(spot[0], spot[1]);
+    await expect(page.locator('.celebration-emoji')).toHaveText('❌');
+    await page.clock.runFor(2200);
+    await carry(page, await place(page, 'answer', true), await place(page, 'animal'));
+    await proof('dangling');
+    await page.mouse.up();
+    await page.clock.runFor(1500);
+    await proof('hug');
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
+    expect(await page.evaluate(function () { return [choices.length, settled.length]; })).toEqual([5, 2]);
+    await proof('next-mother');
+  });
+
+  test('The home page keeps two groups of games with a line between', async ({ page, proof }) => {
+    await expect(page.locator('#games .game-tile')).toHaveCount(13);
+    await expect(page.locator('#games-below .game-tile')).toHaveCount(5);
+    await page.locator('.game-divider').scrollIntoViewIfNeeded();
+    await page.locator('#games-below').scrollIntoViewIfNeeded();
+    await proof('two-groups');
+  });
+});

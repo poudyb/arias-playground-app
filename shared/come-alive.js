@@ -723,11 +723,39 @@ function createAliveSounds(audio) {
     buzz: function(ctx, at) {
       tone(ctx, at, 'sawtooth', 190, 230, 0.05, 0.5);
       tone(ctx, at + 0.5, 'sawtooth', 230, 180, 0.05, 0.5);
+    },
+    cluck: function(ctx, at, up) {
+      [0, 0.15, 0.3].forEach(function(gap) { tone(ctx, at + gap, 'triangle', 620 * up, 420 * up, 0.12, 0.07); });
+      tone(ctx, at + 0.47, 'triangle', 480 * up, 900 * up, 0.13, 0.26);
+    },
+    hoot: function(ctx, at, up) {
+      tone(ctx, at, 'sine', 400 * up, 370 * up, 0.18, 0.24);
+      tone(ctx, at + 0.38, 'sine', 410 * up, 330 * up, 0.18, 0.6);
+    },
+    squeak: function(ctx, at, up) { [0, 0.14, 0.34].forEach(function(gap) { tone(ctx, at + gap, 'sine', 1700 * up, 2500 * up, 0.08, 0.09); }); },
+    chatter: function(ctx, at, up) {
+      [0, 0.1, 0.2, 0.34, 0.44, 0.54].forEach(function(gap, i) { tone(ctx, at + gap, 'triangle', (i % 2 ? 760 : 540) * up, (i % 2 ? 1050 : 820) * up, 0.12, 0.08); });
+    },
+    honk: function(ctx, at, up) {
+      [0, 0.24, 0.48].forEach(function(gap) { tone(ctx, at + gap, 'sawtooth', 330 * up, 250 * up, 0.07, 0.17); });
+    },
+    yip: function(ctx, at, up) { [0, 0.2].forEach(function(gap) { tone(ctx, at + gap, 'triangle', 700 * up, 1250 * up, 0.14, 0.11); }); },
+    bubbles: function(ctx, at, up) {
+      [0, 0.11, 0.2, 0.36, 0.44, 0.58].forEach(function(gap, i) { tone(ctx, at + gap, 'sine', (300 + i % 3 * 120) * up, (620 + i % 3 * 160) * up, 0.11, 0.08); });
+    },
+    munch: function(ctx, at) {
+      rush(ctx, at, 1700, 500, 0.2, 0.12);
+      tone(ctx, at, 'triangle', 190, 110, 0.12, 0.09);
+    },
+    burp: function(ctx, at, up) { tone(ctx, at, 'sawtooth', 130 * up, 74 * up, 0.13, 0.42); },
+    snore: function(ctx, at) {
+      rush(ctx, at, 260, 700, 0.16, 0.9);
+      rush(ctx, at + 1.1, 900, 260, 0.1, 0.9);
     }
   };
 
   // A recording for the animals that have one (assets/animals/sounds).
-  function playClip(key) {
+  function playClip(key, up) {
     audio.whenRunning(function(ctx) {
       if (!clips[key]) {
         clips[key] = fetch('assets/animals/sounds/' + key + '.m4a')
@@ -739,19 +767,21 @@ function createAliveSounds(audio) {
       clips[key].then(function(buffer) {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
+        source.playbackRate.value = up;
         source.connect(ctx.destination);
         source.start();
       }).catch(function() { delete clips[key]; });
     });
   }
 
-  return function play(key) {
+  // `up` lifts the pitch: 1.5 is a baby's voice.
+  return function play(key, up) {
     if (!key) return;
     if (!made[key]) {
-      playClip(key);
+      playClip(key, up || 1);
       return;
     }
-    audio.whenRunning(function(ctx) { made[key](ctx, ctx.currentTime); });
+    audio.whenRunning(function(ctx) { made[key](ctx, ctx.currentTime, up || 1); });
   };
 }
 

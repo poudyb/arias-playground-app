@@ -189,6 +189,24 @@ function normalizeWritingStats(parsed) {
   return normalizeStatsBySchema(parsed, createWritingStats());
 }
 
+function createFriendsStats() {
+  return {
+    homesFound: 0,
+    homesHard: [],
+    friendsFed: 0,
+    foodHard: [],
+    babiesFound: 0,
+    babiesHard: [],
+    usedHomes: false,
+    usedFood: false,
+    usedBabies: false
+  };
+}
+
+function normalizeFriendsStats(parsed) {
+  return normalizeStatsBySchema(parsed, createFriendsStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -274,6 +292,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeFishingStats,
     createWritingStats,
     normalizeWritingStats,
+    createFriendsStats,
+    normalizeFriendsStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

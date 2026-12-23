@@ -234,13 +234,14 @@
     filter: brightness(0.84);
   }
 
-  /* ---- Tangrams, Connect the Dots, Go Fishing and Write Letters ---------------------
+  /* ---- Tangrams, Connect the Dots, Go Fishing, Write Letters, Animal Friends ---------
      The page draws its own dark table (nightQuery in its script); this is the
      chrome around it. */
 
   :root .puzzle--tangram { background: #1c2f33; }
   :root .puzzle--dots { background: #241f3a; }
   :root .writing { background: #2b2118; }
+  :root .friends { background: #1b2a2a; }
 
   :root .wish-card,
   :root .picture-name {
@@ -299,6 +300,8 @@
     background: linear-gradient(145deg, #0d1b2a 0%, #1b263b 45%, #243447 100%);
   }
 
+  :root .game-divider { border-top-color: rgba(255, 255, 255, 0.24); }
+
   :root .game-tile__label { color: #ffcc80; text-shadow: none; }
   :root .game-tile__hint { color: var(--night-muted); }
   :root .game-tile--numbers .game-tile__label { color: #90caf9; }
@@ -309,6 +312,7 @@
   :root .game-tile--dots .game-tile__art { color: #ede7f6; }
   :root .game-tile--dots .game-tile__label { color: #b39ddb; }
   :root .game-tile--fishing .game-tile__label { color: #81d4fa; }
+  :root .game-tile--friends .game-tile__label { color: #a5d6a7; }
   :root .game-tile--write .game-tile__label { color: #ffb74d; }
   :root .game-tile--same .game-tile__label { color: #80deea; }
   :root .game-tile--memory .game-tile__label { color: #f48fb1; }

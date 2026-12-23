@@ -1,10 +1,12 @@
 const playLimit = document.getElementById('play-limit');
 const customWrap = document.getElementById('custom-minutes-wrap');
 const customMinutes = document.getElementById('custom-minutes');
-const gameGrid = document.querySelector('.game-grid');
+const gameGrid = document.getElementById('games');
+const gameGridBelow = document.getElementById('games-below');
 
 function renderTiles() {
   gameGrid.innerHTML = '';
+  gameGridBelow.innerHTML = '';
   ACTIVITIES.forEach(function(activity) {
     const link = document.createElement('a');
     link.className = ['game-tile', activity.tileClass].filter(Boolean).join(' ');
@@ -31,7 +33,7 @@ function renderTiles() {
       event.preventDefault();
       navigateToActivity(activity);
     });
-    gameGrid.appendChild(link);
+    (activity.below ? gameGridBelow : gameGrid).appendChild(link);
   });
 }
 

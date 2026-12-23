@@ -58,6 +58,14 @@ main {
     margin-inline: auto;
     padding-bottom: 6px;
   }
+/* A soft row of dots between the two groups of games. */
+.game-divider {
+    height: 0;
+    width: min(62%, 30rem);
+    margin: clamp(1.5rem, 4.5vw, 2.4rem) auto;
+    border: 0;
+    border-top: 6px dotted rgba(255, 255, 255, 0.6);
+  }
 .game-grid .game-tile:nth-child(odd):last-child {
     grid-column: 1 / -1;
   }
@@ -420,6 +428,24 @@ main {
       0 4px 0 #01579b,
       0 8px 16px rgba(0, 0, 0, 0.18);
   }
+.game-tile--friends {
+    background: linear-gradient(145deg, #f1f8e9 0%, #c5e1a5 50%, #81c784 100%);
+    box-shadow:
+      0 8px 0 #1b5e20,
+      0 14px 28px rgba(0, 0, 0, 0.2);
+  }
+.game-tile--friends .game-tile__label {
+    color: #14491a;
+  }
+.game-tile--friends .game-tile__hint {
+    color: #14491a;
+    opacity: 0.95;
+  }
+.game-tile--friends:active {
+    box-shadow:
+      0 4px 0 #1b5e20,
+      0 8px 16px rgba(0, 0, 0, 0.18);
+  }
 .game-tile--write {
     background: linear-gradient(145deg, #fff8e1 0%, #ffcc80 55%, #ffa726 100%);
     box-shadow:
@@ -729,6 +755,11 @@ main {
   .game-tile--memory:hover {
     box-shadow:
       0 12px 0 #ad1457,
+      0 18px 32px rgba(0, 0, 0, 0.22);
+  }
+  .game-tile--friends:hover {
+    box-shadow:
+      0 12px 0 #1b5e20,
       0 18px 32px rgba(0, 0, 0, 0.22);
   }
   .game-tile--walk:hover,
