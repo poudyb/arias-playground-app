@@ -1,0 +1,1390 @@
+const canvasEl = document.getElementById('puzzle-canvas');
+const wishCardEl = document.getElementById('wish-card');
+const wishPictureEl = document.getElementById('wish-picture');
+const wishWordsEl = document.getElementById('wish-words');
+const tankBtnEl = document.getElementById('tank-btn');
+
+const FISHING_SESSION_KEY = 'ariaFishingSession';
+const TANK_KEY = 'ariaFishTank';
+
+const ROPE_POINTS = 13;
+const POND_FISH = 7;
+const TOUCH_REACH_PX = 26;
+// A fish swims over to a hook that has kept this still, while she is playing.
+const CURIOUS_SPEED = 0.3;
+const CURIOUS_FOR_MS = 9000;
+// In Catch It the hook has to stay on a fish this long, so passing over one on
+// the way to another is not an answer.
+const LINGER_SECONDS = 0.4;
+const LEAP_SECONDS = 0.75;
+const LOOK_SECONDS = 1.7;
+const AWAY_SECONDS = 0.6;
+
+let mode = 'freeplay';
+let sea = { w: 0, h: 0, top: 0, floor: 0, unit: 100 };
+let clock = 0;
+let swimmers = [];
+let hook = null;
+let boat = { x: 0, side: 1, bend: 0 };
+let rope = [];
+let finger = null;
+let lastTouch = 0;
+let catchShow = null;
+let bits = [];
+let flakes = [];
+let tank = loadTank();
+let caughtSoFar = 0;
+let wish = null;
+let lastWish = null;
+let roundSerial = 0;
+let introTimer = null;
+let nextTimer = null;
+let swimmerId = 0;
+
+const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+const letterFont = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
+
+const sailor = loadGardenAvatar() || AVATARS[0];
+const sailorImg = new Image();
+sailorImg.src = GARDEN_PICTURES + sailor.img;
+
+const ladder = createLadderProgression({
+  storageKey: 'ariaFishingLadder',
+  rungs: FISHING_LEVELS.length,
+  promoteAfter: 3,
+  demoteAfter: 3
+});
+
+function renderSummary(boardEl, stats) {
+  appendScoreSection(boardEl, {
+    icon: '🎣', title: 'Free Play',
+    body: createIntroBody(stats.freeCaught === 0
+      ? 'Drop the hook in and see who bites!'
+      : 'You caught ' + stats.freeCaught + (stats.freeCaught === 1 ? ' thing!' : ' things!'))
+  });
+  if (stats.usedCatch) {
+    const body = createIntroBody(stats.wishesDone === 0 ? 'Listen, then catch the right fish!' : 'You found the right fish ' + stats.wishesDone + (stats.wishesDone === 1 ? ' time!' : ' times!'));
+    // For the grown-up: how the rounds change, which she is never told.
+    appendBodyNote(body, 'Now on ' + FISHING_LEVELS[ladder.getRung()].about + '. ' +
+      'Three right the first time move her up; three with a wrong fish move her back.');
+    if (stats.wishesHard.length) {
+      appendBodyNote(body, 'Took another try:');
+      body.appendChild(createPillWrap(stats.wishesHard, function(pill, words) { pill.textContent = words; }));
+    }
+    appendScoreSection(boardEl, { icon: '👂', title: 'Catch It', body: body });
+  } else {
+    appendMutedSection(boardEl, { icon: '👂', title: 'Catch It', body: 'Not played this time.' });
+  }
+  if (stats.usedTank) {
+    appendScoreSection(boardEl, { icon: '🐠', title: 'My Fish', body: createIntroBody('There are ' + tank.length + ' fish in your tank!') });
+  }
+  cancelSpeech();
+}
+
+const session = createTimedSession({
+  sessionKey: FISHING_SESSION_KEY,
+  statsKey: 'ariaFishingStats',
+  defaultStats: createFishingStats,
+  normalizeStats: normalizeFishingStats,
+  stopGame: stopFishing,
+  renderSummary
+});
+
+const audio = createAudioFeedback();
+
+setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
+
+const sound = createAliveSounds(audio);
+const thumbsDown = createThumbsDownController();
+// The pond rests after a wrong fish (createWrongPause in feedback.js).
+const wrongPause = createWrongPause();
+
+const hint = createHintNudge({
+  idleMs: 10000,
+  onFlash: showHint,
+  isActive: function() {
+    return mode === 'catch' && wish != null && !wish.done && !catchShow && !hook.fish && !finger && !session.isSessionEnded();
+  }
+});
+
+const board = createPlayCanvas(canvasEl, {
+  onResize: layout,
+  onFrame: drawFrame
+});
+
+function loadTank() {
+  let raw = null;
+  try { raw = localStorage.getItem(TANK_KEY); } catch (_) {}
+  return readTank(raw);
+}
+
+function keepFish(look) {
+  tank = tank.concat({ kind: look.kind, color: look.color, pattern: look.pattern, size: look.size }).slice(-MOST_IN_TANK);
+  try { localStorage.setItem(TANK_KEY, JSON.stringify(tank)); } catch (_) {}
+}
+
+function between(low, high) {
+  return low + Math.random() * (high - low);
+}
+
+function toward(from, to, dt, pace) {
+  return from + (to - from) * (1 - Math.exp(-dt * pace));
+}
+
+// ---- The sea ------------------------------------------------------------------------
+
+function layout(w, h) {
+  const was = sea;
+  const short = Math.min(w, h);
+  sea = {
+    w: w, h: h,
+    top: mode === 'tank' ? h * 0.07 : h * (w > h ? 0.33 : 0.27),
+    floor: h * 0.93,
+    unit: short * 0.17
+  };
+  if (was.w) {
+    swimmers.forEach(function(s) {
+      s.x *= w / was.w;
+      s.y = sea.top + (s.y - was.top) / (was.floor - was.top) * (sea.floor - sea.top);
+      s.homeY = laneY(s.lane);
+    });
+  }
+  hook = { x: w * 0.55, y: sea.top + (sea.floor - sea.top) * 0.3, vx: 0, vy: 0, fish: null, rise: 0, ticked: 0 };
+  boat.x = w * 0.45;
+  rope = [];
+}
+
+function laneY(lane) {
+  const pad = sea.unit * 0.5;
+  return sea.top + pad * 1.3 + (sea.floor - sea.unit * 0.4 - sea.top - pad * 1.6) * lane;
+}
+
+function longOf(look) {
+  return sea.unit * FISH_SIZES[look.size] * (look.kind === 'long' || look.kind === 'shark' ? 1.15 : 1);
+}
+
+function makeSwimmer(look, lane, options) {
+  const from = options && options.here ? null : Math.random() < 0.5 ? -1 : 1;
+  const face = from ? -from : Math.random() < 0.5 ? -1 : 1;
+  const wait = options && options.wait || 0;
+  swimmerId += 1;
+  return {
+    id: swimmerId, look: look, find: null, lane: lane, homeY: laneY(lane),
+    x: from ? (from < 0 ? -sea.unit * (1.2 + wait) : sea.w + sea.unit * (1.2 + wait)) : between(sea.w * 0.15, sea.w * 0.85),
+    y: laneY(lane), vx: 0, vy: 0, dir: face, face: face, tilt: 0,
+    pace: between(0.28, 0.5) / Math.sqrt(FISH_SIZES[look.size]), clock: Math.random() * 9, wag: 1,
+    // Until it gets here it hurries: she is waiting for it.
+    arriving: from ? (options && options.stop) || between(0.15, 0.7) : null,
+    state: 'swim', scared: 0, linger: 0, mouth: 0, blink: between(1, 4), glow: 0, happy: 0, spin: 0, fed: 0
+  };
+}
+
+function makeFind(find, x) {
+  swimmerId += 1;
+  const low = find.lives === 'sand';
+  return {
+    id: swimmerId, look: null, find: find, lane: 1, homeY: low ? sea.floor : between(sea.top + sea.unit, sea.floor - sea.unit * 1.4),
+    x: x, y: low ? sea.floor : sea.h + sea.unit, vx: 0, vy: 0, dir: 1, face: 1, tilt: low ? between(-0.16, 0.16) : 0,
+    pace: 0.12, clock: Math.random() * 9, wag: 1, state: 'swim', scared: 0, linger: 0, mouth: 0, blink: 1, glow: 0, happy: 0, spin: 0, fed: 0
+  };
+}
+
+function findSize(find) {
+  return sea.unit * (find.key === 'jellyfish' ? 0.95 : find.key === 'chest' ? 0.9 : 0.72);
+}
+
+function centerOf(s) {
+  return s.find && s.find.lives === 'sand' ? { x: s.x, y: s.homeY - findSize(s.find) * 0.36 } : { x: s.x, y: s.y };
+}
+
+function mouthOf(s) {
+  if (s.find) return centerOf(s);
+  const long = longOf(s.look);
+  return { x: s.x + Math.cos(s.tilt) * s.face * long * 0.5, y: s.y + Math.sin(s.tilt) * s.face * long * 0.5 };
+}
+
+// The swimmer under a point: inside its body, or just beside it.
+function swimmerAt(x, y, slack) {
+  let best = null;
+  swimmers.forEach(function(s) {
+    if (s.state !== 'swim') return;
+    const c = centerOf(s);
+    const wide = s.find ? findSize(s.find) * 0.45 : longOf(s.look) * 0.62;
+    const tall = s.find ? findSize(s.find) * 0.45 : longOf(s.look) * 0.36;
+    const d = Math.max(0, Math.hypot((x - c.x) / (wide + slack), (y - c.y) / (tall + slack)));
+    if (d < 1 && (!best || d < best.d)) best = { s: s, d: d };
+  });
+  return best && best.s;
+}
+
+// ---- Stocking it -------------------------------------------------------------------------
+
+function lanes(count) {
+  const list = [];
+  for (let i = 0; i < count; i++) list.push((i + 0.5) / count);
+  for (let i = count - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const swap = list[i];
+    list[i] = list[j];
+    list[j] = swap;
+  }
+  return list;
+}
+
+function stockFree() {
+  swimmers = lanes(POND_FISH).map(function(lane, i) { return makeSwimmer(randomFish(), lane, { here: i < 4, wait: i * 0.8 }); });
+  addFind();
+  addFind();
+}
+
+// Something else to find, never two the same and never two on one spot.
+function addFind() {
+  const here = swimmers.filter(function(s) { return s.find; });
+  const choices = SEA_FINDS.filter(function(f) { return !here.some(function(s) { return s.find === f; }); });
+  let x = 0;
+  for (let tries = 0; tries < 20; tries++) {
+    x = between(sea.w * 0.12, sea.w * 0.88);
+    if (here.every(function(s) { return Math.abs(s.x - x) > sea.unit * 1.4; })) break;
+  }
+  swimmers.push(makeFind(pickOne(choices), x));
+}
+
+function replaceCaught(was) {
+  if (was.find) addFind();
+  else swimmers.push(makeSwimmer(randomFish(), was.lane));
+}
+
+// ---- Catch It ---------------------------------------------------------------------------------
+
+function nextWish() {
+  roundSerial += 1;
+  const rung = ladder.getRung();
+  wish = makeWish(rung, lastWish);
+  lastWish = wish;
+  wish.rung = rung;
+  wish.level = FISHING_LEVELS[rung];
+  wish.got = [];
+  wish.misses = 0;
+  wish.hinted = false;
+  wish.done = false;
+  // Whoever is left swims off as the next ones arrive.
+  swimmers.forEach(function(s) { if (s.state === 'swim') s.state = 'leave'; });
+  const looks = stockPond(wish, rung);
+  const spots = lanes(looks.length);
+  const stops = lanes(looks.length);
+  looks.forEach(function(look, i) { swimmers.push(makeSwimmer(look, spots[i], { wait: Math.random() * 1.6, stop: 0.1 + stops[i] * 0.8 })); });
+  showWish();
+  hint.reset(14000);
+  board.wake();
+}
+
+function sayWish() {
+  if (!wish || session.isSessionEnded()) return;
+  const words = wishWords(wish, true);
+  speakText(wish.count > 1 ? 'Catch ' + words + '!' : 'Can you catch ' + words + '?', { rate: 0.88 });
+}
+
+function showWish() {
+  wishCardEl.hidden = false;
+  wishCardEl.classList.add('is-away');
+  wishWordsEl.textContent = '';
+  const parts = wishWords(wish).split(wish.color);
+  wishWordsEl.appendChild(document.createTextNode(parts[0]));
+  const color = document.createElement('span');
+  color.textContent = wish.color;
+  if (wish.level.picture) {
+    color.className = 'wish-color';
+    color.style.color = fishFill(wish);
+  }
+  wishWordsEl.appendChild(color);
+  wishWordsEl.appendChild(document.createTextNode(parts[1]));
+  drawWishPicture();
+  const serial = roundSerial;
+  introTimer = window.setTimeout(function() {
+    introTimer = null;
+    if (serial !== roundSerial || session.isSessionEnded()) return;
+    wishCardEl.classList.remove('is-away');
+    sayWish();
+  }, 500);
+}
+
+// The fish she is after, and one place for each when there are several. With no
+// picture to go by there is an ear instead.
+function drawWishPicture() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const tall = parseFloat(getComputedStyle(wishCardEl).fontSize) * 2;
+  const each = tall * 1.35;
+  const places = wish.level.picture ? wish.count : Math.max(1, wish.got.length);
+  wishPictureEl.width = Math.round(each * places * dpr);
+  wishPictureEl.height = Math.round(tall * dpr);
+  wishPictureEl.style.width = each * places + 'px';
+  const ctx = wishPictureEl.getContext('2d');
+  ctx.scale(dpr, dpr);
+  if (!wish.level.picture && !wish.got.length) {
+    ctx.font = tall * 0.7 + 'px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('👂', each / 2, tall * 0.55);
+    return;
+  }
+  for (let i = 0; i < places; i++) {
+    const got = wish.got[i];
+    const look = got || { kind: 'round', color: wish.color, pattern: wish.pattern || 'plain', size: wish.size || 'middle' };
+    const x = each * (i + 0.5) + tall * 0.07;
+    // A little fish is shown inside the ring a big one would fill.
+    if (wish.size && !got) {
+      ctx.strokeStyle = '#b0bec5';
+      ctx.setLineDash([4, 5]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x - tall * 0.09, tall / 2, tall * 0.62, tall * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.globalAlpha = got || wish.count === 1 ? 1 : 0.42;
+    drawFish(ctx, look, { x: x, y: tall / 2, long: tall * (wish.size === 'little' ? 0.44 : 0.85), face: 1, clock: 0.4, wag: 0.5, happy: got ? 1 : 0 });
+    ctx.globalAlpha = 1;
+    if (got) drawSpark(ctx, x + tall * 0.42, tall * 0.2, tall * 0.15, '#ffb300');
+  }
+}
+
+function caughtRight(s) {
+  wish.got.push(s.look);
+  drawWishPicture();
+  if (wish.got.length < wish.count) {
+    speakText(COUNT_WORDS[wish.got.length] + '!', { rate: 0.9 });
+    hint.reset();
+    return;
+  }
+  wish.done = true;
+  hint.stop();
+  const words = wishText(wish);
+  const outcome = fishingRoundOutcome(wish.misses, wish.hinted);
+  ladder.recordRound(outcome);
+  session.mutateStats(function(stats) {
+    stats.wishesDone += 1;
+    if (outcome === 'missed') pushUniqueStruggle(stats.wishesHard, words);
+  });
+  audio.playFanfare();
+  spawnConfetti({ count: 70, originTop: '45vh', minDistance: 24, distanceJitter: 48 });
+  speakText('Yes! ' + (wish.count > 1 ? COUNT_WORDS[wish.count] : 'The') + ' ' + words + '!', { rate: 0.9 });
+}
+
+function wrongFish(s) {
+  wish.misses += 1;
+  s.scared = 1;
+  s.dir = s.x < hook.x ? -1 : 1;
+  s.linger = 0;
+  finger = null;
+  hook.chase = null;
+  thumbsDown.show();
+  audio.playBuzzer();
+  const serial = roundSerial;
+  // It says what she caught, then what to look for.
+  speakText('That\'s ' + fishWords(s.look) + '.', { rate: 0.92 });
+  wrongPause.start(null, function() {
+    if (serial !== roundSerial) return;
+    sayWish();
+    hint.registerMiss();
+  });
+}
+
+function showHint(speak) {
+  wish.hinted = true;
+  swimmers.forEach(function(s) {
+    if (s.state === 'swim' && s.look && matchesWish(s.look, wish)) {
+      s.glow = 1.8;
+      s.spin = Math.max(s.spin, 0.9);
+    }
+  });
+  if (speak) sayWish();
+  board.wake();
+}
+
+// ---- The hook -------------------------------------------------------------------------------------
+
+function bite(s) {
+  if (mode === 'catch' && !matchesWish(s.look, wish)) {
+    wrongFish(s);
+    return;
+  }
+  s.state = 'hooked';
+  s.linger = 0;
+  s.glow = 0;
+  hook.fish = s;
+  hook.chase = null;
+  hook.rise = 0;
+  hook.ticked = hook.y;
+  sound('boing');
+  burst('bubble', hook.x, hook.y, 9);
+  if (mode === 'catch') hint.stop();
+}
+
+function stepHook(dt) {
+  const fast = sea.h * 1.7;
+  let tx = hook.x;
+  let ty = hook.y;
+  if (hook.fish) {
+    // Reeling: it comes up by itself, quicker while she pulls or taps.
+    hook.rise = Math.max(0, hook.rise - dt * 1.6);
+    const pull = finger && finger.y < hook.y - 10 ? sea.h * 0.62 : 0;
+    ty = hook.y - Math.max(sea.h * 0.2 + hook.rise * sea.h * 0.75, pull) * dt * 6;
+    tx = finger ? finger.x : hook.x;
+    if (hook.ticked - hook.y > 22) {
+      hook.ticked = hook.y;
+      audio.playStep();
+    }
+  } else if (hook.chase && hook.chase.state === 'swim') {
+    const at = mouthOf(hook.chase);
+    tx = at.x;
+    ty = at.y;
+  } else if (finger && !wrongPause.isResting()) {
+    tx = finger.x;
+    ty = finger.y;
+  }
+  ty = Math.max(sea.top - 6, Math.min(sea.floor - 4, ty));
+  tx = Math.max(14, Math.min(sea.w - 14, tx));
+  const px = hook.x;
+  const py = hook.y;
+  const step = Math.min(1, fast * dt / (Math.hypot(tx - px, ty - py) || 1));
+  hook.x += (tx - px) * Math.min(step, 1 - Math.exp(-dt * (hook.fish ? 6 : 9)));
+  hook.y += (ty - py) * Math.min(step, 1 - Math.exp(-dt * (hook.fish ? 6 : 9)));
+  hook.vx = (hook.x - px) / dt;
+  hook.vy = (hook.y - py) / dt;
+
+  if (hook.fish) {
+    if (hook.y < sea.top + sea.unit * 0.12) landFish();
+    return;
+  }
+  if (catchShow || wrongPause.isResting()) return;
+  if (hook.chase) {
+    const at = mouthOf(hook.chase);
+    if (hook.chase.state !== 'swim') hook.chase = null;
+    else if (Math.hypot(at.x - hook.x, at.y - hook.y) < 12) bite(hook.chase);
+    return;
+  }
+  const touching = swimmerAt(hook.x, hook.y, -4);
+  swimmers.forEach(function(s) {
+    if (s.state !== 'swim') return;
+    if (s !== touching || !finger) {
+      s.linger = Math.max(0, s.linger - dt);
+      return;
+    }
+    s.linger += dt;
+    if (s.linger > (mode === 'catch' ? LINGER_SECONDS : 0.12) && !hook.fish && !wrongPause.isResting()) bite(s);
+  });
+}
+
+// ---- Out of the water ----------------------------------------------------------------------------------
+
+function landFish() {
+  const s = hook.fish;
+  hook.fish = null;
+  s.state = 'landed';
+  swimmers.splice(swimmers.indexOf(s), 1);
+  sound('splash');
+  burst('drop', hook.x, sea.top, 26);
+  const isNew = !s.find;
+  catchShow = {
+    s: s, age: 0, x0: hook.x, y0: sea.top, a0: -Math.PI / 2 * s.face,
+    said: false, away: false, awayAge: 0, open: false
+  };
+  if (mode === 'freeplay') {
+    caughtSoFar += 1;
+    session.mutateStats(function(stats) { stats.freeCaught += 1; });
+    if (isNew) keepFish(s.look);
+    replaceCaught(s);
+  } else {
+    keepFish(s.look);
+  }
+}
+
+function sayCatch() {
+  const s = catchShow.s;
+  if (mode === 'catch') {
+    caughtRight(s);
+    return;
+  }
+  if (s.find) {
+    sound(s.find.sound);
+    speakText(s.find.say, { rate: 0.92 });
+    return;
+  }
+  const words = fishWords(s.look);
+  const gold = s.look.color === 'gold';
+  if (gold) {
+    audio.playFanfare();
+    spawnConfetti({ count: 80, colors: ['#ffc107', '#fff59d', '#ff8f00', '#ffffff'], originTop: '45vh', minDistance: 24, distanceJitter: 48 });
+  } else {
+    audio.playChime();
+  }
+  // Counting along makes the catch add up.
+  speakText((gold ? 'Wow! ' : '') + words + '! That\'s ' + caughtSoFar + '!', { rate: 0.92 });
+}
+
+function showSpot() {
+  return { x: sea.w / 2, y: sea.h * 0.5, long: Math.min(sea.w, sea.h) * 0.42 };
+}
+
+// Where a caught fish goes: her tank's button, or its place on the card.
+function awaySpot() {
+  const stage = canvasEl.getBoundingClientRect();
+  const rect = (mode === 'catch' ? wishPictureEl : tankBtnEl).getBoundingClientRect();
+  return { x: rect.left + rect.width / 2 - stage.left, y: rect.top + rect.height / 2 - stage.top };
+}
+
+function stepShow(dt) {
+  const c = catchShow;
+  c.age += dt;
+  if (!c.said && c.age > LEAP_SECONDS * 0.85) {
+    c.said = true;
+    sayCatch();
+  }
+  if (c.s.find && c.s.find.opens && !c.open && c.age > LEAP_SECONDS + 0.45) {
+    c.open = true;
+    audio.playFanfare();
+    const at = showSpot();
+    burst('spark', at.x, at.y, 22);
+  }
+  if (!c.away && c.age > LEAP_SECONDS + LOOK_SECONDS + (c.s.find && c.s.find.opens ? 0.7 : 0)) c.away = true;
+  if (!c.away) return;
+  c.awayAge += dt;
+  if (c.awayAge < AWAY_SECONDS) return;
+  catchShow = null;
+  if (c.s.find) {
+    sound('splash');
+    burst('drop', sea.w / 2, sea.top, 16);
+  } else {
+    sound('pop');
+  }
+  if (mode === 'catch' && wish.done) {
+    const serial = roundSerial;
+    nextTimer = window.setTimeout(function() {
+      nextTimer = null;
+      if (serial === roundSerial && !session.isSessionEnded()) nextWish();
+    }, 500);
+  }
+}
+
+// ---- The swimmers -----------------------------------------------------------------------------------------
+
+function isCurious(s) {
+  return mode === 'freeplay' && s.look && !hook.chase && !hook.fish && !catchShow && s.scared === 0 &&
+    Date.now() - lastTouch < CURIOUS_FOR_MS && Math.hypot(hook.vx, hook.vy) < sea.h * CURIOUS_SPEED &&
+    Math.hypot(hook.x - s.x, hook.y - s.y) < sea.unit * 2.6;
+}
+
+function stepSwimmers(dt) {
+  // One fish at a time makes up its mind.
+  const keen = swimmers.filter(function(s) { return s.state === 'swim' && isCurious(s); }).sort(function(a, b) {
+    return Math.hypot(hook.x - a.x, hook.y - a.y) - Math.hypot(hook.x - b.x, hook.y - b.y);
+  })[0];
+  swimmers = swimmers.filter(function(s) {
+    if (s.state === 'hooked') stepHooked(s, dt);
+    else if (s.find) stepFind(s, dt);
+    else stepFish(s, dt, s === keen);
+    s.glow = Math.max(0, s.glow - dt * 0.8);
+    s.happy = Math.max(0, s.happy - dt);
+    s.fed = Math.max(0, s.fed - dt * 0.5);
+    s.spin = Math.max(0, s.spin - dt / 0.9);
+    s.blink -= dt;
+    if (s.blink < -0.14) s.blink = between(1.5, 5);
+    return s.state !== 'leave' || (s.x > -sea.unit * 2 && s.x < sea.w + sea.unit * 2);
+  });
+}
+
+// How much a fish has to give way so that two never swim along as one.
+function crowding(s) {
+  const push = { x: 0, y: 0 };
+  swimmers.forEach(function(o) {
+    if (o === s || !o.look || o.state !== 'swim') return;
+    const dx = (s.x - o.x) / 1.7;
+    const dy = s.y - o.y;
+    const room = (longOf(s.look) + longOf(o.look)) * 0.36;
+    const d = Math.hypot(dx, dy);
+    if (d >= room) return;
+    const hard = (1 - d / room) * sea.unit;
+    push.x += (dx >= 0 ? 1 : -1) * hard * 0.9;
+    push.y += (Math.abs(dy) < 1 ? (s.id > o.id ? 1 : -1) : dy > 0 ? 1 : -1) * hard * 0.8;
+  });
+  return push;
+}
+
+function stepHooked(s, dt) {
+  // It hangs from the hook by its mouth and wriggles all the way up.
+  s.clock += dt * 2.6;
+  s.wag = toward(s.wag, 1.5, dt, 10);
+  s.mouth = 1;
+  if (s.find) {
+    s.x = hook.x;
+    s.homeY = s.y = hook.y + findSize(s.find) * (s.find.lives === 'sand' ? 0.72 : 0.4);
+    s.tilt = Math.sin(clock * 9) * 0.12;
+    return;
+  }
+  const lean = Math.max(-0.5, Math.min(0.5, -hook.vx / sea.h * 0.8));
+  const up = -Math.PI / 2 * s.dir + (Math.sin(clock * 17) * 0.13 + lean) * s.dir;
+  s.face = toward(s.face, s.dir, dt, 20);
+  s.tilt = toward(s.tilt, up, dt, 9);
+  const long = longOf(s.look);
+  s.x = hook.x - Math.cos(s.tilt) * s.face * long * 0.5;
+  s.y = hook.y - Math.sin(s.tilt) * s.face * long * 0.5;
+  if (Math.random() < dt * 9) burst('bubble', s.x, s.y, 1);
+}
+
+function stepFind(s, dt) {
+  s.clock += dt;
+  if (s.state === 'leave' || s.find.lives === 'sand') return;
+  s.x += Math.sin(s.clock * 0.35 + s.id) * sea.unit * 0.13 * dt;
+  s.y = toward(s.y, s.homeY + Math.sin(s.clock * 0.9) * sea.unit * 0.25, dt, 1);
+}
+
+function stepFish(s, dt, keen) {
+  const long = longOf(s.look);
+  const margin = long * 0.8;
+  let speed = s.pace * sea.unit;
+  let ty = s.homeY + Math.sin(s.clock * 0.55 + s.id) * sea.unit * 0.22;
+  let still = false;
+  const food = mode === 'tank' ? nearestFlake(s) : null;
+  if (s.state === 'leave') {
+    s.dir = s.x < sea.w / 2 ? -1 : 1;
+    speed = sea.unit * 4.5;
+  } else if (s.scared > 0) {
+    s.scared = Math.max(0, s.scared - dt / 1.1);
+    speed = sea.unit * (0.6 + s.scared * 4);
+  } else if (hook && hook.chase === s) {
+    // The hook she sent is on its way: it stops and looks.
+    still = true;
+  } else if (s.arriving != null) {
+    speed = sea.unit * 3.4;
+    if ((s.dir > 0 ? s.x : sea.w - s.x) > sea.w * s.arriving) s.arriving = null;
+  } else if (food || keen) {
+    const at = food || hook;
+    const m = mouthOf(s);
+    s.dir = Math.abs(at.x - s.x) < 8 ? s.dir : at.x > s.x ? 1 : -1;
+    ty = at.y;
+    const gap = Math.hypot(at.x - m.x, at.y - m.y);
+    speed = sea.unit * (food ? 1.7 : 0.45 + Math.min(1, gap / sea.unit) * 0.7);
+    s.mouth = toward(s.mouth, gap < sea.unit * 0.7 ? 1 : 0, dt, 8);
+    if (gap < Math.max(12, sea.unit * 0.12)) {
+      if (food) eatFlake(s, food);
+      else bite(s);
+      return;
+    }
+    if (Math.abs(at.x - m.x) < sea.unit * 0.12) speed *= 0.3;
+  } else if (s.x < margin && s.dir < 0 || s.x > sea.w - margin && s.dir > 0) {
+    s.dir = -s.dir;
+  }
+  if (!food && !keen) s.mouth = toward(s.mouth, still ? 0.7 : 0, dt, 6);
+  const push = still || s.state === 'leave' ? { x: 0, y: 0 } : crowding(s);
+  s.vx = toward(s.vx, still ? 0 : s.dir * speed + push.x, dt, s.scared > 0 ? 9 : 2.6);
+  s.vy = toward(s.vy, (ty - s.y) * (food || keen ? 2.6 : 0.9) + push.y, dt, 3);
+  s.x += s.vx * dt;
+  s.y = Math.max(sea.top + long * 0.3, Math.min(sea.floor - long * 0.25, s.y + s.vy * dt));
+  // It turns round on its middle rather than flipping over.
+  s.face += Math.max(-dt * 5, Math.min(dt * 5, s.dir - s.face));
+  s.tilt = toward(s.tilt, Math.max(-0.5, Math.min(0.5, s.vy / (sea.unit * 1.6))) * s.dir, dt, 6);
+  const effort = Math.min(2.2, Math.hypot(s.vx, s.vy) / (sea.unit * 0.6));
+  s.wag = toward(s.wag, 0.55 + effort * 0.45, dt, 6);
+  s.clock += dt * (0.55 + effort * 0.75);
+}
+
+// ---- My Fish: feeding ------------------------------------------------------------------------------------------
+
+function dropFood(x, y) {
+  for (let i = 0; i < 6; i++) {
+    flakes.push({ x: x + between(-0.4, 0.4) * sea.unit, y: Math.max(sea.top + 4, y - between(0, 0.3) * sea.unit), age: Math.random() * 6, color: ['#ff7043', '#ffca28', '#8bc34a'][i % 3] });
+  }
+  flakes = flakes.slice(-40);
+  sound('pop');
+}
+
+function nearestFlake(s) {
+  let best = null;
+  flakes.forEach(function(f) {
+    const d = Math.hypot(f.x - s.x, f.y - s.y);
+    if (!best || d < best.d) best = { f: f, d: d };
+  });
+  return best && best.f;
+}
+
+function eatFlake(s, flake) {
+  flakes.splice(flakes.indexOf(flake), 1);
+  s.fed = 1;
+  s.mouth = 0;
+  s.happy = 0.8;
+  sound('pop');
+  burst('heart', s.x, s.y - longOf(s.look) * 0.35, 1);
+}
+
+function greetFish(s) {
+  s.spin = 1;
+  s.happy = 1.2;
+  sound('boing');
+  burst('heart', s.x, s.y - longOf(s.look) * 0.3, 3);
+  speakText(fishWords(s.look) + '!', { rate: 0.92 });
+}
+
+// ---- Bits: bubbles, drops, hearts and sparkles -----------------------------------------------------------------------
+
+function burst(kind, x, y, n) {
+  const u = sea.unit;
+  for (let i = 0; i < n; i++) {
+    const bit = { kind: kind, x: x + between(-0.12, 0.12) * u, y: y, vx: 0, vy: 0, age: 0, life: 1, r: u * 0.05 };
+    if (kind === 'bubble') Object.assign(bit, { vx: between(-0.3, 0.3) * u, vy: -between(0.5, 1.3) * u, life: 3.5, r: u * between(0.03, 0.09) });
+    if (kind === 'drop') Object.assign(bit, { x: x + between(-0.4, 0.4) * u, vx: between(-1.5, 1.5) * u, vy: -between(1.6, 4.4) * u, life: 1.5, r: u * between(0.03, 0.08) });
+    if (kind === 'heart') Object.assign(bit, { vx: between(-0.4, 0.4) * u, vy: -between(0.6, 1) * u, life: 1.3, r: u * between(0.08, 0.13) });
+    if (kind === 'spark') Object.assign(bit, { vx: between(-3, 3) * u, vy: between(-3, 2) * u, life: 0.9, r: u * between(0.08, 0.16) });
+    bits.push(bit);
+  }
+  bits = bits.slice(-160);
+}
+
+function stepBits(dt) {
+  if (Math.random() < dt * 0.9) burst('bubble', between(0, sea.w), sea.floor, 1);
+  bits = bits.filter(function(b) {
+    b.age += dt;
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (b.kind === 'drop') b.vy += sea.unit * 9 * dt;
+    else b.vx *= 1 - Math.min(1, dt * 1.6);
+    if (b.kind === 'drop' && b.vy > 0 && b.y > sea.top + 4) return false;
+    if (b.kind === 'bubble' && b.y < sea.top + b.r) return false;
+    return b.age < b.life;
+  });
+  flakes = flakes.filter(function(f) {
+    f.age += dt;
+    f.y += sea.unit * 0.32 * dt;
+    f.x += Math.sin(f.age * 2.4) * sea.unit * 0.12 * dt;
+    return f.y < sea.floor;
+  });
+}
+
+// ---- The boat and its line -----------------------------------------------------------------------------------------------
+
+function waveAt(x) {
+  const s = sea.unit;
+  return Math.sin(x / s * 1.1 + clock * 1.7) * s * 0.07 + Math.sin(x / s * 0.47 - clock) * s * 0.045;
+}
+
+function boatPose() {
+  const s = sea.unit;
+  const y = sea.top + waveAt(boat.x) + s * 0.05;
+  const roll = (waveAt(boat.x + s * 0.5) - waveAt(boat.x - s * 0.5)) / s * 0.7 + boat.bend * 0.05 * boat.side;
+  const hand = { x: boat.x + boat.side * s * 0.32, y: y - s * 0.42 };
+  const tip = { x: boat.x + boat.side * s * (1.15 - boat.bend * 0.12), y: y - s * (0.95 - boat.bend * 0.42) };
+  return { y: y, roll: roll, hand: hand, tip: tip };
+}
+
+function stepBoat(dt) {
+  const s = sea.unit;
+  const reach = s * 1.15;
+  const want = hook.x - reach < s * 0.9 ? -1 : hook.x + reach > sea.w - s * 0.9 ? 1 : boat.wants || 1;
+  boat.wants = want;
+  boat.side += Math.max(-dt * 4, Math.min(dt * 4, want - boat.side));
+  const to = Math.max(s * 0.8, Math.min(sea.w - s * 0.8, hook.x - want * reach));
+  boat.x = toward(boat.x, to, dt, 2.6);
+  const pull = hook.fish ? 0.75 + Math.sin(clock * 15) * 0.13 : Math.min(0.2, Math.max(0, hook.vy) / sea.h * 0.2);
+  boat.bend = toward(boat.bend, pull, dt, 8);
+  stepRope(dt);
+}
+
+// A rope of little weights: slack when the hook hangs, tight with a fish on.
+function stepRope(dt) {
+  const tip = boatPose().tip;
+  if (rope.length !== ROPE_POINTS) {
+    rope = [];
+    for (let i = 0; i < ROPE_POINTS; i++) {
+      const u = i / (ROPE_POINTS - 1);
+      const x = tip.x + (hook.x - tip.x) * u;
+      const y = tip.y + (hook.y - tip.y) * u;
+      rope.push({ x: x, y: y, px: x, py: y });
+    }
+  }
+  const last = rope.length - 1;
+  const long = Math.hypot(hook.x - tip.x, hook.y - tip.y) * (hook.fish ? 1 : 1.05) / last;
+  const drag = Math.exp(-dt * 3.2);
+  rope.forEach(function(p) {
+    const vx = (p.x - p.px) * drag;
+    const vy = (p.y - p.py) * drag;
+    p.px = p.x;
+    p.py = p.y;
+    p.x += vx;
+    p.y += vy + sea.unit * 3 * dt * dt;
+  });
+  for (let k = 0; k < 9; k++) {
+    rope[0].x = tip.x;
+    rope[0].y = tip.y;
+    rope[last].x = hook.x;
+    rope[last].y = hook.y;
+    for (let i = 0; i < last; i++) {
+      const a = rope[i];
+      const b = rope[i + 1];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const off = (d - long) / d / 2;
+      a.x += dx * off;
+      a.y += dy * off;
+      b.x -= dx * off;
+      b.y -= dy * off;
+    }
+  }
+  rope[0].x = tip.x;
+  rope[0].y = tip.y;
+  rope[last].x = hook.x;
+  rope[last].y = hook.y;
+}
+
+// ---- Drawing -------------------------------------------------------------------------------------------------------------
+
+function drawSky(ctx) {
+  const night = nightQuery.matches;
+  const w = sea.w;
+  const h = sea.top + 30;
+  ctx.fillStyle = sceneGradient(ctx, h, night ? ['#0d1440', '#3b3f8f', '#7e57a2'] : ['#4fc3f7', '#b3e5fc', '#fff3e0']);
+  ctx.fillRect(0, 0, w, h);
+  if (night) {
+    drawStars(ctx, w, h * 0.8, clock, 1);
+    ctx.fillStyle = '#fff8e1';
+    ctx.beginPath();
+    ctx.arc(w * 0.9, h * 0.4, h * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    drawSun(ctx, w * 0.9, h * 0.44, h * 0.13, clock);
+  }
+  for (let i = 0; i < 4; i++) {
+    const r = h * (0.07 + (i % 3) * 0.025);
+    const span = w + r * 5;
+    drawCloud(ctx, ((i * 0.31 * span + clock * 7 * (0.6 + (i % 3) * 0.3)) % span) - r * 2.5, h * (0.2 + (i * 0.37 % 1) * 0.42), r, night ? 'rgba(170, 180, 230, 0.3)' : null);
+  }
+  // A far island.
+  ctx.fillStyle = night ? '#2c3a63' : '#9ccc65';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.16, sea.top + 4, sea.unit * 1.1, sea.unit * 0.42, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.27, sea.top + 4, sea.unit * 0.7, sea.unit * 0.24, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function traceSurface(ctx, lift) {
+  ctx.beginPath();
+  for (let i = 0; i <= 44; i++) {
+    const x = i / 44 * sea.w;
+    ctx[i ? 'lineTo' : 'moveTo'](x, sea.top + waveAt(x) + lift);
+  }
+}
+
+function drawWater(ctx) {
+  const night = nightQuery.matches;
+  traceSurface(ctx, 0);
+  ctx.lineTo(sea.w, sea.h);
+  ctx.lineTo(0, sea.h);
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, sea.top, 0, sea.h);
+  (night ? ['#2b7a9e', '#1a5a86', '#123f69', '#0c2a4c'] : ['#6fdcee', '#38b6ec', '#1690d3', '#0b6cb0']).forEach(function(color, i) { g.addColorStop(i / 3, color); });
+  ctx.fillStyle = g;
+  ctx.fill();
+  // Light slanting down, wandering a little.
+  for (let i = 0; i < 6; i++) {
+    const x = sea.w * (0.06 + i * 0.19) + Math.sin(clock * 0.4 + i) * sea.w * 0.03;
+    const deep = sea.h;
+    ctx.fillStyle = 'rgba(255, 255, 255, ' + (night ? 0.035 : 0.075 + 0.035 * Math.sin(clock * 0.8 + i * 2)) + ')';
+    ctx.beginPath();
+    ctx.moveTo(x, sea.top + waveAt(x));
+    ctx.lineTo(x + sea.unit * 0.6, sea.top + waveAt(x + sea.unit * 0.6));
+    ctx.lineTo(x - sea.unit * 0.1, deep);
+    ctx.lineTo(x - sea.unit * 1.5, deep);
+    ctx.fill();
+  }
+}
+
+function drawFloor(ctx) {
+  const night = nightQuery.matches;
+  const w = sea.w;
+  const h = sea.h;
+  const u = sea.unit;
+  drawHill(ctx, w, h, sea.floor - u * 0.22, u * 0.13, 1, night ? '#5c6b7d' : '#f0c27b');
+  // Rocks and coral.
+  [[0.13, 0.42, '#78909c'], [0.2, 0.26, '#90a4ae'], [0.68, 0.34, '#78909c']].forEach(function(rock) {
+    ctx.fillStyle = night ? '#3e4f60' : rock[2];
+    ctx.beginPath();
+    ctx.ellipse(w * rock[0], sea.floor, u * rock[1], u * rock[1] * 0.72, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+  });
+  [[0.31, 0.42, '#ff8a80'], [0.79, 0.52, '#f48fb1'], [0.55, 0.3, '#ffb74d']].forEach(function(coral) {
+    ctx.strokeStyle = night ? mixHexColors(coral[2], '#1b3a5c', 0.5) : coral[2];
+    ctx.lineCap = 'round';
+    ctx.lineWidth = u * coral[1] * 0.17;
+    ctx.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = Math.PI * (1.18 + k * 0.16);
+      const long = u * coral[1] * (k % 2 ? 0.75 : 1);
+      const tip = [w * coral[0] + Math.cos(a) * long, sea.floor + Math.sin(a) * long];
+      ctx.moveTo(w * coral[0], sea.floor + 4);
+      ctx.quadraticCurveTo(w * coral[0] + Math.cos(a) * long * 0.2, sea.floor + Math.sin(a) * long * 0.6, tip[0], tip[1]);
+      ctx.moveTo((tip[0] + w * coral[0]) / 2, (tip[1] + sea.floor) / 2);
+      ctx.lineTo((tip[0] + w * coral[0]) / 2 + (k < 2 ? -1 : 1) * long * 0.2, (tip[1] + sea.floor) / 2 - long * 0.24);
+    }
+    ctx.stroke();
+  });
+  const weeds = night ? ['#1d5a45', '#1b6058', '#2f6b4a'] : ['#2e9e5b', '#00a08a', '#66bb6a'];
+  drawWeed(ctx, w * 0.05, sea.floor + u * 0.1, u * 1.9, clock, weeds[0]);
+  drawWeed(ctx, w * 0.95, sea.floor + u * 0.1, u * 2.3, clock, weeds[1]);
+  drawWeed(ctx, w * 0.87, sea.floor + u * 0.1, u * 1.2, clock, weeds[2]);
+  drawWeed(ctx, w * 0.42, sea.floor + u * 0.05, u * 1, clock, weeds[2]);
+  drawHill(ctx, w, h, sea.floor + u * 0.06, u * 0.08, 3.4, night ? '#6d7c8c' : '#ffe0a6');
+}
+
+function drawBoat(ctx) {
+  const s = sea.unit;
+  const pose = boatPose();
+  const night = nightQuery.matches;
+  ctx.save();
+  ctx.translate(boat.x, pose.y);
+  ctx.rotate(pose.roll);
+  // Whoever she is in the garden games is out in the boat.
+  if (sailorImg.complete && sailorImg.naturalWidth) {
+    const tall = s * 1.02;
+    const wide = tall * sailorImg.naturalWidth / sailorImg.naturalHeight;
+    ctx.save();
+    ctx.scale(boat.side < 0 ? -1 : 1, 1);
+    ctx.drawImage(sailorImg, -wide / 2, -tall * (1 - sailor.feet) - s * 0.02, wide, tall);
+    ctx.restore();
+  }
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = SEA_INK;
+  ctx.lineWidth = Math.max(2, s * 0.025);
+  ctx.fillStyle = night ? '#a03d3a' : '#e8504a';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.82, -s * 0.24);
+  ctx.quadraticCurveTo(0, -s * 0.06, s * 0.82, -s * 0.24);
+  ctx.quadraticCurveTo(s * 0.72, s * 0.24, s * 0.4, s * 0.28);
+  ctx.lineTo(-s * 0.4, s * 0.28);
+  ctx.quadraticCurveTo(-s * 0.72, s * 0.24, -s * 0.82, -s * 0.24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = night ? '#cfc6b8' : '#fff8e1';
+  ctx.lineWidth = s * 0.07;
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.76, -s * 0.13);
+  ctx.quadraticCurveTo(0, s * 0.05, s * 0.76, -s * 0.13);
+  ctx.stroke();
+  ctx.restore();
+  // The rod bends down toward whatever is on the line.
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = Math.max(3, s * 0.045);
+  ctx.beginPath();
+  ctx.moveTo(pose.hand.x - boat.side * s * 0.14, pose.hand.y + s * 0.12);
+  ctx.quadraticCurveTo(pose.hand.x + boat.side * s * 0.45, pose.hand.y - s * 0.62, pose.tip.x, pose.tip.y);
+  ctx.stroke();
+  if (night) {
+    const glow = ctx.createRadialGradient(boat.x, pose.y, 0, boat.x, pose.y, s * 2.4);
+    glow.addColorStop(0, 'rgba(255, 224, 130, 0.42)');
+    glow.addColorStop(1, 'rgba(255, 224, 130, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(boat.x - s * 2.4, pose.y - s * 2.4, s * 4.8, s * 4.8);
+  }
+}
+
+function drawLine(ctx) {
+  ctx.beginPath();
+  rope.forEach(function(p, i) {
+    if (i === 0) ctx.moveTo(p.x, p.y);
+    else if (i === rope.length - 1) ctx.lineTo(p.x, p.y);
+    else ctx.quadraticCurveTo(p.x, p.y, (p.x + rope[i + 1].x) / 2, (p.y + rope[i + 1].y) / 2);
+  });
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+}
+
+function drawHook(ctx) {
+  const r = Math.max(9, sea.unit * 0.1);
+  ctx.save();
+  ctx.translate(hook.x, hook.y);
+  ctx.rotate(Math.max(-0.6, Math.min(0.6, hook.vx / sea.h * 0.5)) + Math.sin(clock * 1.6) * 0.07);
+  // A red and white float sits just above it, so it is easy to see.
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = SEA_INK;
+  [['#e53935', Math.PI, 0], ['#ffffff', 0, Math.PI]].forEach(function(half) {
+    ctx.fillStyle = half[0];
+    ctx.beginPath();
+    ctx.arc(0, -r * 1.5, r * 0.78, half[1], half[2]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.lineCap = 'round';
+  [[SEA_INK, r * 0.62], ['#eceff1', r * 0.3]].forEach(function(line) {
+    ctx.strokeStyle = line[0];
+    ctx.lineWidth = line[1];
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.6);
+    ctx.lineTo(0, r * 0.4);
+    ctx.arc(-r * 0.6, r * 0.4, r * 0.6, 0, Math.PI * 0.95);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function drawSwimmer(ctx, s) {
+  const c = centerOf(s);
+  if (s.glow > 0) {
+    const long = s.look ? longOf(s.look) : findSize(s.find);
+    ctx.fillStyle = 'rgba(255, 241, 118, ' + Math.min(0.6, s.glow * 0.6) + ')';
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, long * (0.72 + 0.06 * Math.sin(clock * 9)), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (s.find) {
+    drawFind(ctx, s.find, { x: c.x, y: c.y, size: findSize(s.find), turn: s.tilt, clock: s.clock });
+    return;
+  }
+  if (s.look.color === 'gold') {
+    for (let i = 0; i < 4; i++) {
+      const a = clock * 1.4 + i * 1.57;
+      drawSpark(ctx, s.x + Math.cos(a) * sea.unit * 0.66, s.y + Math.sin(a * 1.3) * sea.unit * 0.36, sea.unit * 0.075 * (1 + Math.sin(clock * 6 + i * 2)), '#fff59d');
+    }
+  }
+  drawFish(ctx, s.look, {
+    x: s.x, y: s.y, long: longOf(s.look) * (1 + Math.sin(s.fed * Math.PI) * 0.12), face: s.face,
+    tilt: s.tilt + aliveEase(1 - s.spin) * (s.spin > 0 ? Math.PI * 2 * s.dir : 0),
+    clock: s.clock, wag: s.wag, mouth: s.mouth, blink: s.blink < 0, happy: s.happy > 0
+  });
+}
+
+function drawBits(ctx) {
+  bits.forEach(function(b) {
+    const u = b.age / b.life;
+    if (b.kind === 'bubble') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = Math.max(1.4, b.r * 0.2);
+      ctx.beginPath();
+      ctx.arc(b.x + Math.sin(b.age * 5 + b.r) * b.r * 0.5, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (b.kind === 'drop') {
+      ctx.fillStyle = 'rgba(225, 245, 254, 0.95)';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.kind === 'heart') {
+      ctx.globalAlpha = Math.min(1, (1 - u) * 2);
+      drawHeart(ctx, b.x, b.y, b.r, '#f06292');
+      ctx.globalAlpha = 1;
+    } else {
+      drawSpark(ctx, b.x, b.y, b.r * Math.sin(u * Math.PI) * 1.5, '#fff59d');
+    }
+  });
+}
+
+// The catch, up close: it leaps out of the water, shows off, and goes home.
+function drawShow(ctx) {
+  const c = catchShow;
+  const s = c.s;
+  const spot = showSpot();
+  const up = Math.min(1, c.age / LEAP_SECONDS);
+  const off = Math.min(1, c.awayAge / AWAY_SECONDS);
+  const ease = aliveEase(up);
+  const small = s.look ? longOf(s.look) : findSize(s.find);
+  // A big catch looks big up close too, and a little one little.
+  const large = spot.long * (s.look ? { little: 0.72, middle: 1, big: 1.25 }[s.look.size] : 0.8);
+  let x = c.x0 + (spot.x - c.x0) * ease;
+  let y = c.y0 + (spot.y - c.y0) * ease - Math.sin(up * Math.PI) * sea.h * 0.22;
+  let long = small + (large - small) * ease;
+  let turn = c.a0 * (1 - ease) + (up < 1 ? 0 : Math.sin(clock * 3) * 0.05);
+  const glow = Math.min(1, Math.max(0, (c.age - LEAP_SECONDS * 0.6) / 0.35)) * (1 - off);
+  if (off > 0) {
+    const pull = off * off;
+    const to = s.find ? { x: spot.x, y: sea.top } : awaySpot();
+    x += (to.x - x) * pull;
+    y += (to.y - y) * pull - Math.sin(off * Math.PI) * sea.h * 0.06;
+    long *= 1 - pull * (s.find ? 0.6 : 0.86);
+    turn += pull * 1.2;
+  }
+  if (glow > 0) {
+    ctx.save();
+    ctx.translate(spot.x, spot.y);
+    const reach = spot.long * 1.15 * alivePop(glow);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+    g.addColorStop(0, 'rgba(255, 253, 231, 0.95)');
+    g.addColorStop(0.55, 'rgba(255, 245, 157, 0.55)');
+    g.addColorStop(1, 'rgba(255, 245, 157, 0)');
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = g;
+    ctx.rotate(clock * 0.3);
+    ctx.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      ctx.lineTo(Math.cos(a) * reach * (i % 2 ? 0.66 : 1), Math.sin(a) * reach * (i % 2 ? 0.66 : 1));
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+  if (s.find) {
+    drawFind(ctx, s.find, { x: x, y: y, size: long, turn: turn * 0.6, clock: clock, open: c.open });
+  } else {
+    drawFish(ctx, s.look, { x: x, y: y, long: long, face: s.dir, tilt: turn, clock: clock * 1.3, wag: 0.9, happy: c.said && c.age < LEAP_SECONDS + 1 ? 1 : 0, blink: false, mouth: 0 });
+    if (s.look.color === 'gold' && Math.random() < 0.3) burst('spark', x + between(-0.5, 0.5) * long, y, 1);
+  }
+  if (mode === 'freeplay' && !s.find && glow > 0) drawTally(ctx, spot, alivePop(glow));
+}
+
+// How many she has caught, in a bubble beside the fish.
+function drawTally(ctx, spot, grow) {
+  const r = spot.long * 0.2 * grow;
+  const x = spot.x + spot.long * 0.52;
+  const y = spot.y - spot.long * 0.52;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#0277bd';
+  ctx.lineWidth = r * 0.14;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#263238';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 ' + r * (caughtSoFar > 9 ? 1 : 1.25) + 'px ' + letterFont;
+  ctx.fillText(String(caughtSoFar), x, y + r * 0.04);
+}
+
+function drawTankExtras(ctx) {
+  flakes.forEach(function(f) {
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    ctx.rotate(f.age * 2);
+    ctx.fillStyle = f.color;
+    ctx.fillRect(-sea.unit * 0.04, -sea.unit * 0.025, sea.unit * 0.08, sea.unit * 0.05);
+    ctx.restore();
+  });
+}
+
+// A castle on the sand, for the fish at home.
+function drawCastle(ctx) {
+  const u = sea.unit * 1.1;
+  const x = sea.w * 0.66;
+  const y = sea.floor + u * 0.06;
+  const night = nightQuery.matches;
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = SEA_INK;
+  ctx.lineWidth = Math.max(2, u * 0.022);
+  ctx.fillStyle = night ? '#6a5a8c' : '#ce93d8';
+  [[-0.62, 1.15, 0.34], [0.28, 1.45, 0.34], [-0.36, 0.8, 0.72]].forEach(function(block) {
+    ctx.beginPath();
+    const left = x + block[0] * u;
+    const wide = block[2] * u;
+    const top = y - block[1] * u;
+    ctx.moveTo(left, y);
+    for (let i = 0; i < 5; i++) {
+      ctx.lineTo(left + wide * i / 5, top + (i % 2 ? u * 0.09 : 0));
+      ctx.lineTo(left + wide * (i + 1) / 5, top + (i % 2 ? u * 0.09 : 0));
+    }
+    ctx.lineTo(left + wide, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+  ctx.fillStyle = night ? '#2a2140' : '#6a1b9a';
+  ctx.beginPath();
+  ctx.moveTo(x - u * 0.16, y);
+  ctx.lineTo(x - u * 0.16, y - u * 0.28);
+  ctx.arc(x, y - u * 0.28, u * 0.16, Math.PI, 0);
+  ctx.lineTo(x + u * 0.16, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = night ? '#ffe082' : '#6a1b9a';
+  [[-0.45, 0.85], [0.45, 1.1]].forEach(function(win) {
+    ctx.beginPath();
+    ctx.arc(x + win[0] * u, y - win[1] * u, u * 0.07, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  });
+}
+
+function drawFrame(ctx, w, h, dt) {
+  clock += dt;
+  if (mode !== 'tank') {
+    stepHook(dt);
+    stepBoat(dt);
+  }
+  stepSwimmers(dt);
+  stepBits(dt);
+  if (catchShow) stepShow(dt);
+
+  if (mode === 'tank') {
+    ctx.fillStyle = nightQuery.matches ? '#1a2747' : '#e1f5fe';
+    ctx.fillRect(0, 0, w, sea.top + 30);
+  } else {
+    drawSky(ctx);
+    drawBoat(ctx);
+  }
+  drawWater(ctx);
+  drawFloor(ctx);
+  if (mode === 'tank') drawCastle(ctx);
+  // Little ones swim in front, so a big one never hides them.
+  swimmers.slice().sort(function(a, b) {
+    return (a.state === 'hooked' ? 1 : 0) - (b.state === 'hooked' ? 1 : 0) ||
+      (b.look ? FISH_SIZES[b.look.size] : 9) - (a.look ? FISH_SIZES[a.look.size] : 9);
+  }).forEach(function(s) { drawSwimmer(ctx, s); });
+  drawTankExtras(ctx);
+  if (mode !== 'tank') {
+    drawLine(ctx);
+    if (!hook.fish) drawHook(ctx);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.lineWidth = 4;
+  traceSurface(ctx, 1);
+  ctx.stroke();
+  drawBits(ctx);
+  if (catchShow) drawShow(ctx);
+  return true;
+}
+
+// ---- Her finger ---------------------------------------------------------------------------------------------------------------
+
+function onDown(event) {
+  if (session.isSessionEnded() || finger) return;
+  event.preventDefault();
+  const at = board.at(event);
+  lastTouch = Date.now();
+  dropIntroSpeech();
+  if (mode === 'tank') {
+    const s = swimmerAt(at.x, at.y, TOUCH_REACH_PX * 0.5);
+    if (s) greetFish(s);
+    else dropFood(at.x, at.y);
+    return;
+  }
+  if (catchShow) {
+    // A tap sends it home a little sooner.
+    if (catchShow.said && catchShow.age > LEAP_SECONDS + 0.7) catchShow.away = true;
+    return;
+  }
+  if (wrongPause.isResting() || wish && wish.done) return;
+  finger = { id: event.pointerId, x: at.x, y: Math.max(sea.top, at.y) };
+  hint.poke();
+  if (hook.fish) {
+    hook.rise = 1;
+    burst('bubble', hook.x, hook.y, 3);
+    return;
+  }
+  hook.chase = swimmerAt(at.x, at.y, TOUCH_REACH_PX);
+  if (hook.chase) sound('pop');
+}
+
+function onMove(event) {
+  if (!finger || event.pointerId !== finger.id) return;
+  const at = board.at(event);
+  // Dragging away from the fish she touched takes the hook back in hand.
+  if (hook.chase && Math.hypot(at.x - finger.x, at.y - finger.y) > 14) hook.chase = null;
+  if (hook.chase) return;
+  finger.x = at.x;
+  finger.y = Math.max(sea.top, at.y);
+  lastTouch = Date.now();
+}
+
+function onUp(event) {
+  if (!finger || event.pointerId !== finger.id) return;
+  finger = null;
+  lastTouch = Date.now();
+}
+
+// ---- Coming and going -------------------------------------------------------------------------------------------------------------
+
+function dropIntroSpeech() {
+  if (introTimer == null || mode === 'catch') return;
+  clearTimeout(introTimer);
+  introTimer = null;
+}
+
+function stopFishing() {
+  roundSerial += 1;
+  if (introTimer != null) clearTimeout(introTimer);
+  if (nextTimer != null) clearTimeout(nextTimer);
+  introTimer = null;
+  nextTimer = null;
+  hint.stop();
+  wrongPause.stop();
+  thumbsDown.hide();
+  cancelSpeech();
+  finger = null;
+  catchShow = null;
+  if (hook) {
+    hook.fish = null;
+    hook.chase = null;
+  }
+  wishCardEl.hidden = true;
+  board.stop();
+}
+
+const FISHING_HELLOS = {
+  freeplay: 'Let\'s go fishing! Tap a fish!',
+  tank: 'These are your fish! Tap the water to feed them.'
+};
+
+function setMode(next) {
+  stopFishing();
+  mode = next;
+  rememberSessionMode(FISHING_SESSION_KEY, mode);
+  document.querySelectorAll('.mode-btn').forEach(function(btn) {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+  session.mutateStats(function(stats) {
+    if (mode === 'tank') stats.usedTank = true;
+    else if (mode === 'catch') stats.usedCatch = true;
+    else stats.usedFreeplay = true;
+  });
+  swimmers = [];
+  bits = [];
+  flakes = [];
+  wish = null;
+  board.start();
+  const size = board.size();
+  layout(size.w, size.h);
+  if (mode === 'catch') {
+    nextWish();
+    return;
+  }
+  if (mode === 'tank') {
+    const spots = lanes(tank.length);
+    swimmers = tank.map(function(look, i) { return makeSwimmer(look, spots[i], { here: true }); });
+  } else {
+    stockFree();
+  }
+  introTimer = window.setTimeout(function() {
+    introTimer = null;
+    if (!session.isSessionEnded()) speakText(FISHING_HELLOS[mode], { rate: 0.9 });
+  }, 420);
+}
+
+function startFishing() {
+  if (session.isSessionEnded()) return;
+  const was = readSessionMode(FISHING_SESSION_KEY, 'freeplay');
+  setMode(was === 'catch' || was === 'tank' ? was : 'freeplay');
+}
+
+canvasEl.addEventListener('pointerdown', onDown);
+window.addEventListener('pointermove', onMove);
+window.addEventListener('pointerup', onUp);
+window.addEventListener('pointercancel', onUp);
+wishCardEl.addEventListener('click', function() {
+  sayWish();
+  wishCardEl.blur();
+});
+document.querySelectorAll('.mode-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    if (btn.dataset.mode !== mode) setMode(btn.dataset.mode);
+    btn.blur();
+  });
+});
+
+initGamePage({
+  session: session,
+  stop: stopFishing,
+  start: startFishing,
+  onResume: startFishing
+});

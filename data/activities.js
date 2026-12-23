@@ -131,6 +131,29 @@ const ACTIVITIES = [
     defaultStats: function() { return createDotsStats(); }
   },
   {
+    id: 'fishing',
+    href: 'fishing.html',
+    title: 'Go Fishing',
+    hint: 'What will you catch?',
+    tileClass: 'game-tile--fishing',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="0 0 120 92" stroke="#263238" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+      '<path d="M44 8 C62 2 80 4 84 14 L84 40" fill="none" stroke="#fff" stroke-width="3"/>' +
+      '<path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#263238" stroke-width="5.5"/><path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#eceff1" stroke-width="2.6"/>' +
+      '<circle cx="84" cy="28" r="6.5" fill="#fff"/><path d="M77.5 28 A6.5 6.5 0 0 1 90.5 28 Z" fill="#e53935"/>' +
+      '<path d="M22 58 C14 48 6 46 3 42 C5 54 5 66 3 78 C8 74 16 70 22 64 Z" fill="#d9730a"/>' +
+      '<path d="M34 46 C38 34 54 34 58 42 Z" fill="#d9730a"/>' +
+      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="#fb8c00"/>' +
+      '<path d="M34 47 C30 56 30 66 35 75 L41 77 C36 66 36 54 40 44 Z M49 41.5 C46 54 46 68 49 78.5 L55 77 C52 66 52 54 55 42 Z" fill="#fff3e0" stroke="none"/>' +
+      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="none"/>' +
+      '<circle cx="62" cy="55" r="4.6" fill="#fff" stroke-width="2"/><circle cx="63.5" cy="55" r="2.3" fill="#263238" stroke="none"/><path d="M69 64 C67 68 63 68 61 66" fill="none"/>' +
+      '<g fill="none" stroke="#fff" stroke-width="2"><circle cx="100" cy="66" r="5"/><circle cx="108" cy="52" r="3.5"/><circle cx="96" cy="80" r="3"/></g></svg>',
+    sessionKey: 'ariaFishingSession',
+    statsKey: 'ariaFishingStats',
+    defaultStats: function() { return createFishingStats(); }
+  },
+  {
     id: 'same-as',
     href: 'same-as.html',
     title: 'Same As',

@@ -239,6 +239,8 @@ function layoutFree(w, h, wide) {
     u *= 0.97;
     spots = packTray(freeStock, tray, u, false);
   }
+  // The buttons sit on the table, clear of a tray along the bottom.
+  freeButtonsEl.style.bottom = wide ? '' : h - tray.y + 12 + 'px';
   const room = wide ? { w: tray.x, h: h } : { w: w, h: tray.y };
   view = { u: u, x: room.w / 2, y: room.h / 2 };
   spots.forEach(function(spot) {

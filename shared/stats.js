@@ -159,6 +159,21 @@ function normalizeDotsStats(parsed) {
   return normalizeStatsBySchema(parsed, createDotsStats());
 }
 
+function createFishingStats() {
+  return {
+    freeCaught: 0,
+    wishesDone: 0,
+    wishesHard: [],
+    usedFreeplay: false,
+    usedCatch: false,
+    usedTank: false
+  };
+}
+
+function normalizeFishingStats(parsed) {
+  return normalizeStatsBySchema(parsed, createFishingStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -240,6 +255,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeTangramStats,
     createDotsStats,
     normalizeDotsStats,
+    createFishingStats,
+    normalizeFishingStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

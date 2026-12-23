@@ -234,13 +234,14 @@
     filter: brightness(0.84);
   }
 
-  /* ---- Tangrams and Connect the Dots -----------------------------------------------
+  /* ---- Tangrams, Connect the Dots and Go Fishing ------------------------------------
      The page draws its own dark table (nightQuery in its script); this is the
      chrome around it. */
 
   :root .puzzle--tangram { background: #1c2f33; }
   :root .puzzle--dots { background: #241f3a; }
 
+  :root .wish-card,
   :root .picture-name {
     background: #e8eaf0;
   }
@@ -306,6 +307,7 @@
   :root .game-tile--tangram .game-tile__label { color: #80cbc4; }
   :root .game-tile--dots .game-tile__art { color: #ede7f6; }
   :root .game-tile--dots .game-tile__label { color: #b39ddb; }
+  :root .game-tile--fishing .game-tile__label { color: #81d4fa; }
   :root .game-tile--same .game-tile__label { color: #80deea; }
   :root .game-tile--memory .game-tile__label { color: #f48fb1; }
   :root .game-tile--walk .game-tile__label { color: #c5e1a5; }

@@ -1,4 +1,4 @@
-/* Tangrams and Connect the Dots: one big canvas, a name card and a few buttons.
+/* Tangrams, Connect the Dots and Go Fishing: one big canvas and what sits on it.
    Each page sets its own colors on <body>. */
 body {
     height: 100vh;
@@ -27,6 +27,13 @@ body {
     --accent-dark: #4527a0;
     --accent-ink: #311b92;
     --accent-pale: #ede7f6;
+  }
+.fishing {
+    --table: #81d4fa;
+    --accent: #0277bd;
+    --accent-dark: #01579b;
+    --accent-ink: #01416f;
+    --accent-pale: #e1f5fe;
   }
 .home-btn {
     position: fixed;

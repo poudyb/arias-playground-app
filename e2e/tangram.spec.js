@@ -92,6 +92,12 @@ atEverySize(function (test) {
       await page.clock.runFor(200);
     }
     await proof('built');
+    const clear = await page.locator('#clear-btn').boundingBox();
+    const table = await page.locator('#puzzle-canvas').boundingBox();
+    const covered = await page.evaluate(function (at) {
+      return at[0] > tray.x && at[1] > tray.y && at[0] < tray.x + tray.w && at[1] < tray.y + tray.h;
+    }, [clear.x + clear.width / 2 - table.x, clear.y + clear.height - table.y]);
+    expect(covered, 'the buttons are on top of the tray').toBe(false);
     await press(page.locator('#wake-btn'));
     await page.clock.runFor(2400);
     await proof('woken');

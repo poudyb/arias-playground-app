@@ -400,6 +400,26 @@ main {
       0 4px 0 #4527a0,
       0 8px 16px rgba(0, 0, 0, 0.18);
   }
+.game-tile--fishing {
+    background: linear-gradient(180deg, #b3e5fc 0%, #b3e5fc 26%, #4fc3f7 27%, #0288d1 100%);
+    box-shadow:
+      0 8px 0 #01579b,
+      0 14px 28px rgba(0, 0, 0, 0.2);
+  }
+.game-tile--fishing .game-tile__label {
+    color: #fff;
+    text-shadow: 0 2px 0 rgba(1, 65, 111, 0.65);
+  }
+.game-tile--fishing .game-tile__hint {
+    color: #fff;
+    opacity: 1;
+    text-shadow: 0 1px 2px rgba(1, 65, 111, 0.8);
+  }
+.game-tile--fishing:active {
+    box-shadow:
+      0 4px 0 #01579b,
+      0 8px 16px rgba(0, 0, 0, 0.18);
+  }
 .game-tile--same {
     background: linear-gradient(145deg, #e0f7fa 0%, #b2ebf2 40%, #4dd0e1 100%);
     box-shadow:
@@ -686,6 +706,7 @@ main {
   .game-tile--paint:hover,
   .game-tile--tangram:hover,
   .game-tile--dots:hover,
+  .game-tile--fishing:hover,
   .game-tile--memory:hover {
     box-shadow:
       0 12px 0 #ad1457,
