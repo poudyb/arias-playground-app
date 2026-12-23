@@ -212,6 +212,28 @@
     border-color: var(--night-rim);
   }
 
+  /* ---- Mix Paint ------------------------------------------------------------------
+     The table and the bowl go dim, as if a lamp had been turned down. The paint
+     dims with them (the page tells its shader), so the bowl's painted rim in
+     Make It still matches the paint it asks for. */
+
+  :root .paint-stage {
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 2px, transparent 2px 148px),
+      linear-gradient(180deg, #4a3d33 0%, #3a2f28 100%);
+  }
+
+  :root .paint-shelf {
+    background: linear-gradient(180deg, transparent 0 58%, #6b4a2c 58% 62%, #523820 62% 100%);
+  }
+
+  :root .paint-bowl svg,
+  :root .paint-box,
+  :root .paint-jar,
+  :root .paint-wish {
+    filter: brightness(0.84);
+  }
+
   /* ---- Calculator ----------------------------------------------------------------
      The calculator body is dark already; the screen and the cream keys come
      down a little so they don't glow in a dark room. The dots keep their
@@ -269,6 +291,7 @@
   :root .game-tile--numbers .game-tile__label { color: #90caf9; }
   :root .game-tile--animals .game-tile__label { color: #a5d6a7; }
   :root .game-tile--shapes .game-tile__label { color: #ce93d8; }
+  :root .game-tile--paint .game-tile__label { color: #f48fb1; }
   :root .game-tile--same .game-tile__label { color: #80deea; }
   :root .game-tile--memory .game-tile__label { color: #f48fb1; }
   :root .game-tile--walk .game-tile__label { color: #c5e1a5; }

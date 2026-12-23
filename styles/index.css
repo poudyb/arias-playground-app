@@ -329,6 +329,31 @@ main {
       0 4px 0 #e65100,
       0 8px 16px rgba(0, 0, 0, 0.18);
   }
+.game-tile--paint {
+    background: linear-gradient(145deg, #fff3e0 0%, #f8bbd0 45%, #f06292 100%);
+    box-shadow:
+      0 8px 0 #ad1457,
+      0 14px 28px rgba(0, 0, 0, 0.2);
+  }
+.game-tile__art--paint svg {
+    width: clamp(6.4rem, 32vw, 8.6rem);
+    height: auto;
+  }
+.game-tile--paint .game-tile__art {
+    filter: drop-shadow(0 4px 0 rgba(173, 20, 87, 0.35));
+  }
+.game-tile--paint .game-tile__label {
+    color: #880e4f;
+  }
+.game-tile--paint .game-tile__hint {
+    color: #ad1457;
+    opacity: 0.95;
+  }
+.game-tile--paint:active {
+    box-shadow:
+      0 4px 0 #ad1457,
+      0 8px 16px rgba(0, 0, 0, 0.18);
+  }
 .game-tile--same {
     background: linear-gradient(145deg, #e0f7fa 0%, #b2ebf2 40%, #4dd0e1 100%);
     box-shadow:
@@ -612,6 +637,7 @@ main {
       0 12px 0 #00838f,
       0 18px 32px rgba(0, 0, 0, 0.22);
   }
+  .game-tile--paint:hover,
   .game-tile--memory:hover {
     box-shadow:
       0 12px 0 #ad1457,

@@ -113,6 +113,23 @@ function normalizeMazeStats(parsed) {
   return normalizeStatsBySchema(parsed, createMazeStats());
 }
 
+// `mixNew` keeps the names of the colours that went into the paint box for the
+// first time, so the summary can say which.
+function createPaintStats() {
+  return {
+    mixes: 0,
+    mixNew: [],
+    makeCorrect: 0,
+    makeStruggled: [],
+    usedFreeplay: false,
+    usedMake: false
+  };
+}
+
+function normalizePaintStats(parsed) {
+  return normalizeStatsBySchema(parsed, createPaintStats());
+}
+
 function createClockStats() {
   return {
     matchSuccesses: 0,
@@ -188,6 +205,8 @@ if (typeof module !== 'undefined' && module.exports) {
     normalizeWalkStats,
     createMazeStats,
     normalizeMazeStats,
+    createPaintStats,
+    normalizePaintStats,
     createClockStats,
     normalizeClockStats,
     createSpellingStats,

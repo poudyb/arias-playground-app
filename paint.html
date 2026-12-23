@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mix Paint — Aria's Playroom</title>
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/paint.css">
+<link rel="stylesheet" href="styles/night.css">
+</head>
+<body>
+
+<div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="session-end-overlay" aria-modal="true" role="dialog" aria-labelledby="session-end-title" aria-hidden="true">
+  <div class="session-end-card">
+    <h2 id="session-end-title">Time's up!</h2>
+    <p class="session-end-sub">Here's how your painting went!</p>
+    <div class="session-end-stats" id="session-end-stats"></div>
+    <a href="index.html" class="session-end-home" id="session-end-home">Back to home</a>
+  </div>
+</div>
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+
+<div id="mode-buttons">
+  <button type="button" class="mode-btn active" data-mode="freeplay">Free Play</button>
+  <button type="button" class="mode-btn" data-mode="make">Make It</button>
+</div>
+
+<main id="app-main">
+  <div class="paint-stage" id="paint-stage">
+    <section class="paint-side" id="paint-side">
+      <div class="paint-box" id="paint-box" aria-label="Your paint box"></div>
+      <div class="paint-wish" id="paint-wish" hidden>
+        <div class="paint-wish__thing" id="wish-thing"></div>
+        <button type="button" class="paint-wish__bubble" id="wish-bubble" aria-label="Hear it again">
+          <span class="paint-wish__drop" id="wish-drop"></span>
+          <span class="paint-wish__name" id="wish-name"></span>
+        </button>
+      </div>
+    </section>
+    <section class="paint-table" id="paint-table">
+      <div class="paint-bowl" id="paint-bowl">
+        <svg class="paint-bowl__back" viewBox="0 0 1000 800" aria-hidden="true">
+          <defs>
+            <linearGradient id="bowl-body" x1="0" y1="0" x2="1" y2="0.25">
+              <stop offset="0" stop-color="#fffdf7"/><stop offset="0.55" stop-color="#f1e8d8"/><stop offset="1" stop-color="#cdbfa8"/>
+            </linearGradient>
+            <radialGradient id="bowl-inside" cx="0.5" cy="0.62" r="0.62">
+              <stop offset="0" stop-color="#ffffff"/><stop offset="0.55" stop-color="#f4eee2"/><stop offset="1" stop-color="#cfc3ae"/>
+            </radialGradient>
+            <linearGradient id="bowl-rim" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.5" stop-color="#fff" stop-opacity="0.1"/><stop offset="1" stop-color="#000" stop-opacity="0.12"/>
+            </linearGradient>
+          </defs>
+          <ellipse cx="500" cy="752" rx="330" ry="44" fill="rgba(60, 35, 15, 0.28)"/>
+          <path d="M12 320 C30 560 190 740 340 762 Q500 782 660 762 C810 740 970 560 988 320 Z" fill="url(#bowl-body)"/>
+          <path d="M66 512 C150 650 340 704 500 704 S850 650 934 512" fill="none" stroke="#4fc3f7" stroke-width="16" stroke-linecap="round" stroke-dasharray="1 42" opacity="0.85"/>
+          <ellipse cx="500" cy="310" rx="490" ry="305" class="bowl-rim"/>
+          <ellipse cx="500" cy="310" rx="490" ry="305" fill="url(#bowl-rim)"/>
+          <ellipse cx="500" cy="314" rx="440" ry="264" fill="url(#bowl-inside)"/>
+        </svg>
+        <canvas class="paint-bowl__paint" id="paint-canvas"></canvas>
+        <svg class="paint-bowl__front" viewBox="0 0 1000 800" aria-hidden="true">
+          <path d="M60 310 A440 264 0 0 1 940 310 A440 234 0 0 0 60 310 Z" fill="rgba(70, 45, 20, 0.16)"/>
+          <ellipse cx="500" cy="314" rx="441" ry="265" fill="none" stroke="rgba(90, 60, 30, 0.25)" stroke-width="5"/>
+        </svg>
+        <div class="paint-name" id="paint-name" aria-live="polite"></div>
+        <div class="paint-spoon" id="paint-spoon" aria-hidden="true">
+          <svg viewBox="0 0 300 460">
+            <defs><linearGradient id="spoon-wood" x1="0" y1="0" x2="1" y2="0.4"><stop offset="0" stop-color="#e6b980"/><stop offset="0.5" stop-color="#c98d4f"/><stop offset="1" stop-color="#9a6431"/></linearGradient></defs>
+            <path d="M58 386 L236 26 Q250 4 270 14 Q290 26 280 48 L98 408 Z" fill="url(#spoon-wood)"/>
+            <path d="M74 384 L250 32" stroke="#f6d9ac" stroke-width="7" stroke-linecap="round" opacity="0.6"/>
+            <ellipse cx="62" cy="410" rx="58" ry="40" class="spoon-tip"/>
+            <ellipse cx="48" cy="398" rx="22" ry="11" fill="#fff" opacity="0.35"/>
+          </svg>
+        </div>
+      </div>
+      <button type="button" class="paint-wash" id="paint-wash" aria-label="Wash the bowl">🚿</button>
+    </section>
+    <section class="paint-shelf" id="paint-shelf" aria-label="Paint pots"></section>
+    <canvas class="paint-air" id="paint-air" aria-hidden="true"></canvas>
+    <div class="paint-jar paint-jar--air" id="paint-jar" aria-hidden="true" hidden></div>
+  </div>
+</main>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/stats.js"></script>
+<script src="shared/speech.js"></script>
+<script src="shared/summary.js"></script>
+<script src="shared/portal-storage.js"></script>
+<script src="shared/session.js"></script>
+<script src="shared/hints.js"></script>
+<script src="shared/progression.js"></script>
+<script src="shared/page-boot.js"></script>
+<script src="shared/paint-logic.js"></script>
+<script src="shared/paint-fluid.js"></script>
+<script src="data/paint-things.js"></script>
+<script src="scripts/paint-page.js"></script>
+</body>
+</html>

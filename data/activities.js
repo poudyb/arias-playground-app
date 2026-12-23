@@ -74,6 +74,26 @@ const ACTIVITIES = [
     defaultStats: function() { return createModeStats('freeColors'); }
   },
   {
+    id: 'paint',
+    href: 'paint.html',
+    title: 'Mix Paint',
+    hint: 'Pour, swirl and stir!',
+    tileClass: 'game-tile--paint',
+    artClasses: 'game-tile__art game-tile__art--paint',
+    artHtml:
+      '<svg viewBox="0 0 160 100">' +
+      '<path d="M14 38 C18 78 44 94 80 94 S142 78 146 38 Z" fill="#fffaf0"/>' +
+      '<ellipse cx="80" cy="38" rx="68" ry="30" fill="#fffaf0"/>' +
+      '<ellipse cx="80" cy="40" rx="58" ry="23" fill="#1e88e5"/>' +
+      '<path d="M24 34 C34 14 92 12 118 26 C142 40 108 58 84 54 C62 50 66 36 82 37 C96 38 92 47 84 46 C100 50 112 38 92 31 C66 22 42 38 60 53 C40 56 20 48 24 34 Z" fill="#ffd600"/>' +
+      '<path d="M30 48 C46 62 100 68 130 48 C112 66 48 68 30 48 Z" fill="#43a047"/>' +
+      '<path d="M42 28 L56 23 L58 30 L45 35 Z" fill="#fff" opacity="0.7"/>' +
+      '</svg>',
+    sessionKey: 'ariaPaintSession',
+    statsKey: 'ariaPaintStats',
+    defaultStats: function() { return createPaintStats(); }
+  },
+  {
     id: 'same-as',
     href: 'same-as.html',
     title: 'Same As',

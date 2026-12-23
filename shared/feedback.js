@@ -267,7 +267,8 @@ function createAudioFeedback() {
     });
   }
 
-  return { getAudioCtx, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump };
+  // `whenRunning` lets a game lay down sounds of its own on the same context.
+  return { getAudioCtx, whenRunning, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump };
 }
 
 function setupInteractionUnlock(callbacks = []) {
