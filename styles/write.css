@@ -1,5 +1,5 @@
-/* Write Letters: the markers under the page, and the button on an open letter in
-   My Letters. The paper is drawn on the canvas; the page's chrome is in puzzle.css. */
+/* Write Letters: the markers under the page. The paper is drawn on the canvas; the
+   page's chrome is in puzzle.css. */
 .marker-bar {
     position: absolute;
     left: 0;
@@ -14,7 +14,6 @@
     padding: 0 12px 8px;
     pointer-events: none;
   }
-.marker-bar[hidden] { display: none; }
 .marker-bar .puzzle-btn { flex: none; pointer-events: auto; }
 .marker-tray {
     align-self: stretch;
@@ -71,11 +70,3 @@
 .marker--blue { --ink: #1e88e5; }
 .marker--purple { --ink: #8e24aa; }
 .marker--rainbow { --ink: linear-gradient(180deg, #e53935, #fb8c00, #fdd835, #43a047, #1e88e5, #8e24aa); }
-.write-again {
-    position: absolute;
-    left: 50%;
-    bottom: 3%;
-    z-index: 5;
-    margin-left: calc(clamp(58px, 10vmin, 84px) / -2);
-  }
-.write-again[hidden] { display: none; }

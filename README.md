@@ -17,7 +17,7 @@ Open [http://localhost:8080](http://localhost:8080) and use `index.html` as the 
 
 The pure logic (stats normalization, clock wording / digit segments, the
 spelling word helpers and Read It ladder, the calculator's key rules and Make
-It ladder, Mix Paint's pigment mixing and color names, the tangram pictures (each one a real, solvable tangram) and how pieces turn and fit, where the dots go in Connect the Dots, Go Fishing's wishes and how the pond is stocked for them, Write Letters' letter shapes, how it tells one letter from another and how much help each one comes with, who comes to Animal Friends and which answers are right for them, Memory's strategy rules, Walk and Jump's moves and board ladder, Garden Maze's boards (each one checked that walking straight at the friend never works) and its straight-line walking, session index validation, and the ladder progressions
+It ladder, Mix Paint's pigment mixing and color names, the tangram pictures (each one a real, solvable tangram) and how pieces turn and fit, where the dots go in Connect the Dots, Go Fishing's wishes and how the pond is stocked for them, Write Letters' letter shapes, when one is finished and how much help each one comes with, who comes to Animal Friends and which answers are right for them, Memory's strategy rules, Walk and Jump's moves and board ladder, Garden Maze's boards (each one checked that walking straight at the friend never works) and its straight-line walking, session index validation, and the ladder progressions
 that step a game's difficulty up and down — both the single on/off step and
 the multi-rung ladders Clock Match, Quiz and Next climb) is unit-tested with
 **Node's built-in test runner** — no dependencies to install for these.

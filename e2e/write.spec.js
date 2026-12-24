@@ -1,19 +1,17 @@
 const { atEverySize, drawLess, playUntil, expect } = require('./play');
 
 // Draws strokes of a letter with an unsteady hand. `which` picks strokes, all of
-// them when left out; `place` puts the letter somewhere else on the page.
-async function drawLetter(page, glyph, which, place) {
-  const strokes = await page.evaluate(function (go) {
+// them when left out.
+async function drawLetter(page, glyph, which) {
+  const strokes = await page.evaluate(function (g) {
     const box = canvasEl.getBoundingClientRect();
-    return sheet.glyphs[go.glyph].traces.map(function (trace, i) {
+    return sheet.glyphs[g].traces.map(function (trace, i) {
       return trace.samples.map(function (p, k) {
-        const x = p[0] + Math.sin(k * 0.4 + i) * 2.5;
-        const y = p[1] + Math.cos(k * 0.33 + i * 2) * 2.5;
-        const at = go.place ? toPx(x * go.place.size + go.place.x, y * go.place.size + go.place.y) : toPx(x, y);
+        const at = toPx(p[0] + Math.sin(k * 0.4 + i) * 2.5, p[1] + Math.cos(k * 0.33 + i * 2) * 2.5);
         return [box.left + at[0], box.top + at[1]];
       });
     });
-  }, { glyph: glyph, place: place });
+  }, glyph);
   for (let i = 0; i < strokes.length; i++) {
     if (which && !which.includes(i)) continue;
     const points = strokes[i];
@@ -25,8 +23,29 @@ async function drawLetter(page, glyph, which, place) {
   }
 }
 
+// How much of the letter's middle line can be seen on the paper, 0 to 1. The
+// hollow letters are seen by their walls instead.
+function letterSeen() {
+  const ctx = canvasEl.getContext('2d');
+  const k = canvasEl.width / board.size().w;
+  const inkedAt = function (x, y) {
+    const at = toPx(x, y);
+    const c = ctx.getImageData(Math.round(at[0] * k), Math.round(at[1] * k), 1, 1).data;
+    return c[0] < 245 || c[1] < 245 || c[2] < 245;
+  };
+  let seen = 0;
+  let all = 0;
+  sheet.glyphs[0].traces.forEach(function (trace) {
+    trace.samples.forEach(function (p) {
+      all += 1;
+      for (let a = -16; a <= 16; a += 1) if (inkedAt(p[0] + a, p[1]) || inkedAt(p[0], p[1] + a)) { seen += 1; return; }
+    });
+  });
+  return seen / all;
+}
+
 atEverySize(function (test) {
-  test('Letters: she traces the F, it wakes up, needs less help next time and is kept', async ({ page, open, press, proof }) => {
+  test('Letters: she traces the F, it wakes up and needs less help next time', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('write.html');
     await page.clock.runFor(3600);
@@ -43,49 +62,45 @@ atEverySize(function (test) {
     await proof('awake');
     expect(await page.evaluate(function () { return JSON.parse(localStorage.getItem('ariaWritingBook')).F.step; })).toBe(1);
     await playUntil(page, function () { return sheet.stage === 'write' && sheet.glyphs[0].key === 'U'; }, 5000);
-
-    await press(page.locator('.mode-btn[data-mode="mine"]'));
-    await page.clock.runFor(1500);
-    await proof('my-letters');
-    const card = await page.evaluate(function () {
-      const box = canvasEl.getBoundingClientRect();
-      const at = mine.cards.filter(function (c) { return c.key === 'F'; })[0];
-      return [box.left + at.x, box.top + at.y];
-    });
-    await page.mouse.click(card[0], card[1]);
-    await page.clock.runFor(2300);
-    await proof('my-f');
-    await press(page.locator('#again-btn'));
-    expect(await page.evaluate(function () { return mode + sheet.glyphs[0].key; })).toBe('lettersF');
   });
 
-  test('An empty page: a line is not an A, so the dots come back without an X; then she writes one', async ({ page, open, proof }) => {
+  test('The letter is on the page at every step, and scribbling never hides it', async ({ page, open, proof }) => {
+    // Saved by an older version, which had more steps and a page of her letters.
     await page.evaluate(function () {
       const book = {};
-      'FUN'.split('').forEach(function (key, i) { book[key] = { step: 1, last: i + 2 }; });
+      'FUN'.split('').forEach(function (key, i) { book[key] = { step: i, last: i + 2 }; });
+      book.A = { step: 4, last: 1 };
       localStorage.setItem('ariaWritingBook', JSON.stringify(book));
+      sessionStorage.setItem('ariaWritingSession', JSON.stringify({ mode: 'mine' }));
     });
     await drawLess(page);
     await open('write.html');
-    await page.clock.runFor(1500);
-    expect(await page.evaluate(function () { return sheet.glyphs[0].key + sheet.glyphs[0].step; })).toBe('A4');
-    await proof('empty');
-    await drawLetter(page, 0, [0]);
-    await playUntil(page, function () { return sheet.missed; }, 5000);
-    await expect(page.locator('.celebration-emoji')).toHaveCount(0);
-    await page.clock.runFor(600);
-    await proof('dots-back');
-    await drawLetter(page, 0);
-    await playUntil(page, function () { return sheet.stage === 'party'; }, 2000);
+    const steps = [];
+    for (let i = 0; i < 4; i++) {
+      await page.clock.runFor(1500);
+      const step = await page.evaluate(function () { sheet.demo = null; return sheet.glyphs[0].key + sheet.glyphs[0].help.key; });
+      steps.push(step);
+      await page.clock.runFor(100);
+      expect(await page.evaluate(letterSeen), step).toBeGreaterThan(0.95);
+      await proof(step);
 
-    await page.evaluate(function () { dealLetter('A'); });
-    await page.clock.runFor(1500);
-    await drawLetter(page, 0, null, { size: 0.6, x: -14, y: 30 });
-    await proof('her-own-a');
-    await playUntil(page, function () { return sheet.stage === 'party'; }, 2000);
-    await page.clock.runFor(2000);
-    await proof('all-by-herself');
-    expect(await page.evaluate(function () { return book.A.own; })).toBe(true);
+      const box = await page.locator('#puzzle-canvas').boundingBox();
+      await page.mouse.move(box.x + 30, box.y + 60);
+      await page.mouse.down();
+      for (let k = 1; k <= 6; k++) await page.mouse.move(box.x + (k % 2 ? box.width - 30 : 30), box.y + 60 + k * (box.height * 0.07));
+      await page.mouse.up();
+      await page.clock.runFor(1300);
+      expect(await page.evaluate(function () { return sheet.stage; }), step).toBe('write');
+      expect(await page.evaluate(letterSeen), step + ' after a scribble').toBeGreaterThan(0.95);
+      await proof(step + '-scribbled');
+
+      await drawLetter(page, 0);
+      await playUntil(page, function () { return sheet.stage === 'party'; }, 2000);
+      await page.clock.runFor(2000);
+      await proof(step + '-awake');
+      await playUntil(page, function () { return sheet.stage === 'write'; }, 5000);
+    }
+    expect(steps).toEqual(['Apale', 'Fwide', 'Unarrow', 'Ndashes']);
   });
 
   test('Words: her name comes first', async ({ page, open, press, proof }) => {

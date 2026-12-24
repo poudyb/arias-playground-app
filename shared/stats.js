@@ -180,8 +180,7 @@ function createWritingStats() {
     lettersHard: [],
     wordsWritten: [],
     usedLetters: false,
-    usedWords: false,
-    usedMine: false
+    usedWords: false
   };
 }
 

@@ -1,25 +1,22 @@
 const canvasEl = document.getElementById('puzzle-canvas');
 const barEl = document.getElementById('marker-bar');
-const againBtnEl = document.getElementById('again-btn');
 const showBtnEl = document.getElementById('show-btn');
 const wipeBtnEl = document.getElementById('wipe-btn');
 
 const WRITING_SESSION_KEY = 'ariaWritingSession';
 const BOOK_KEY = 'ariaWritingBook';
-const DRAWINGS_KEY = 'ariaWritingDrawings';
 const WORD_TURN_KEY = 'ariaWritingWordTurn';
 const LETTER_PICTURES = 'assets/spelling/';
 
 // Lengths called "units" are the letter's own: every letter is 100 tall.
 const INK_UNITS = 6.5;
 const FILLED_UNITS = 27;
+const PALE_UNITS = 15;
 const WORD_GAP_UNITS = 38;
 const FLIP_SECONDS = 0.75;
 // A palm resting on the page is much wider than a fingertip.
 const PALM_PX = 110;
 const MOST_FINGERS = 3;
-// With no lines to follow, this long after she stops is when she has finished.
-const FINISHED_SECONDS = 3.2;
 const FILL_SECONDS = 0.8;
 const PARTY_SECONDS = { letter: 4.8, word: 5.6 };
 
@@ -38,7 +35,6 @@ let clock = 0;
 let bits = [];
 let bumps = [];
 let flip = null;
-let mine = null;
 let serial = 0;
 let timers = [];
 let recentWords = [];
@@ -47,7 +43,7 @@ let lastBump = 0;
 const letterFont = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
 const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 
-// The letters as points, for drawing, for tracing and for telling them apart.
+// The letters as points, for drawing and for tracing.
 const LETTERS = {};
 Object.keys(LETTER_STROKES).forEach(function(key) {
   const letter = LETTER_STROKES[key];
@@ -55,7 +51,6 @@ Object.keys(LETTER_STROKES).forEach(function(key) {
 });
 
 let book = readBook(recall(BOOK_KEY));
-let drawings = readDrawings(recall(DRAWINGS_KEY));
 
 function recall(key) {
   try { return localStorage.getItem(key); } catch (_) { return null; }
@@ -75,7 +70,7 @@ function renderSummary(boardEl, stats) {
     // How much help each letter comes with, which she is never told.
     const own = Object.keys(book).filter(function(key) { return book[key].own; });
     if (own.length) {
-      appendBodyNote(body, 'Writes these on her own:');
+      appendBodyNote(body, 'Knows these well:');
       body.appendChild(createPillWrap(own, function(pill, key) { pill.textContent = key; }));
     }
     WRITING_STEPS.slice().reverse().forEach(function(step, back) {
@@ -216,14 +211,13 @@ function makeSheet(kind, glyphs, picture, word) {
   const last = glyphs[glyphs.length - 1];
   return {
     kind: kind, glyphs: glyphs, w: last.x + last.letter.w, picture: picture, word: word,
-    ink: [], leaving: null, stage: 'write', clock: 0, demo: null, peek: 0, nudged: 0,
-    on: 0, off: 0, helped: false, missed: false, judgeIn: null, doneFor: 0, taken: 0, said: false, shown: false
+    ink: [], leaving: null, stage: 'write', clock: 0, demo: null, nudged: 0,
+    on: 0, off: 0, helped: false, doneFor: 0, taken: 0
   };
 }
 
 function layout(w, h) {
-  const bar = barEl.hidden ? 0 : barEl.offsetHeight;
-  paper = { x: 10, y: 20, w: w - 20, h: h - 20 - Math.max(12, bar) };
+  paper = { x: 10, y: 20, w: w - 20, h: h - 20 - Math.max(12, barEl.offsetHeight) };
   if (!sheet) return;
   const air = FILLED_UNITS + 14;
   const u = Math.min(paper.w / (sheet.w + air), (paper.h - 24) / (100 + air));
@@ -390,7 +384,7 @@ function pathsOf(glyph, pose) {
 function currentTrace() {
   for (let g = 0; g < sheet.glyphs.length; g++) {
     const glyph = sheet.glyphs[g];
-    if (glyph.done || !glyph.help.road) continue;
+    if (glyph.done) continue;
     const i = glyph.traces.findIndex(function(trace) { return !trace.done; });
     if (i >= 0) return { glyph: glyph, trace: glyph.traces[i], number: i + 1 };
   }
@@ -411,17 +405,24 @@ function drawRoad(ctx, glyph, current) {
   }
 }
 
-function drawDashes(ctx, glyph, current, alpha) {
+// The letter in pale ink, to write over.
+function drawPale(ctx, glyph, current) {
+  const night = nightQuery.matches;
+  pathsOf(glyph, poseOf(glyph)).forEach(function(points, i, paths) {
+    if (!i) strokeAll(ctx, paths, night ? '#4a5963' : '#cfd8dc', PALE_UNITS * view.u);
+    if (current && current.trace === glyph.traces[i]) strokeAll(ctx, [points], night ? '#6d6840' : '#ffe59a', PALE_UNITS * view.u);
+  });
+}
+
+function drawDashes(ctx, glyph, current) {
   const u = view.u;
   const night = nightQuery.matches;
-  ctx.globalAlpha = alpha;
   ctx.setLineDash([0.1, u * 6.2]);
   pathsOf(glyph, poseOf(glyph)).forEach(function(points, i) {
     const on = current && current.trace === glyph.traces[i];
     strokeAll(ctx, [points], on ? (night ? '#ffe082' : '#ff8f00') : (night ? '#78909c' : '#b0bec5'), u * (on ? 3.6 : 3));
   });
   ctx.setLineDash([]);
-  ctx.globalAlpha = 1;
 }
 
 // Little stars along the road, taken as she passes them.
@@ -455,7 +456,8 @@ function drawStart(ctx, x, y, number, size) {
   ctx.fillText(String(number), x, y + r * 0.05);
 }
 
-// Where to begin, and three little arrows running the way the hand goes.
+// Where to begin, and three little arrows running the way the hand goes. The pale
+// letter has the arrows only once she is stuck.
 function drawWay(ctx, current) {
   const trace = current.trace;
   const green = nightQuery.matches ? '#a5d6a7' : '#2e7d32';
@@ -464,7 +466,7 @@ function drawWay(ctx, current) {
   const last = trace.samples.length - 1;
   const lap = 1.1 + last / 45;
   const at = from + (last - from) * aliveEase(Math.min(1, clock % (lap + 0.5) / lap));
-  if (clock % (lap + 0.5) < lap) {
+  if (clock % (lap + 0.5) < lap && (!current.glyph.help.pale || sheet.nudged > 0)) {
     [0, 5, 10].forEach(function(back, i) {
       const k = Math.round(at - back);
       if (k <= from + 2 || k >= last) return;
@@ -488,18 +490,6 @@ function drawWay(ctx, current) {
   const p = toPx(trace.samples[from][0], trace.samples[from][1]);
   const many = current.glyph.traces.length > 1;
   drawStart(ctx, p[0], p[1], first === 0 && many ? current.number : 0, (first === 0 ? 1 : 0.7) + 0.1 * Math.sin(clock * 5));
-}
-
-// Only where each stroke begins. Two that begin together stand side by side.
-function drawStarts(ctx, glyph) {
-  const spots = [];
-  glyph.traces.forEach(function(trace, i) {
-    let k = 0;
-    while (k < trace.samples.length - 1 && spots.some(function(s) { return Math.hypot(s[0] - trace.samples[k][0], s[1] - trace.samples[k][1]) < 13; })) k += 1;
-    spots.push(trace.samples[k]);
-    const p = toPx(trace.samples[k][0], trace.samples[k][1]);
-    drawStart(ctx, p[0], p[1], glyph.traces.length > 1 ? i + 1 : 0, 0.92);
-  });
 }
 
 function fillOf(ctx, color, from, to) {
@@ -576,14 +566,11 @@ function drawFace(ctx, glyph) {
 
 // ---- Drawing: ink ---------------------------------------------------------------------------------------
 
-// Where a point of her ink is. On an empty page it slides over to where the
-// letter stands once it's right.
+// Where a point of her ink is: on the page, or riding along on a finished letter.
 function inkAt(p) {
   const glyph = sheet.glyphs[p.g];
   if (sheet.stage !== 'party' && !glyph.done) return toPx(p.x, p.y);
-  if (p.tx == null) return posed(glyph, poseOf(glyph), p.x, p.y);
-  const k = aliveEase(sheet.clock / 0.5);
-  return posed(glyph, poseOf(glyph), p.x + (p.tx - p.x) * k, p.y + (p.ty - p.y) * k);
+  return posed(glyph, poseOf(glyph), p.x, p.y);
 }
 
 function inkColor(line, p, long) {
@@ -626,7 +613,7 @@ function drawInk(ctx, ink, away) {
       const at = inkAt(p);
       if (away) at[1] += away * away * 60 * Math.sin(i);
       if (p.out) {
-        // Ink that went over the wall dries up.
+        // Ink that missed the letter dries up, so scribbles can't bury it.
         finish();
         run = [];
         const left = 1 - Math.max(0, (clock - p.at - 0.3) / 0.45);
@@ -777,14 +764,12 @@ function drawBits(ctx) {
 
 function drawSheet(ctx) {
   const current = sheet.stage === 'write' ? currentTrace() : null;
-  const free = sheet.glyphs[0].help.free;
-  if (free && sheet.stage === 'write') drawRules(ctx);
+  if (sheet.stage === 'write' && sheet.glyphs.every(function(glyph) { return glyph.help.pale; })) drawRules(ctx);
   sheet.glyphs.forEach(function(glyph) {
     if (glyph.done) drawFilled(ctx, glyph);
     else if (glyph.help.walls) drawRoad(ctx, glyph, current);
-    else if (glyph.help.dashes) drawDashes(ctx, glyph, current, 1);
-    else if (sheet.peek > 0) drawDashes(ctx, glyph, null, Math.min(1, sheet.peek));
-    if (glyph.help.starts && sheet.stage === 'write') drawStarts(ctx, glyph);
+    else if (glyph.help.dashes) drawDashes(ctx, glyph, current);
+    else drawPale(ctx, glyph, current);
   });
   if (sheet.leaving) drawInk(ctx, sheet.leaving.ink, Math.min(1, sheet.leaving.age / 0.45));
   drawInk(ctx, sheet.ink, 0);
@@ -799,17 +784,14 @@ function drawSheet(ctx) {
 
 function drawFrame(ctx, w, h, dt) {
   clock += dt;
-  if (mode === 'mine') stepMine(dt);
-  else if (sheet) stepSheet(dt);
+  if (sheet) stepSheet(dt);
   stepBits(dt);
   drawPaper(ctx, w, h);
-  if (mode === 'mine') drawMine(ctx, w, h);
-  else if (sheet) drawSheet(ctx);
+  if (sheet) drawSheet(ctx);
   drawBits(ctx);
   if (flip) drawFlip(ctx, dt);
   drawCoil(ctx);
-  // The cards lie still once they're out.
-  return mode !== 'mine' || mine.clock < 1.6 || mine.open != null && mine.age < 2.2;
+  return true;
 }
 
 function stepBits(dt) {
@@ -867,7 +849,6 @@ function drawFlip(ctx, dt) {
 
 function stepSheet(dt) {
   sheet.clock += dt;
-  sheet.peek = Math.max(0, sheet.peek - dt);
   sheet.nudged = Math.max(0, sheet.nudged - dt);
   if (sheet.leaving) {
     sheet.leaving.age += dt;
@@ -885,9 +866,6 @@ function stepSheet(dt) {
       // She may still be on her way to the end of the last stroke.
       sheet.doneFor += dt;
       if (!isDrawing() || sheet.doneFor > 0.7) startParty();
-    } else if (sheet.judgeIn != null && !isDrawing()) {
-      sheet.judgeIn -= dt;
-      if (sheet.judgeIn <= 0) notYet();
     }
     return;
   }
@@ -913,9 +891,9 @@ function newRound() {
   hint.stop();
 }
 
-function dealLetter(wanted) {
+function dealLetter() {
   newRound();
-  const key = wanted || chooseLetter(book);
+  const key = chooseLetter(book);
   const step = book[key].step;
   const letter = LETTERS[key];
   sheet = makeSheet('letter', [makeGlyph(key, step, 0)], letter, null);
@@ -924,14 +902,6 @@ function dealLetter(wanted) {
   later(FLIP_SECONDS * 1000, function() {
     if (sheet.stage !== 'write') return;
     // The letter's name goes by itself, or "a" is read as a word.
-    if (sheet.glyphs[0].help.free) {
-      speakText('Can you write', { rate: 0.9 });
-      speakText(key.toLowerCase(), { rate: 0.9, queue: true });
-      speakText(sheet.glyphs[0].help.starts ? 'Start at the dots!' : 'All by yourself!', { rate: 0.9, queue: true });
-      if (sheet.glyphs[0].help.starts) sheet.peek = 2.4;
-      hint.reset(14000);
-      return;
-    }
     speakText('Let\'s write', { rate: 0.9 });
     speakText(key.toLowerCase(), { rate: 0.9, queue: true });
     if (!sheet.glyphs[0].help.demo) {
@@ -952,8 +922,7 @@ function dealWord() {
   recentWords = recentWords.concat(word.word).slice(-8);
   let x = 0;
   const glyphs = word.word.toUpperCase().split('').map(function(key) {
-    // A word always has something to follow.
-    const glyph = makeGlyph(key, Math.min(LAST_GUIDED_STEP, book[key].step), x);
+    const glyph = makeGlyph(key, book[key].step, x);
     x += glyph.letter.w + WORD_GAP_UNITS;
     return glyph;
   });
@@ -1005,11 +974,8 @@ function startParty() {
   let big = sheet.kind === 'word';
   if (sheet.kind === 'letter') {
     const long = LETTERS[glyph.key].lines.reduce(function(sum, points) { return sum + inkLength(points); }, 0);
-    const outcome = sheet.missed ? 'missed'
-      : glyph.help.free ? (sheet.helped ? 'assisted' : 'clean')
-        : tracedOutcome(long, sheet.on, sheet.off, sheet.helped);
-    big = glyph.help.free === true;
-    keepDrawing(glyph);
+    const outcome = tracedOutcome(long, sheet.on, sheet.off, sheet.helped);
+    big = glyph.help.pale === true;
     recordLetter(book, glyph.key, outcome);
     keep(BOOK_KEY, JSON.stringify(book));
     session.mutateStats(function(stats) {
@@ -1039,74 +1005,9 @@ function startParty() {
   });
 }
 
-// Her own drawing of the letter is kept for My Letters. One done with less help
-// takes the place of one done with more.
-function keepDrawing(glyph) {
-  const had = drawings[glyph.key];
-  if (had && had.step > glyph.step) return;
-  const strokes = [];
-  sheet.ink.forEach(function(line) {
-    let run = [];
-    line.points.forEach(function(p) {
-      if (p.out) {
-        strokes.push(run);
-        run = [];
-      } else {
-        run.push([(p.tx == null ? p.x : p.tx) - glyph.x, p.ty == null ? p.y : p.ty]);
-      }
-    });
-    strokes.push(run);
-  });
-  const packed = packInk(strokes);
-  if (!packed.length) return;
-  drawings[glyph.key] = { step: glyph.step, color: marker, lines: packed };
-  keep(DRAWINGS_KEY, JSON.stringify(drawings));
-}
-
-// ---- An empty page ------------------------------------------------------------------------------------------------------
-
-function inkPoints() {
-  return sheet.ink.map(function(line) { return line.points.map(function(p) { return [p.x, p.y]; }); });
-}
-
-function judge() {
-  const glyph = sheet.glyphs[0];
-  const ink = inkPoints();
-  if (isLetter(ink, glyph.key, LETTERS)) {
-    const fit = fitInk(ink, glyph.letter.w);
-    sheet.ink.forEach(function(line, i) {
-      line.points.forEach(function(p, k) {
-        p.tx = fit.strokes[i][k][0];
-        p.ty = fit.strokes[i][k][1];
-      });
-    });
-    sheet.judgeIn = null;
-    finishGlyph(glyph);
-    return;
-  }
-  // A mark or two isn't a try yet.
-  const long = ink.reduce(function(sum, points) { return sum + inkLength(points); }, 0);
-  sheet.judgeIn = long > 60 ? FINISHED_SECONDS : null;
-}
-
-// Not that letter yet. It's a step she is working on, so there is no X: the
-// dotted line comes back and she goes over that.
-function notYet() {
-  const glyph = sheet.glyphs[0];
-  sheet.missed = true;
-  audio.playBump();
-  wipeInk();
-  glyph.help = WRITING_STEPS[LAST_GUIDED_STEP];
-  glyph.traces = tracesAt(glyph.letter, glyph.x);
-  speakText('Good try! Now follow the dots.', { rate: 0.92 });
-  sayStroke(true);
-  hint.reset();
-}
-
 function wipeInk() {
   sheet.leaving = { ink: sheet.ink, age: 0 };
   sheet.ink = [];
-  sheet.judgeIn = null;
   sheet.on = 0;
   sheet.off = 0;
   sheet.taken = 0;
@@ -1117,12 +1018,6 @@ function wipeInk() {
 // ---- Help ------------------------------------------------------------------------------------------------------------------
 
 function showHint(speak) {
-  const glyph = sheet.glyphs[0];
-  if (glyph.help.free) {
-    sheet.helped = true;
-    startDemo(glyph.traces, false);
-    return;
-  }
   const current = currentTrace();
   if (!current) return;
   // The first step shows how anyway, so seeing it again there is no extra help.
@@ -1191,7 +1086,6 @@ function addInk(line, x, y) {
     const glyph = sheet.glyphs[g];
     const point = { x: px, y: py, g: g, out: false, at: clock };
     line.points.push(point);
-    if (!glyph.help.road) continue;
     const reach = glyph.help.road / 2 + 1;
     const before = currentTrace();
     const met = inkTraces(glyph.traces, px, py, reach);
@@ -1231,10 +1125,6 @@ function onDown(event) {
   if (session.isSessionEnded()) return;
   event.preventDefault();
   const at = board.at(event);
-  if (mode === 'mine') {
-    tapMine(at.x, at.y);
-    return;
-  }
   if (!sheet || flip) return;
   if (sheet.stage === 'party') {
     pokeLetter(at.x);
@@ -1246,8 +1136,6 @@ function onDown(event) {
     sheet.demo = null;
     cancelSpeech();
   }
-  sheet.judgeIn = null;
-  sheet.peek = Math.min(sheet.peek, 0.4);
   const line = { points: [], color: marker, out: false, px: at.x, py: at.y, when: performance.now() };
   lines[event.pointerId] = line;
   sheet.ink.push(line);
@@ -1282,14 +1170,7 @@ function onUp(event) {
   if (!line) return;
   delete lines[event.pointerId];
   if (!isDrawing()) scratch.rest();
-  if (!sheet || sheet.stage !== 'write') return;
-  hint.poke();
-  if (!sheet.glyphs[0].help.free || sheet.glyphs[0].done) return;
-  // A hand that only rested there wrote nothing.
-  if (inkLength(line.points.map(function(p) { return [p.x, p.y]; })) < 4) {
-    sheet.ink = sheet.ink.filter(function(other) { return other !== line; });
-  }
-  if (!isDrawing() && sheet.ink.length) judge();
+  if (sheet && sheet.stage === 'write') hint.poke();
 }
 
 function pokeLetter(x) {
@@ -1299,150 +1180,6 @@ function pokeLetter(x) {
   sound('boing');
 }
 
-// ---- My Letters -----------------------------------------------------------------------------------------------------------------------
-
-function openMine() {
-  newRound();
-  sheet = null;
-  mine = { open: null, age: 0, was: 0, cards: [], clock: 0 };
-  later(400, function() {
-    speakText(Object.keys(drawings).length ? 'These are your letters! Tap one.' : 'Your letters will go here. Tap one to write it!', { rate: 0.9 });
-  });
-  board.wake();
-}
-
-function stepMine(dt) {
-  mine.clock += dt;
-  if (mine.open) mine.age += dt;
-}
-
-// Her name along the top, and all the letters under it.
-function placeCards() {
-  const cards = [];
-  const pad = 12;
-  const top = paper.y + 34;
-  const box = { x: paper.x + pad, w: paper.w - pad * 2, h: paper.h - 34 - pad * 2 };
-  const nameTall = Math.min(box.h * 0.24, box.w / 4 * 1.2);
-  const name = WRITING_WORDS[0].word.toUpperCase().split('');
-  const nameWide = Math.min(nameTall / 1.2, box.w / name.length);
-  name.forEach(function(key, i) {
-    cards.push({ key: key, x: paper.x + paper.w / 2 + (i - (name.length - 1) / 2) * nameWide, y: top + nameTall / 2, w: nameWide * 0.92, h: nameTall * 0.94, tilt: 0 });
-  });
-  const keys = Object.keys(LETTERS).sort();
-  const gridTop = top + nameTall + pad;
-  const gridTall = paper.y + paper.h - pad - 8 - gridTop;
-  let best = null;
-  for (let columns = 4; columns <= 13; columns++) {
-    const rows = Math.ceil(keys.length / columns);
-    const size = Math.min(box.w / columns, gridTall / rows / 1.12);
-    if (!best || size > best.size) best = { size: size, columns: columns, rows: rows };
-  }
-  const wide = Math.min(box.w / best.columns, best.size * 1.25);
-  const tall = Math.min(gridTall / best.rows, best.size * 1.3);
-  keys.forEach(function(key, i) {
-    const row = Math.floor(i / best.columns);
-    const inRow = Math.min(best.columns, keys.length - row * best.columns);
-    cards.push({
-      key: key, x: paper.x + paper.w / 2 + (i % best.columns - (inRow - 1) / 2) * wide, y: gridTop + (row + 0.5) * tall,
-      w: wide * 0.9, h: tall * 0.9, tilt: Math.sin(i * 7.3) * 0.035
-    });
-  });
-  return cards;
-}
-
-// A card with the letter as she wrote it, up to `f` of the way through. One she
-// hasn't written is an empty road.
-function drawCard(ctx, card, f) {
-  const letter = LETTERS[card.key];
-  const drawing = drawings[card.key];
-  const night = nightQuery.matches;
-  const u = Math.min(card.w * 0.84 / (Math.max(70, letter.w) + 16), card.h * 0.84 / 118);
-  const at = function(p) { return [(p[0] - letter.w / 2) * u, (p[1] - 50) * u]; };
-  ctx.save();
-  ctx.translate(card.x, card.y);
-  ctx.rotate(card.tilt);
-  ctx.fillStyle = drawing ? (night ? '#e8eaf0' : '#fffdf5') : (night ? '#38444d' : '#f5f1ea');
-  ctx.strokeStyle = drawing ? '#ffb74d' : (night ? '#4c5a64' : '#e0d8ca');
-  ctx.lineWidth = Math.max(2, card.w * 0.025);
-  roundedBox(ctx, -card.w / 2, -card.h / 2, card.w, card.h, card.w * 0.1);
-  ctx.fill();
-  ctx.stroke();
-  if (!drawing) {
-    const paths = letter.lines.map(function(points) { return points.map(at); });
-    strokeAll(ctx, paths, night ? '#7d8d98' : '#c9c1b4', u * 19);
-    strokeAll(ctx, paths, night ? '#38444d' : '#ffffff', u * 14);
-  } else {
-    const strokes = unpackInk(drawing.lines);
-    const all = strokes.reduce(function(sum, points) { return sum + points.length; }, 0);
-    let left = Math.ceil(all * f);
-    ctx.lineCap = 'round';
-    strokes.forEach(function(points) {
-      const some = points.slice(0, Math.max(0, left)).map(at);
-      left -= points.length;
-      if (some.length < 2) return;
-      strokeAll(ctx, [some], fillOf(ctx, drawing.color % MARKERS.length, at([0, 0]), at([letter.w, 100])), Math.max(3, u * 8));
-    });
-  }
-  ctx.restore();
-}
-
-function openCard() {
-  const from = mine.from;
-  const k = aliveEase(mine.age / 0.35);
-  const size = Math.min(paper.w * 0.86, paper.h * 0.78);
-  const to = { x: paper.x + paper.w / 2, y: paper.y + paper.h * 0.45, w: size * 0.9, h: size };
-  return {
-    key: mine.open, x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k,
-    w: from.w + (to.w - from.w) * k, h: from.h + (to.h - from.h) * k, tilt: from.tilt * (1 - k)
-  };
-}
-
-function drawMine(ctx, w, h) {
-  mine.cards = placeCards();
-  mine.cards.forEach(function(card, i) {
-    const grow = alivePop((mine.clock - i * 0.018) / 0.3);
-    if (grow <= 0) return;
-    drawCard(ctx, Object.assign({}, card, { w: card.w * grow, h: card.h * grow }), 1);
-  });
-  if (!mine.open) return;
-  ctx.fillStyle = 'rgba(30, 20, 5, ' + 0.45 * Math.min(1, mine.age / 0.3) + ')';
-  ctx.fillRect(0, 0, w, h);
-  drawCard(ctx, openCard(), Math.max(0, Math.min(1, (mine.age - 0.4) / 1.5)));
-}
-
-function tapMine(x, y) {
-  board.wake();
-  if (mine.open) {
-    const big = openCard();
-    if (Math.abs(x - big.x) < big.w / 2 && Math.abs(y - big.y) < big.h / 2) {
-      // Again: it writes itself once more.
-      mine.age = 0.36;
-      sayMine();
-      return;
-    }
-    mine.open = null;
-    againBtnEl.hidden = true;
-    sound('pop');
-    return;
-  }
-  const card = mine.cards.find(function(c) { return Math.abs(x - c.x) < c.w / 2 && Math.abs(y - c.y) < c.h / 2; });
-  if (!card) return;
-  if (!drawings[card.key]) {
-    setMode('letters', card.key);
-    return;
-  }
-  mine.open = card.key;
-  mine.from = card;
-  mine.age = 0;
-  againBtnEl.hidden = false;
-  sound('pop');
-  sayMine();
-}
-
-function sayMine() {
-  speakSequence([mine.open.toLowerCase(), 'You wrote this!'], { rates: [0.85, 0.95] });
-}
-
 // ---- Coming and going --------------------------------------------------------------------------------------------------------------------
 
 function stopWriting() {
@@ -1450,11 +1187,10 @@ function stopWriting() {
   serial += 1;
   cancelSpeech();
   flip = null;
-  againBtnEl.hidden = true;
   board.stop();
 }
 
-function setMode(next, key) {
+function setMode(next) {
   stopWriting();
   mode = next;
   rememberSessionMode(WRITING_SESSION_KEY, mode);
@@ -1462,28 +1198,18 @@ function setMode(next, key) {
     btn.classList.toggle('active', btn.dataset.mode === mode);
   });
   session.mutateStats(function(stats) {
-    if (mode === 'mine') stats.usedMine = true;
-    else if (mode === 'words') stats.usedWords = true;
+    if (mode === 'words') stats.usedWords = true;
     else stats.usedLetters = true;
   });
-  barEl.hidden = mode === 'mine';
   bumps = [];
   board.start();
-  if (mode === 'mine') {
-    openMine();
-    const size = board.size();
-    layout(size.w, size.h);
-  } else if (mode === 'words') {
-    dealWord();
-  } else {
-    dealLetter(key);
-  }
+  if (mode === 'words') dealWord();
+  else dealLetter();
 }
 
 function startWriting() {
   if (session.isSessionEnded()) return;
-  const was = readSessionMode(WRITING_SESSION_KEY, 'letters');
-  setMode(was === 'words' || was === 'mine' ? was : 'letters');
+  setMode(readSessionMode(WRITING_SESSION_KEY, 'letters') === 'words' ? 'words' : 'letters');
 }
 
 canvasEl.addEventListener('pointerdown', onDown);
@@ -1511,11 +1237,6 @@ wipeBtnEl.addEventListener('click', function() {
   wipe();
   wipeBtnEl.blur();
 });
-againBtnEl.addEventListener('click', function() {
-  if (mine && mine.open) setMode('letters', mine.open);
-  againBtnEl.blur();
-});
-
 pickMarker(0);
 
 initGamePage({
