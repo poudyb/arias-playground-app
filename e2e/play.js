@@ -11,6 +11,10 @@ const SIZES = {
   'ipad-landscape': ipad('iPad Pro 11 landscape')
 };
 
+// An ordinary day: a holiday dresses the whole app up, and season.spec.js has those.
+// E2E_DAY=2026-12-20 plays every other check on a holiday instead.
+const DAY = new Date((process.env.E2E_DAY || '2026-08-12') + 'T10:20:00');
+
 const test = base.test.extend({
   page: async ({ page }, use) => {
     const errors = [];
@@ -19,7 +23,7 @@ const test = base.test.extend({
       const url = message.location().url;
       if (message.type() === 'error' && !url.endsWith('/favicon.ico')) errors.push(message.text() + ' ' + url);
     });
-    await page.clock.install();
+    await page.clock.install({ time: DAY });
     await page.goto('/index.html');
     await use(page);
     base.expect(errors, 'errors in the page').toEqual([]);

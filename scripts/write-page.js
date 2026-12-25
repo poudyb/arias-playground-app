@@ -303,8 +303,12 @@ function roundedBox(ctx, x, y, w, h, r) {
 
 function drawPaper(ctx, w, h) {
   const night = nightQuery.matches;
-  ctx.fillStyle = night ? '#2b2118' : '#ffcc80';
-  ctx.fillRect(0, 0, w, h);
+  if (SEASON.table) {
+    SEASON.cover(ctx, w, h);
+  } else {
+    ctx.fillStyle = night ? '#2b2118' : '#ffcc80';
+    ctx.fillRect(0, 0, w, h);
+  }
   // The pages underneath.
   [6, 3, 0].forEach(function(down) {
     ctx.fillStyle = night ? (down ? '#1f262c' : '#2e3840') : (down ? '#eee3d2' : '#ffffff');
@@ -327,13 +331,15 @@ function drawCoil(ctx) {
     ctx.arc(x, paper.y + 13, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineCap = 'round';
-    [['#1a3fb0', 6], ['#5c86f2', 2]].forEach(function(wire) {
+    (SEASON.coil || [['#1a3fb0', 6], ['#5c86f2', 2]]).forEach(function(wire) {
       ctx.strokeStyle = wire[0];
       ctx.lineWidth = wire[1];
+      ctx.setLineDash(wire[2] || []);
       ctx.beginPath();
       ctx.moveTo(x, paper.y + 13);
       ctx.bezierCurveTo(x - 10, paper.y + 2, x - 6, paper.y - 15, x + 3, paper.y - 13);
       ctx.stroke();
+      ctx.setLineDash([]);
     });
   }
 }

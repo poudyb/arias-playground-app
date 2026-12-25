@@ -140,6 +140,10 @@ function lineColor(i) {
 // ---- Drawing ------------------------------------------------------------------------------
 
 function drawPaper(ctx, w, h) {
+  if (SEASON.table) {
+    SEASON.cover(ctx, w, h);
+    return;
+  }
   const night = nightQuery.matches;
   ctx.fillStyle = night ? '#241f3a' : '#d1c4e9';
   ctx.fillRect(0, 0, w, h);
@@ -287,7 +291,7 @@ function drawLabel(ctx, i, dot, grow, done) {
   const ink = done ? (night ? '#b39ddb' : '#4527a0') : (night ? '#ffffff' : '#263238');
   function write(text, tx, alpha) {
     const base = ctx.globalAlpha;
-    ctx.strokeStyle = night ? '#241f3a' : '#d1c4e9';
+    ctx.strokeStyle = SEASON.table ? SEASON.tableColor() : night ? '#241f3a' : '#d1c4e9';
     ctx.lineWidth = size * 0.28;
     ctx.strokeText(text, tx, at[1]);
     ctx.globalAlpha = base * alpha;

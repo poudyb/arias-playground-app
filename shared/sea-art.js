@@ -25,7 +25,7 @@ function shade(color, by) {
 
 // `pose`: x, y, long (px from nose to the root of its tail), face (1 right, -1
 // left, between while it turns), tilt, clock, wag (how hard it swims), and
-// mouth, blink and happy from 0 to 1.
+// mouth, blink and happy from 0 to 1. `hat` draws one, its brim 1 wide.
 function drawFish(ctx, look, pose) {
   const shape = FISH_SHAPES[look.kind];
   const fill = fishFill(look);
@@ -106,6 +106,15 @@ function drawFish(ctx, look, pose) {
   ctx.stroke();
 
   drawFishFace(ctx, shape, at, pose, ink);
+  if (pose.hat) {
+    const top = at(0.2, -0.86);
+    ctx.save();
+    ctx.translate(top[0], top[1]);
+    ctx.rotate(0.3);
+    ctx.scale(0.24, 0.24);
+    pose.hat(ctx);
+    ctx.restore();
+  }
 
   // The near fin paddles over everything.
   const root = at(0.44, 0.3);

@@ -46,6 +46,7 @@ const letterFont = getComputedStyle(document.documentElement).getPropertyValue('
 
 const sailor = loadGardenAvatar() || AVATARS[0];
 const sailorImg = new Image();
+const sailorHat = SEASON.wearing(sailor.key);
 sailorImg.src = GARDEN_PICTURES + sailor.img;
 
 const ladder = createLadderProgression({
@@ -514,7 +515,7 @@ function sayCatch() {
   const gold = s.look.color === 'gold';
   if (gold) {
     audio.playFanfare();
-    spawnConfetti({ count: 80, colors: ['#ffc107', '#fff59d', '#ff8f00', '#ffffff'], originTop: '45vh', minDistance: 24, distanceJitter: 48 });
+    spawnConfetti({ count: 80, colors: ['#ffc107', '#fff59d', '#ff8f00', '#ffffff'], ownColors: true, originTop: '45vh', minDistance: 24, distanceJitter: 48 });
   } else {
     audio.playChime();
   }
@@ -857,6 +858,11 @@ function drawSky(ctx) {
     const span = w + r * 5;
     drawCloud(ctx, ((i * 0.31 * span + clock * 7 * (0.6 + (i % 3) * 0.3)) % span) - r * 2.5, h * (0.2 + (i * 0.37 % 1) * 0.42), r, night ? 'rgba(170, 180, 230, 0.3)' : null);
   }
+  SEASON.passBy(ctx, w, h * 0.42, sea.unit * 0.5, clock);
+  if (SEASON.shore) {
+    SEASON.shore(ctx, w, sea.top, sea.unit, clock, night, waveAt);
+    return;
+  }
   // A far island.
   ctx.fillStyle = night ? '#2c3a63' : '#9ccc65';
   ctx.beginPath();
@@ -931,6 +937,7 @@ function drawFloor(ctx) {
   drawWeed(ctx, w * 0.95, sea.floor + u * 0.1, u * 2.3, clock, weeds[1]);
   drawWeed(ctx, w * 0.87, sea.floor + u * 0.1, u * 1.2, clock, weeds[2]);
   drawWeed(ctx, w * 0.42, sea.floor + u * 0.05, u * 1, clock, weeds[2]);
+  if (SEASON.seabed) SEASON.seabed(ctx, w, sea.floor, u, clock, night);
   drawHill(ctx, w, h, sea.floor + u * 0.06, u * 0.08, 3.4, night ? '#6d7c8c' : '#ffe0a6');
 }
 
@@ -948,6 +955,7 @@ function drawBoat(ctx) {
     ctx.save();
     ctx.scale(boat.side < 0 ? -1 : 1, 1);
     ctx.drawImage(sailorImg, -wide / 2, -tall * (1 - sailor.feet) - s * 0.02, wide, tall);
+    if (sailorHat) ctx.drawImage(sailorHat, -wide * 0.75, -tall * (1.25 - sailor.feet) - s * 0.02, wide * 1.5, tall * 1.5);
     ctx.restore();
   }
   ctx.lineJoin = 'round';
@@ -969,6 +977,7 @@ function drawBoat(ctx) {
   ctx.moveTo(-s * 0.76, -s * 0.13);
   ctx.quadraticCurveTo(0, s * 0.05, s * 0.76, -s * 0.13);
   ctx.stroke();
+  if (SEASON.boat) SEASON.boat(ctx, s, clock, night);
   ctx.restore();
   // The rod bends down toward whatever is on the line.
   ctx.lineCap = 'round';
@@ -1029,6 +1038,12 @@ function drawHook(ctx) {
   ctx.restore();
 }
 
+// On a holiday some of the fish have dressed up too.
+function hatFor(s) {
+  if (s.dressed === undefined) s.dressed = Math.random() < 0.4;
+  return s.dressed && SEASON.hat;
+}
+
 function drawSwimmer(ctx, s) {
   const c = centerOf(s);
   if (s.glow > 0) {
@@ -1051,7 +1066,7 @@ function drawSwimmer(ctx, s) {
   drawFish(ctx, s.look, {
     x: s.x, y: s.y, long: longOf(s.look) * (1 + Math.sin(s.fed * Math.PI) * 0.12), face: s.face,
     tilt: s.tilt + aliveEase(1 - s.spin) * (s.spin > 0 ? Math.PI * 2 * s.dir : 0),
-    clock: s.clock, wag: s.wag, mouth: s.mouth, blink: s.blink < 0, happy: s.happy > 0
+    clock: s.clock, wag: s.wag, mouth: s.mouth, blink: s.blink < 0, happy: s.happy > 0, hat: hatFor(s)
   });
 }
 
@@ -1127,7 +1142,7 @@ function drawShow(ctx) {
   if (s.find) {
     drawFind(ctx, s.find, { x: x, y: y, size: long, turn: turn * 0.6, clock: clock, open: c.open });
   } else {
-    drawFish(ctx, s.look, { x: x, y: y, long: long, face: s.dir, tilt: turn, clock: clock * 1.3, wag: 0.9, happy: c.said && c.age < LEAP_SECONDS + 1 ? 1 : 0, blink: false, mouth: 0 });
+    drawFish(ctx, s.look, { x: x, y: y, long: long, face: s.dir, tilt: turn, clock: clock * 1.3, wag: 0.9, happy: c.said && c.age < LEAP_SECONDS + 1 ? 1 : 0, blink: false, mouth: 0, hat: hatFor(s) });
     if (s.look.color === 'gold' && Math.random() < 0.3) burst('spark', x + between(-0.5, 0.5) * long, y, 1);
   }
   if (mode === 'freeplay' && !s.find && glow > 0) drawTally(ctx, spot, alivePop(glow));

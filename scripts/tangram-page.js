@@ -418,19 +418,25 @@ function drawRounded(ctx, x, y, w, h, r) {
 
 function drawTable(ctx, w, h) {
   const night = nightQuery.matches;
-  ctx.fillStyle = night ? '#1c2f33' : '#b2dfdb';
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = night ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.4)';
-  const gap = 34;
-  for (let y = gap / 2; y < h; y += gap) {
-    for (let x = gap / 2; x < w; x += gap) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  const cloth = SEASON.table;
+  if (cloth) {
+    SEASON.cover(ctx, w, h);
+  } else {
+    ctx.fillStyle = night ? '#1c2f33' : '#b2dfdb';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = night ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.4)';
+    const gap = 34;
+    for (let y = gap / 2; y < h; y += gap) {
+      for (let x = gap / 2; x < w; x += gap) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    }
   }
-  ctx.fillStyle = night ? '#24464a' : '#80cbc4';
+  ctx.fillStyle = cloth ? (cloth[night ? 3 : 2]) : night ? '#24464a' : '#80cbc4';
   drawRounded(ctx, tray.x, tray.y, tray.w, tray.h, 26);
   ctx.fill();
   ctx.strokeStyle = night ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 4;
   ctx.stroke();
+  if (cloth) SEASON.trim(ctx);
 }
 
 function drawSlots(ctx) {

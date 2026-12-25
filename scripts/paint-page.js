@@ -700,6 +700,7 @@ function burst(el, paint) {
   const rect = el.getBoundingClientRect();
   spawnConfetti({
     colors: [mixHex(paint.parts), mixHex(paint.parts), '#ffffff', '#ffd54f'],
+    ownColors: true,
     count: 60,
     originLeft: ((rect.left + rect.width / 2) / window.innerWidth) * 100 + 'vw',
     originTop: ((rect.top + rect.height * 0.4) / window.innerHeight) * 100 + 'vh',

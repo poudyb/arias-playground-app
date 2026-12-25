@@ -295,7 +295,7 @@ function poseOf(a) {
   return {
     t: a.clock, step: a.step, walk: a.walk, look: a.look, mouth: a.mouth,
     eyes: asleep ? 'sleep' : a.mood || 'open', blink: a.blinkIn < 0, arms: asleep ? 0 : a.arms,
-    tilt: asleep ? 0.16 + Math.sin(clock * 1.6 + a.step) * 0.03 : a.tilt, belly: a.belly, held: a.held
+    tilt: asleep ? 0.16 + Math.sin(clock * 1.6 + a.step) * 0.03 : a.tilt, belly: a.belly, held: a.held, hat: SEASON.hat
   };
 }
 
@@ -313,7 +313,7 @@ function drawShadowOf(ctx, a, pose, dark) {
   side.setTransform(1, 0, 0, 1, 0, 0);
   side.clearRect(0, 0, 360, 360);
   side.setTransform(2, 0, 0, 2, 180, 320);
-  drawCritter(side, a.key, pose, a.baby);
+  drawCritter(side, a.key, Object.assign({}, pose, { hat: null }), a.baby);
   side.setTransform(1, 0, 0, 1, 0, 0);
   side.globalCompositeOperation = 'source-in';
   side.fillStyle = '#4a3f78';
@@ -461,6 +461,7 @@ function drawSky(ctx, low, dark) {
   ctx.fillStyle = sceneGradient(ctx, low, [mixHexColors('#5ec6f5', '#0d1440', dark), mixHexColors('#d9f3ff', '#3c4a8c', dark)]);
   ctx.fillRect(0, 0, land.w, low);
   if (dark > 0.05) drawStars(ctx, land.w, low, clock, dark);
+  SEASON.passBy(ctx, land.w, low * 0.5, Math.min(land.w, land.h) * 0.075, clock);
   const r = Math.min(land.w, land.h) * 0.05;
   if (dark < 0.4) {
     ctx.globalAlpha = 1 - dark / 0.4;
@@ -487,22 +488,32 @@ function drawSky(ctx, low, dark) {
 }
 
 function drawDimFlowers(ctx, top, dark) {
+  if (SEASON.yard) {
+    SEASON.yard(ctx, land.w, land.h, clock, top);
+    return;
+  }
   ctx.globalAlpha = 1 - dark * 0.6;
   drawFlowers(ctx, land.w, land.h, clock, top);
   ctx.globalAlpha = 1;
 }
+
+// The hills from far to near, and the paths over them.
+const LAND = SEASON.land || ['#a5dc86', '#96d478', '#8acb6a', '#7cc25c'];
+const FIELD = SEASON.land || ['#b2e293', '#a0d980', '#8fce70'];
+const PATH = SEASON.path || '#eadfb0';
 
 function drawHomeland(ctx, dark) {
   const w = land.w;
   const h = land.h;
   const low = h * 0.2;
   drawSky(ctx, low + h * 0.05, dark);
-  drawHill(ctx, w, h, low, h * 0.02, 0.6, atNight('#a5dc86', dark));
-  drawHill(ctx, w, h, low + h * 0.09, h * 0.018, 2.4, atNight('#96d478', dark));
-  drawHill(ctx, w, h, h * 0.52, h * 0.012, 4.2, atNight('#8acb6a', dark));
+  if (SEASON.woods) SEASON.woods(ctx, w, low + h * 0.005, h * 0.09, dark > 0.4);
+  drawHill(ctx, w, h, low, h * 0.02, 0.6, atNight(LAND[0], dark));
+  drawHill(ctx, w, h, low + h * 0.09, h * 0.018, 2.4, atNight(LAND[1], dark));
+  drawHill(ctx, w, h, h * 0.52, h * 0.012, 4.2, atNight(LAND[2], dark));
   // A path from the front to every door.
   ctx.lineCap = 'round';
-  ctx.strokeStyle = atNight('#eadfb0', dark);
+  ctx.strokeStyle = atNight(PATH, dark);
   ctx.lineWidth = land.strip * 0.13;
   Object.keys(land.homes).forEach(function(key) {
     const home = land.homes[key];
@@ -511,10 +522,10 @@ function drawHomeland(ctx, dark) {
     ctx.bezierCurveTo(w / 2 + (home.x - w / 2) * 0.25, h - land.strip * 0.95, home.x + (w / 2 - home.x) * 0.2, home.y + home.u * 26, home.x, home.y - home.u * 2);
     ctx.stroke();
   });
-  drawHill(ctx, w, h, h - land.strip * 0.72, h * 0.008, 1.2, atNight('#7cc25c', dark));
+  drawHill(ctx, w, h, h - land.strip * 0.72, h * 0.008, 1.2, atNight(LAND[3], dark));
   drawDimFlowers(ctx, 1 - land.strip * 0.7 / h, dark);
   // The round spot where they come and stand.
-  ctx.fillStyle = atNight('#eadfb0', dark);
+  ctx.fillStyle = atNight(PATH, dark);
   ctx.beginPath();
   ctx.ellipse(w / 2, h - land.strip * 0.1, land.strip * 0.75, land.strip * 0.12, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -525,8 +536,9 @@ function drawMeadow(ctx, dark) {
   const h = land.h;
   drawSky(ctx, h * (land.wide ? 0.42 : 0.26), dark);
   const top = h * (land.wide ? 0.33 : 0.2);
-  drawHill(ctx, w, h, top, h * 0.03, 0.6, atNight('#b2e293', dark));
-  drawHill(ctx, w, h, top + h * 0.12, h * 0.022, 2.7, atNight('#a0d980', dark));
+  if (SEASON.woods) SEASON.woods(ctx, w, top + h * 0.005, h * 0.12, dark > 0.4);
+  drawHill(ctx, w, h, top, h * 0.03, 0.6, atNight(FIELD[0], dark));
+  drawHill(ctx, w, h, top + h * 0.12, h * 0.022, 2.7, atNight(FIELD[1], dark));
   // Some of the homes, far off.
   (mode === 'babies' ? [['barn', 0.17, 0.115], ['tree', 0.86, 0.1]] : [['tree', 0.12, 0.1], ['house', 0.87, 0.115]]).forEach(function(far) {
     const u = Math.min(h * (land.wide ? 0.0027 : 0.0017), w * 0.0026);
@@ -534,9 +546,10 @@ function drawMeadow(ctx, dark) {
     ctx.translate(w * far[1], top + h * far[2]);
     ctx.scale(u, u);
     drawFriendHome(ctx, far[0], { t: clock, open: 0, night: dark }, function() {});
+    drawFrost(ctx, far[0], dark);
     ctx.restore();
   });
-  drawHill(ctx, w, h, h - land.front - h * 0.09, h * 0.014, 4.4, atNight('#8fce70', dark));
+  drawHill(ctx, w, h, h - land.front - h * 0.09, h * 0.014, 4.4, atNight(FIELD[2], dark));
   if (mode === 'babies') {
     drawDimFlowers(ctx, 1 - (land.front + h * 0.03) / h, dark);
     return;
@@ -563,6 +576,19 @@ function drawMeadow(ctx, dark) {
   ctx.restore();
 }
 
+// Snow along the top of a home, over the home itself.
+const frosts = {};
+
+function drawFrost(ctx, key, dark) {
+  if (!SEASON.frost || key === 'ice' || key === 'pond' || key === 'sea') return;
+  if (!frosts[key]) {
+    frosts[key] = SEASON_ART.frost(140, SEASON.frost, function(c) { drawFriendHome(c, key, { t: 0, open: 0, night: 0 }, function() {}); });
+  }
+  ctx.globalAlpha = 1 - dark * 0.35;
+  ctx.drawImage(frosts[key], -70, -140, 140, 140);
+  ctx.globalAlpha = 1;
+}
+
 function drawHome(ctx, home, dark) {
   if (home.glow > 0) drawGlow(ctx, home.x, home.y - home.u * 34, home.u * 58, home.glow);
   ctx.save();
@@ -585,6 +611,7 @@ function drawHome(ctx, home, dark) {
       ctx.restore();
     });
   });
+  drawFrost(ctx, home.key, dark);
   ctx.restore();
 }
 

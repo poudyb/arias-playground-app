@@ -182,6 +182,7 @@ function makePiece(picture, className, label) {
   img.alt = '';
   img.decoding = 'async';
   body.appendChild(img);
+  SEASON.wear(body, picture.key);
   piece.appendChild(body);
   piece.setAttribute('aria-label', label);
   fieldEl.appendChild(piece);
@@ -473,7 +474,7 @@ function renderPickerCards() {
     const name = document.createElement('span');
     name.className = 'picture-card__name';
     name.textContent = choice.name;
-    card.appendChild(img);
+    card.appendChild(SEASON.wearOn(img, choice.key));
     card.appendChild(name);
     card.addEventListener('click', function() { onPickAvatar(choice, card); });
     pickerCardsEl.appendChild(card);

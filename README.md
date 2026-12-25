@@ -38,6 +38,15 @@ first time.
 npm run check
 ```
 
+## Holidays
+
+The whole app dresses up for a holiday by itself and goes back to normal after it. Christmas runs from the first day of Advent through the twelfth day of Christmas (January 5).
+
+- `shared/season-days.js` has the dates, `shared/season-looks.js` what each holiday looks like, `shared/season-art.js` the drawings, and `shared/season.js` puts them on the page. Styles are in `styles/season.css`.
+- To see one early, open `index.html?season=christmas`. It lasts until the tab is closed, or until `?season=today`. `?season=none` shows the app undressed.
+- It never takes a tap or changes how a game plays. A new page needs the same `season` lines the other pages have; a new holiday is a row in the first two files.
+- The other checks run on an ordinary day. `E2E_DAY=2026-12-20 npm run check` plays them on a holiday.
+
 ## Repository
 
 This project was originally created as `abc-app`. The repository / folder name is **`arias-playground-app`**; the product name shown in the app is **Aria's Playroom**.

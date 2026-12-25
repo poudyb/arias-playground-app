@@ -79,8 +79,30 @@ function createAudioFeedback() {
     resumed.then(function() { schedule(ctx); }, function() {});
   }
 
+  // A shake of sleigh bells over the top of a happy sound, at Christmas.
+  function ringBells(ctx, at, shakes) {
+    if (typeof SEASON === 'undefined' || !SEASON.bells) return;
+    for (let i = 0; i < shakes; i++) {
+      [2637, 3520, 4699, 6272].forEach(function(freq, k) {
+        const start = at + i * 0.13 + k * 0.004;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq * (1 + (i % 2) * 0.012);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime((i % 2 ? 0.012 : 0.02) / (1 + k * 0.4), start + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.26);
+      });
+    }
+  }
+
   function playChime() {
     whenRunning(function(ctx) {
+      ringBells(ctx, ctx.currentTime + 0.05, 4);
       [523.25, 659.25, 783.99].forEach(function(freq, index) {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -191,6 +213,7 @@ function createAudioFeedback() {
   // reward, distinct from the smaller per-match chime.
   function playFanfare() {
     whenRunning(function(ctx) {
+      ringBells(ctx, ctx.currentTime + 0.1, 10);
       const run = [523.25, 659.25, 783.99, 1046.5];
       run.forEach(function(freq, index) {
         const osc = ctx.createOscillator();
@@ -336,6 +359,10 @@ function spawnConfetti(options = {}) {
     durationJitter = 0.8,
     allowCircles = true
   } = options;
+  // On a holiday it comes in the holiday's colors, some of it in its shapes, unless
+  // the colors are what is being celebrated.
+  const season = typeof SEASON !== 'undefined' && SEASON.on && !options.ownColors ? SEASON : null;
+  const palette = season ? season.confetti : colors;
 
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
@@ -348,7 +375,12 @@ function spawnConfetti(options = {}) {
     el.style.width = size + 'px';
     el.style.height = size + 'px';
     if (allowCircles && Math.random() > 0.5) el.style.borderRadius = '50%';
-    el.style.background = colors[Math.floor(Math.random() * colors.length)];
+    el.style.background = palette[Math.floor(Math.random() * palette.length)];
+    if (season && season.confettiPicture && i % 3 === 0) {
+      el.style.width = el.style.height = size * 1.7 + 'px';
+      el.style.borderRadius = '0';
+      el.style.background = season.confettiPicture + ' center / contain no-repeat';
+    }
     el.style.left = originLeft;
     el.style.top = originTop;
     el.style.setProperty('--tx', Math.cos(angle) * distance + 'vw');

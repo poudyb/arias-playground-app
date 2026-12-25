@@ -14,6 +14,7 @@
 //   tilt   how far the head leans, in radians
 //   belly  0 to 1, how full it is
 //   held   0 to 1, dangling from a finger
+//   hat    draws a hat, its brim 1 wide and centered on (0, 0)
 const CRITTERS = {
   cow: {
     fur: '#fffaf0', line: '#5d4037', belly: '#ffe0d1', ears: 'leaf', earIn: '#f8bbd0', horns: '#ffe082', muzzle: 'wide', nose: '#f8a9b8',
@@ -566,9 +567,23 @@ const drawCritter = (function() {
     if (look.beak) beak(look, h.y + 3, pose);
     else if (look.wideMouth) mouth(0, h.y + 6, 15, pose);
     else MUZZLES[look.muzzle || 'none'](look, h.y + 3, pose);
+    if (pose.hat) putHat(pose.hat, look.eyesUp ? 0 : h.rx * 0.2, h.y - h.ry * (look.eyesUp ? 0.94 : 0.9), h.rx * (look.eyesUp ? 0.78 : 1.02), look.eyesUp ? 0.04 : 0.2);
   }
 
   // ---- The ones with a shape of their own --------------------------------------------------------
+
+  // Where a hat sits on each of them: x, y, how wide and how tilted.
+  const OWN_HATS = {
+    whale: [-20, -65, 30, -0.12], fish: [-20, -60, 26, -0.3], octopus: [0, -95, 36, 0.05], crab: [0, -46, 17, 0.05],
+    tadpole: [-14, -49, 32, -0.08], butterfly: [0, -77, 24, 0], caterpillar: [-18, -50, 32, 0]
+  };
+
+  function putHat(hat, x, y, wide, tilt) {
+    around(x, y, tilt, function() {
+      c.scale(wide, wide);
+      hat(c);
+    });
+  }
 
   const OWN = {
     whale: function(look, pose) {
@@ -732,8 +747,13 @@ const drawCritter = (function() {
     c.save();
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    if (look.draw) OWN[look.draw](look, now, baby);
-    else beast(look, now, baby);
+    if (look.draw) {
+      OWN[look.draw](look, now, baby);
+      const at = OWN_HATS[look.draw];
+      if (now.hat && at) putHat(now.hat, at[0], at[1], at[2], at[3]);
+    } else {
+      beast(look, now, baby);
+    }
     c.restore();
   };
 })();

@@ -1,0 +1,134 @@
+/* What shared/season.js puts on a page for a holiday. Every page links this last.
+   All of it hangs off <html data-season>, so on an ordinary day none of it applies,
+   and none of it ever takes a tap. */
+.season-layer, .season-ledges, .season-pile { pointer-events: none; }
+.season-scene, .season-air, .season-front { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+.season-scene, .season-air { z-index: -1; }
+.season-front { z-index: 50; }
+.season-inside { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Under the Home and mode buttons, over the game. */
+.season-lights { position: absolute; top: 0; left: 0; z-index: 90; }
+.season-ledges { position: absolute; top: 0; left: 0; width: 0; height: 0; }
+.season-pile { position: absolute; top: 0; left: 0; opacity: 0; }
+.season-pile.is-there { opacity: 1; transition: opacity 0.25s ease; }
+
+/* While she picks who to be, that page covers everything, so the scene comes up
+   to just under it. */
+.is-picking .season-scene, .is-picking .season-air { z-index: 119; }
+.is-picking .season-front { z-index: 122; }
+.is-picking .season-lights { z-index: 121; }
+.season-on .who-picker { background: transparent; }
+
+/* The home page's divider is a second string of lights. */
+.season-divider { position: relative; width: min(62%, 30rem); height: 0; margin: 0 auto; }
+.season-on .game-divider { visibility: hidden; }
+
+/* A hat is a picture the size of the character's own, laid right over it. */
+.season-on .walk-piece__body::after,
+.season-on .maze-piece__body::after,
+.season-wearer::after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background: var(--season-hat) center / contain no-repeat;
+  transform: scaleX(var(--flip, 1));
+  transition: transform 0.18s ease;
+  pointer-events: none;
+}
+
+.season-wearer { position: relative; pointer-events: none; display: block; width: 78%; flex: 1; min-height: 0; }
+.season-on .season-wearer img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.season-on .portal-title { position: relative; display: table; margin-inline: auto; }
+.season-on .portal-header { padding-top: 30px; }
+:root.season-table body { background: var(--season-print) 0 0 / var(--season-print-size), var(--season-table); }
+.season-crown { position: absolute; }
+
+/* ---- Christmas ---------------------------------------------------------------- */
+
+/* The garden games, under snow. The white stones get a blue rim, or they would be
+   lost in it. */
+[data-season="christmas"] .walk-cloud { display: none; }
+[data-season="christmas"] .walk-ground {
+  background: linear-gradient(180deg, #ffffff 0%, #f2f8fd 14%, #dcebf7 100%);
+  border-top-color: #cfe3f3;
+}
+[data-season="christmas"] .walk-controls { background: #dcebf7; }
+[data-season="christmas"] .walk-stone { background: #bcd9ee; box-shadow: 0 3px 0 #8fb9d8; }
+[data-season="christmas"] .walk-rock,
+[data-season="christmas"] .walk-stump { box-shadow: inset 0 calc(var(--slot) * 0.07) 0 #ffffff, inset -6px -8px 0 rgba(38, 50, 56, 0.2); }
+[data-season="christmas"] .walk-stump { border-top-color: #ffffff; }
+[data-season="christmas"] .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), #cfe4f4; }
+[data-season="christmas"] .maze-field {
+  background-color: #f1f7fd;
+  background-image:
+    radial-gradient(ellipse 38% 30% at 22% 30%, rgba(214, 230, 244, 0.9), transparent 70%),
+    radial-gradient(ellipse 30% 40% at 78% 64%, rgba(214, 230, 244, 0.85), transparent 70%),
+    radial-gradient(ellipse 26% 22% at 55% 18%, rgba(255, 255, 255, 0.9), transparent 70%),
+    radial-gradient(ellipse 24% 30% at 35% 82%, rgba(255, 255, 255, 0.9), transparent 70%);
+}
+/* Snow lies on the back of each hedge, and red berries show on the front. */
+[data-season="christmas"] .maze-hedge {
+  background:
+    radial-gradient(circle at 50% 50%, #e02b3c 0 13%, transparent 17%) calc(var(--leaf) * 0.3) calc(var(--leaf) * 0.2) / calc(var(--leaf) * 1.9) calc(var(--leaf) * 1.3),
+    radial-gradient(circle at 50% 30%, #2e7d32 0 32%, transparent 36%) 0 0 / var(--leaf) calc(var(--leaf) * 0.8),
+    #275f25;
+}
+[data-season="christmas"] .maze-hedge__top::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--tile) * 0.07);
+  border-radius: calc(var(--tile) * 0.16);
+  background: #ffffff;
+  box-shadow: 0 0 0 calc(var(--tile) * 0.02) #ffffff, 0 calc(var(--tile) * 0.045) 0 #a9c9e2;
+}
+[data-season="christmas"] .joins-up .maze-hedge__top::before { top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
+[data-season="christmas"] .joins-down .maze-hedge__top::before { bottom: -2px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: 0 0 0 calc(var(--tile) * 0.02) #ffffff; }
+[data-season="christmas"] .joins-left .maze-hedge__top::before { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+[data-season="christmas"] .joins-right .maze-hedge__top::before { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+[data-season="christmas"] .maze-pond {
+  border-color: #7db6da;
+  background:
+    linear-gradient(118deg, transparent 0 30%, rgba(255, 255, 255, 0.85) 31% 34%, transparent 35% 44%, rgba(255, 255, 255, 0.7) 45% 47%, transparent 48%),
+    radial-gradient(circle at 45% 40%, #e6f6ff 0%, #b5dff5 60%, #8cc6e8 100%);
+  box-shadow: 0 0 0 calc(var(--tile) * 0.035) #ffffff, inset 0 -5px 0 rgba(1, 87, 155, 0.18);
+}
+[data-season="christmas"] .maze-pond__pad { display: none; }
+[data-season="christmas"] .maze-flower,
+[data-season="christmas"] .maze-flower--pink {
+  width: calc(var(--tile) * 0.11);
+  height: calc(var(--tile) * 0.11);
+  background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, #ff5a66 18%, #d9263a 70%);
+  box-shadow: 0 calc(var(--tile) * -0.055) 0 calc(var(--tile) * -0.035) #ffd54f;
+}
+[data-season="christmas"] .maze-flower--pink { background: radial-gradient(circle at 34% 30%, #ffffff 0 14%, #5cb8ff 18%, #1f7fd1 70%); }
+
+/* Every card on the memory board is a present to unwrap. */
+[data-season="christmas"] .memory-card__back {
+  background:
+    linear-gradient(90deg, transparent 0 42%, #ffd54f 42% 58%, transparent 58%),
+    linear-gradient(0deg, transparent 0 42%, #ffd54f 42% 58%, transparent 58%),
+    var(--season-print) 0 0 / var(--season-print-size),
+    linear-gradient(155deg, #e53a4a 0%, #b81d30 100%);
+  box-shadow: 0 6px 0 #7d1020, 0 12px 24px rgba(0, 0, 0, 0.12);
+}
+[data-season="christmas"] .memory-card__back::after {
+  width: 62%;
+  height: 46%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 74'%3E%3Cg stroke='%23c77800' stroke-width='2.5' stroke-linejoin='round'%3E%3Cpath d='M46 38 L26 70 L38 66 L44 73 L52 42 Z M54 38 L74 70 L62 66 L56 73 L48 42 Z' fill='%23ffb300'/%3E%3Cpath d='M50 36 C40 8 8 2 6 22 C4 46 34 50 50 36 Z M50 36 C60 8 92 2 94 22 C96 46 66 50 50 36 Z' fill='%23ffca28'/%3E%3Cpath d='M46 34 C38 20 20 16 18 25 C18 36 34 40 46 34 Z M54 34 C62 20 80 16 82 25 C82 36 66 40 54 34 Z' fill='%23ff9f00' stroke='none'/%3E%3Crect x='41' y='26' width='18' height='19' rx='7' fill='%23ffe082'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* The paint table gets a printed cloth, and its bowl holly colors. */
+[data-season="christmas"] .paint-stage { background: transparent; }
+[data-season="christmas"] .friends { background: #7fcff5; }
+[data-season="christmas"] .paint-shelf { background: linear-gradient(180deg, transparent 0 56%, #ffffff 56% 61%, #c8283a 61% 64%, #a51c2e 64% 100%); }
+[data-season="christmas"] .paint-bowl__back path:nth-of-type(2) { stroke: #d9263a; }
+
+@media (prefers-color-scheme: dark) {
+  [data-season="christmas"] .walk-ground { background: linear-gradient(180deg, #a9bbdc 0%, #8ea3cb 14%, #7c92bd 100%); border-top-color: #c3d1ea; }
+  [data-season="christmas"] .walk-controls { background: #7c92bd; }
+  [data-season="christmas"] .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), #1c2c48; }
+  [data-season="christmas"] .friends { background: #1b2352; }
+}
