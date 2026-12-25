@@ -23,6 +23,19 @@ async function drawLetter(page, glyph, which) {
   }
 }
 
+async function scribble(page) {
+  const box = await page.locator('#puzzle-canvas').boundingBox();
+  const tray = await page.locator('#marker-bar').boundingBox();
+  const top = box.y + 46;
+  const height = tray.y - top - 20;
+  await page.mouse.move(box.x + 20, top);
+  await page.mouse.down();
+  for (let i = 1; i <= 16; i++) await page.mouse.move(box.x + (i % 2 ? box.width - 20 : 20), top + i * height / 16);
+  await page.mouse.up();
+  await page.clock.runFor(1300);
+  expect(await page.evaluate(function () { return [sheet.stage, sheet.taken]; })).toEqual(['write', 0]);
+}
+
 // How much of the letter's middle line can be seen on the paper, 0 to 1. The
 // hollow letters are seen by their walls instead.
 function letterSeen() {
@@ -48,7 +61,19 @@ atEverySize(function (test) {
   test('Letters: she traces the F, it wakes up and needs less help next time', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('write.html');
-    await page.clock.runFor(3600);
+    await page.clock.runFor(1200);
+    await proof('start-here');
+    const [junction, tip] = await page.evaluate(function () {
+      const ctx = canvasEl.getContext('2d');
+      const scale = canvasEl.width / board.size().w;
+      const bar = sheet.glyphs[0].traces[2];
+      return [bar.pips[0], bar.pips[bar.pips.length - 1]].map(function (index) {
+        const at = toPx(...bar.samples[index]);
+        return Array.from(ctx.getImageData(Math.round(at[0] * scale), Math.round(at[1] * scale), 1, 1).data);
+      });
+    });
+    expect(junction, 'a waiting star stays out of the lit stroke').not.toEqual(tip);
+    await page.clock.runFor(2400);
     await proof('shown-how');
     expect(await page.evaluate(function () { return sheet.glyphs[0].key + !!sheet.demo; })).toBe('Ftrue');
     await press(page.locator('.marker--blue'));
@@ -64,7 +89,7 @@ atEverySize(function (test) {
     await playUntil(page, function () { return sheet.stage === 'write' && sheet.glyphs[0].key === 'U'; }, 5000);
   });
 
-  test('The letter is on the page at every step, and scribbling never hides it', async ({ page, open, proof }) => {
+  test('A full page of scribbling neither finishes nor hides a letter at any step', async ({ page, open, proof }) => {
     // Saved by an older version, which had more steps and a page of her letters.
     await page.evaluate(function () {
       const book = {};
@@ -84,13 +109,7 @@ atEverySize(function (test) {
       expect(await page.evaluate(letterSeen), step).toBeGreaterThan(0.95);
       await proof(step);
 
-      const box = await page.locator('#puzzle-canvas').boundingBox();
-      await page.mouse.move(box.x + 30, box.y + 60);
-      await page.mouse.down();
-      for (let k = 1; k <= 6; k++) await page.mouse.move(box.x + (k % 2 ? box.width - 30 : 30), box.y + 60 + k * (box.height * 0.07));
-      await page.mouse.up();
-      await page.clock.runFor(1300);
-      expect(await page.evaluate(function () { return sheet.stage; }), step).toBe('write');
+      await scribble(page);
       expect(await page.evaluate(letterSeen), step + ' after a scribble').toBeGreaterThan(0.95);
       await proof(step + '-scribbled');
 
@@ -103,12 +122,42 @@ atEverySize(function (test) {
     expect(steps).toEqual(['Apale', 'Fwide', 'Unarrow', 'Ndashes']);
   });
 
-  test('Words: her name comes first', async ({ page, open, press, proof }) => {
+  test('She can pick up where she went off the road', async ({ page, open, press, proof }) => {
+    await drawLess(page);
+    await open('write.html');
+    await press(page.locator('.marker--purple'));
+    const [top, middle, outside, bottom] = await page.evaluate(function () {
+      const box = canvasEl.getBoundingClientRect();
+      return [[0, 0], [0, 55], [-28, 55], [0, 100]].map(function (p) {
+        const at = toPx(p[0], p[1]);
+        return [box.left + at[0], box.top + at[1]];
+      });
+    });
+    await page.mouse.move(...top);
+    await page.mouse.down();
+    await page.mouse.move(...middle);
+    await page.mouse.move(...outside);
+    await page.mouse.move(...bottom);
+    await page.mouse.up();
+    await page.clock.runFor(1100);
+    await proof('pick-up-here');
+    expect(await page.evaluate(function () { return sheet.glyphs[0].traces[0].done; })).toBe(false);
+    await page.mouse.move(...middle);
+    await page.mouse.down();
+    await page.mouse.move(...bottom);
+    await page.mouse.up();
+    await drawLetter(page, 0, [1, 2]);
+    await playUntil(page, function () { return sheet.stage === 'party'; }, 2000);
+  });
+
+  test('Words: she has to trace her name, too', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('write.html');
     await press(page.locator('.mode-btn[data-mode="words"]'));
     await press(page.locator('.marker--rainbow'));
     await page.clock.runFor(1200);
+    await scribble(page);
+    await proof('name-after-scribbling');
     await drawLetter(page, 0);
     await drawLetter(page, 1);
     await page.clock.runFor(500);

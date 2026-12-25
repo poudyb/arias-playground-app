@@ -5,13 +5,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 const writing = require('../shared/writing-logic.js');
 const alive = require('../shared/come-alive.js');
-const { LETTER_STROKES, WRITING_WORDS } = require('../data/letter-strokes.js');
+const { LETTER_STROKES, DIGIT_STROKES, WRITING_WORDS } = require('../data/letter-strokes.js');
 
 const KEYS = Object.keys(LETTER_STROKES).sort();
 const letters = {};
-KEYS.forEach((key) => {
-  letters[key] = { w: LETTER_STROKES[key].w, lines: LETTER_STROKES[key].strokes.map((s) => alive.pathPoints(s.d, 40)[0].points) };
+Object.entries({ ...LETTER_STROKES, ...DIGIT_STROKES }).forEach(([key, letter]) => {
+  letters[key] = { w: letter.w, lines: letter.strokes.map((s) => alive.pathPoints(s.d, 40)[0].points) };
 });
+
+function draw(traces, step, points) {
+  const pen = {};
+  return writing.evenPoints(points, 2.5).map(([x, y]) => writing.inkTraces(pen, traces, x, y, writing.roadReach(step)));
+}
 
 test('there are 26 letters, all inside their box, each with a word that has it', () => {
   assert.strictEqual(KEYS.join(''), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
@@ -29,14 +34,79 @@ test('there are 26 letters, all inside their box, each with a word that has it',
 
 test('tracing a letter along its middle finishes it, at every step', () => {
   for (let step = 0; step < writing.WRITING_STEPS.length; step++) {
-    KEYS.forEach((key) => {
+    Object.keys(letters).forEach((key) => {
       const traces = letters[key].lines.map(writing.makeTrace);
-      letters[key].lines.forEach((line) => writing.evenPoints(line, 2.5).forEach((p) => {
-        assert.ok(writing.inkTraces(traces, p[0], p[1], writing.roadReach(step)).on);
-      }));
+      letters[key].lines.forEach((line) => assert.ok(draw(traces, step, line).every((hit) => hit.on), key + ' at step ' + step));
       assert.ok(traces.every((t) => t.done), key + ' at step ' + step);
     });
   }
+});
+
+test('she can lift, trace from either end and take the strokes in any order', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    Object.entries(letters).forEach(([key, letter]) => {
+      const traces = letter.lines.map(writing.makeTrace);
+      for (const trace of traces.slice().reverse()) {
+        const points = trace.samples.map(([x, y]) => [x + 4, y + 2]).reverse();
+        const split = Math.floor(points.length / 2);
+        draw(traces, i, points.slice(0, split + 1));
+        draw(traces, i, points.slice(split));
+      }
+      assert.ok(traces.every((t) => t.done), key + ' ' + step.key);
+    });
+  });
+});
+
+test('covering every star with taps or sweeps across the page earns none', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    Object.entries(letters).forEach(([key, letter]) => {
+      const traces = letter.lines.map(writing.makeTrace);
+      for (const trace of traces) {
+        for (const at of trace.pips) draw(traces, i, [trace.samples[at]]);
+      }
+      const zigzag = Array.from({ length: 31 }, (_, k) => [k % 2 ? 150 : -30, k * 5 - 20]);
+      draw(traces, i, zigzag);
+      draw(traces, i, zigzag.map(([x, y]) => [y, x]));
+      assert.ok(traces.every((t) => !t.taken.some(Boolean)), key + ' ' + step.key);
+    });
+  });
+});
+
+test('going from the green dot into a scribble inside the road does not trace it', () => {
+  const traces = letters.F.lines.map(writing.makeTrace);
+  const zigzag = Array.from({ length: 51 }, (_, i) => [i % 2 ? 12 : -12, 2 * i]);
+  draw(traces, 0, [[0, 0], ...zigzag]);
+  assert.ok(!traces[0].taken.some(Boolean));
+});
+
+test('a finger that leaves a stroke cannot land further along and keep collecting', () => {
+  const traces = letters.U.lines.map(writing.makeTrace);
+  const points = traces[0].samples;
+  const cut = points.slice(0, 20);
+  draw(traces, 0, [...cut, [-40, 50], ...points.slice(20)]);
+  assert.ok(traces[0].taken.some(Boolean));
+  assert.ok(!traces[0].done);
+  draw(traces, 0, points.slice(19));
+  assert.ok(traces[0].done);
+});
+
+test('a finger can turn the corners of N without lifting', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    const traces = letters.N.lines.map(writing.makeTrace);
+    draw(traces, i, [[0, 100], [0, 0], [74, 100], [74, 0]]);
+    assert.ok(traces.every((t) => t.done), step.key);
+  });
+});
+
+test('touching a finished stroke earns nothing but does not hit a wall', () => {
+  const traces = letters.F.lines.map(writing.makeTrace);
+  const reach = writing.roadReach(0);
+  draw(traces, 0, traces[0].samples);
+  assert.ok(traces[0].done);
+  const touch = writing.inkTraces({}, traces, 0, 90, reach);
+  assert.deepStrictEqual(touch.taken, []);
+  assert.ok(!writing.outsideRoad(traces, 0, 90, reach));
+  assert.ok(writing.outsideRoad(traces, 30, 90, reach));
 });
 
 test('no stroke is given away: with one left out, the letter is not finished', () => {
@@ -44,7 +114,7 @@ test('no stroke is given away: with one left out, the letter is not finished', (
     KEYS.forEach((key) => letters[key].lines.forEach((_, left) => {
       const traces = letters[key].lines.map(writing.makeTrace);
       letters[key].lines.forEach((line, i) => {
-        if (i !== left) writing.evenPoints(line, 2.5).forEach((p) => writing.inkTraces(traces, p[0], p[1], writing.roadReach(step)));
+        if (i !== left) draw(traces, step, line);
       });
       assert.ok(!traces[left].done, key + ' stroke ' + (left + 1) + ' at step ' + step);
     }));

@@ -10,6 +10,9 @@ const LETTER_PICTURES = 'assets/spelling/';
 
 // Lengths called "units" are the letter's own: every letter is 100 tall.
 const INK_UNITS = 6.5;
+const INK_DRY_SECONDS = 0.75;
+const STAR_UNITS = 4.4;
+const WAITING_STAR_SCALE = 0.62;
 const FILLED_UNITS = 27;
 const PALE_UNITS = 15;
 const WORD_GAP_UNITS = 38;
@@ -196,16 +199,27 @@ function makeGlyph(key, step, x) {
   const letter = LETTERS[key];
   return {
     key: key, letter: letter, step: step, help: WRITING_STEPS[step], x: x,
-    traces: tracesAt(letter, x), done: false, age: 0, poked: 0, move: Math.floor(Math.random() * 3), color: marker, blink: 1 + Math.random() * 2
+    traces: tracesAt(letter, x, step), done: false, age: 0, poked: 0, move: Math.floor(Math.random() * 3), color: marker, blink: 1 + Math.random() * 2
   };
 }
 
-function tracesAt(letter, x) {
-  return letter.lines.map(function(points, i) {
+function tracesAt(letter, x, step) {
+  const traces = letter.lines.map(function(points, i) {
     const trace = makeTrace(points.map(function(p) { return [p[0] + x, p[1]]; }));
     trace.say = letter.strokes[i].say;
     return trace;
   });
+  const room = WRITING_STEPS[step].road / 2 + STAR_UNITS * WAITING_STAR_SCALE;
+  traces.forEach(function(trace) {
+    trace.behind = traces.map(function(other) {
+      if (trace === other) return [];
+      return trace.pips.map(function(at) {
+        const p = trace.samples[at];
+        return nearestSample(other.samples, p[0], p[1], 0, other.samples.length - 1).distance < room;
+      });
+    });
+  });
+  return traces;
 }
 
 function makeSheet(kind, glyphs, picture, word) {
@@ -434,14 +448,15 @@ function drawDashes(ctx, glyph, current) {
 
 // Little stars along the road, taken as she passes them.
 function drawPips(ctx, glyph, current) {
+  const active = current && current.glyph === glyph ? current.number - 1 : -1;
   glyph.traces.forEach(function(trace) {
     if (trace.done) return;
     const on = current && current.trace === trace;
     trace.pips.forEach(function(at, i) {
-      if (trace.taken[i]) return;
+      if (trace.taken[i] || (active >= 0 && trace.behind[active][i])) return;
       const p = toPx(trace.samples[at][0], trace.samples[at][1]);
-      const beat = on ? 1 + 0.16 * Math.sin(clock * 5 - i * 0.7) : 0.62;
-      drawSpark(ctx, p[0], p[1], view.u * 4.4 * beat, on ? '#ffb300' : (nightQuery.matches ? '#6b7a84' : '#cfd8dc'));
+      const beat = on ? 1 + 0.16 * Math.sin(clock * 5 - i * 0.7) : WAITING_STAR_SCALE;
+      drawSpark(ctx, p[0], p[1], view.u * STAR_UNITS * beat, on ? '#ffb300' : (nightQuery.matches ? '#6b7a84' : '#cfd8dc'));
     });
   });
 }
@@ -469,9 +484,9 @@ function drawWay(ctx, current) {
   const trace = current.trace;
   const green = nightQuery.matches ? '#a5d6a7' : '#2e7d32';
   const first = trace.taken.indexOf(false);
-  const from = trace.pips[Math.max(0, first)];
-  const last = trace.samples.length - 1;
-  const lap = 1.1 + last / 45;
+  const from = trace.from;
+  const last = trace.to;
+  const lap = 1.1 + (last - from) / 45;
   const at = from + (last - from) * aliveEase(Math.min(1, clock % (lap + 0.5) / lap));
   if (clock % (lap + 0.5) < lap && (!current.glyph.help.pale || sheet.nudged > 0)) {
     [0, 5, 10].forEach(function(back, i) {
@@ -596,6 +611,10 @@ function drawInk(ctx, ink, away) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ink.forEach(function(line) {
+    if (!line.pen && line.points.length > line.kept && clock - line.points[line.points.length - 1].at >= INK_DRY_SECONDS) {
+      line.points.length = line.kept;
+    }
+    if (!line.points.length) return;
     const width = Math.max(8, INK_UNITS * toPx(0, 0)[2]) * (1 - away);
     const wavy = MARKERS[line.color] === 'rainbow';
     let run = [];
@@ -623,7 +642,7 @@ function drawInk(ctx, ink, away) {
         // Ink that missed the letter dries up, so scribbles can't bury it.
         finish();
         run = [];
-        const left = 1 - Math.max(0, (clock - p.at - 0.3) / 0.45);
+        const left = (INK_DRY_SECONDS - (clock - p.at)) / 0.45;
         if (left <= 0) return;
         const from = before ? inkAt(before) : at;
         ctx.strokeStyle = inkColor(line, p, long);
@@ -783,7 +802,8 @@ function drawSheet(ctx) {
   sheet.glyphs.forEach(function(glyph) {
     if (!glyph.done && (glyph.help.pips || sheet.nudged > 0)) drawPips(ctx, glyph, current);
   });
-  if (current && !isDrawing() && !sheet.demo && !flip) drawWay(ctx, current);
+  const tracing = Object.values(lines).some(function(line) { return !line.out; });
+  if (current && !tracing && !sheet.demo && !flip) drawWay(ctx, current);
   if (sheet.stage === 'party') drawPicture(ctx);
   sheet.glyphs.forEach(function(glyph) { if (glyph.done) drawFace(ctx, glyph); });
   if (sheet.demo) drawDemo(ctx);
@@ -1054,7 +1074,7 @@ function wipe() {
   sheet.glyphs.forEach(function(glyph) {
     glyph.done = false;
     glyph.age = 0;
-    glyph.traces = tracesAt(glyph.letter, glyph.x);
+    glyph.traces = tracesAt(glyph.letter, glyph.x, glyph.step);
   });
   sound('whoosh');
   hint.reset();
@@ -1096,13 +1116,16 @@ function addInk(line, x, y) {
     const glyph = sheet.glyphs[g];
     const point = { x: px, y: py, g: g, out: false, at: clock };
     line.points.push(point);
-    const reach = glyph.help.road / 2 + 1;
     const before = currentTrace();
-    const met = inkTraces(glyph.traces, px, py, reach);
+    const reach = roadReach(glyph.step);
+    const met = inkTraces(line.pen, glyph.traces, px, py, reach);
     point.out = !met.on;
     if (met.on) sheet.on += far / steps;
     else sheet.off += far / steps;
-    if (point.out && !line.out && glyph.help.walls) hitWall(px, py);
+    if (point.out && !line.out) {
+      dryTail(line);
+      if (glyph.help.walls && outsideRoad(glyph.traces, px, py, reach)) hitWall(px, py);
+    }
     line.out = point.out;
     met.taken.forEach(function(hit) {
       const p = glyph.traces[hit.trace].samples[glyph.traces[hit.trace].pips[hit.pip]];
@@ -1111,16 +1134,20 @@ function addInk(line, x, y) {
       sheet.taken += 1;
       if (glyph.help.pips) sparkle(at[0], at[1], 4, view.u * 24);
     });
+    if (met.keep) line.kept = line.points.length;
     if (met.taken.length) sheet.nudged = 0;
     if (!glyph.done && glyph.traces.every(function(trace) { return trace.done; })) {
       finishGlyph(glyph);
     } else if (before && before.trace.done) {
-      const end = before.trace.samples[before.trace.samples.length - 1];
-      const at = toPx(end[0], end[1]);
+      const at = toPx(px, py);
       sparkle(at[0], at[1], 10, view.u * 34);
       sayStroke();
     }
   }
+}
+
+function dryTail(line) {
+  for (let i = line.kept; i < line.points.length; i++) line.points[i].out = true;
 }
 
 function hitWall(x, y) {
@@ -1140,13 +1167,14 @@ function onDown(event) {
     pokeLetter(at.x);
     return;
   }
+  if (at.y < paper.y + 20) return;
   if (event.pointerType === 'touch' && Math.max(event.width || 0, event.height || 0) > PALM_PX) return;
   if (Object.keys(lines).length >= MOST_FINGERS) return;
   if (sheet.demo) {
     sheet.demo = null;
     cancelSpeech();
   }
-  const line = { points: [], color: marker, out: false, px: at.x, py: at.y, when: performance.now() };
+  const line = { points: [], pen: {}, kept: 0, color: marker, out: false, px: at.x, py: at.y, when: performance.now() };
   lines[event.pointerId] = line;
   sheet.ink.push(line);
   const p = toUnits(at.x, at.y);
@@ -1178,6 +1206,8 @@ function onMove(event) {
 function onUp(event) {
   const line = lines[event.pointerId];
   if (!line) return;
+  if (!line.out) dryTail(line);
+  line.pen = null;
   delete lines[event.pointerId];
   if (!isDrawing()) scratch.rest();
   if (sheet && sheet.stage === 'write') hint.poke();

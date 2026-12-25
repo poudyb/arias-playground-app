@@ -7,9 +7,6 @@
 // write over. The letter itself never goes: an empty page to write one on looked
 // like the game had lost it.
 //
-// The order and direction of the strokes are shown and said, never checked. A
-// letter is right when all of it is there.
-//
 // Lengths are in units of a letter 100 tall.
 
 // `road` is how wide the hollow letter is. On the first two steps it has walls;
@@ -32,6 +29,7 @@ const WRITING_HEAD_START = { A: 3 };
 
 const PIP_GAP = 13;
 const SAMPLE_GAP = 2.5;
+const WALL_MARGIN = 1.5;
 
 // ---- Lines -------------------------------------------------------------------------
 
@@ -74,7 +72,7 @@ function makeTrace(points) {
   const pips = [];
   // The end ones stand a little way in, where a small hand turns back.
   for (let i = 0; i <= count; i++) pips.push(Math.max(1, Math.min(last - 1, Math.round(last * i / count))));
-  return { samples: samples, pips: pips, taken: pips.map(function() { return false; }), done: false };
+  return { samples, pips, taken: pips.map(function() { return false; }), from: 0, to: last, done: false };
 }
 
 // How far off the middle of the road still counts as on it.
@@ -82,22 +80,97 @@ function roadReach(step) {
   return WRITING_STEPS[step].road / 2 + 1;
 }
 
-// Ink at (x, y). Returns the pips it takes, as { trace, pip }, and whether it is
-// on the letter at all.
-function inkTraces(traces, x, y, reach) {
-  const taken = [];
-  let near = Infinity;
-  traces.forEach(function(trace, t) {
-    trace.samples.forEach(function(p) { near = Math.min(near, Math.hypot(p[0] - x, p[1] - y)); });
-    trace.pips.forEach(function(at, i) {
-      const p = trace.samples[at];
-      if (trace.taken[i] || Math.hypot(p[0] - x, p[1] - y) > reach) return;
-      trace.taken[i] = true;
-      taken.push({ trace: t, pip: i });
-    });
-    if (!trace.done && trace.taken.every(Boolean)) trace.done = true;
+function nearestSample(samples, x, y, from, to) {
+  const direction = from <= to ? 1 : -1;
+  let distance = Infinity;
+  let at = from;
+  for (let i = from; i !== to + direction && samples[i]; i += direction) {
+    const p = samples[i];
+    const gap = Math.hypot(x - p[0], y - p[1]);
+    if (gap < distance) {
+      distance = gap;
+      at = i;
+    }
+  }
+  return { distance, at };
+}
+
+function outsideRoad(traces, x, y, reach) {
+  return traces.every(function(trace) {
+    return nearestSample(trace.samples, x, y, 0, trace.samples.length - 1).distance > reach + WALL_MARGIN;
   });
-  return { taken: taken, on: near <= reach + 1.5 };
+}
+
+function startTraces(traces, x, y, reach) {
+  const paths = [];
+  traces.forEach(function(trace, t) {
+    if (trace.done) return;
+    for (const direction of [1, -1]) {
+      const resume = direction === 1 ? trace.from : trace.to;
+      const end = direction === 1 ? 0 : trace.samples.length - 1;
+      const near = nearestSample(trace.samples, x, y, end, resume);
+      if (near.distance > reach) continue;
+      const ahead = near.at + direction * Math.ceil(reach / SAMPLE_GAP);
+      const start = nearestSample(trace.samples, x, y, near.at, ahead).at;
+      paths.push({ t, direction, start, at: start, stray: 0, travel: 0 });
+    }
+  });
+  return paths;
+}
+
+function followPath(path, samples, x, y, reach, travel, multiple) {
+  const ahead = path.at + path.direction * Math.ceil(reach / SAMPLE_GAP);
+  const near = nearestSample(samples, x, y, path.at, ahead);
+  if (near.distance > reach + WALL_MARGIN) return false;
+  path.moved = Math.abs(near.at - path.at) * SAMPLE_GAP;
+  path.stray = Math.max(0, path.stray + travel - 2 * path.moved);
+  path.at = near.at;
+  path.distance = near.distance;
+  path.travel += travel;
+  const along = (near.at - path.start) * path.direction * SAMPLE_GAP;
+  const enough = multiple ? reach * 2 : SAMPLE_GAP * 4;
+  path.following = path.travel >= enough && along >= enough * 0.75;
+  return path.stray < PIP_GAP * 2;
+}
+
+function inkTraces(pen, traces, x, y, reach) {
+  const taken = [];
+  if (!pen.paths) {
+    pen.traces = traces;
+    pen.paths = startTraces(traces, x, y, reach);
+    pen.x = x;
+    pen.y = y;
+  }
+  if (pen.end) {
+    const [ex, ey] = pen.end;
+    const distance = Math.hypot(x - ex, y - ey);
+    if (distance > reach + WALL_MARGIN) pen.end = null;
+    else if (distance < Math.hypot(pen.x - ex, pen.y - ey)) pen.paths = startTraces(traces, x, y, reach);
+  }
+  const travel = Math.hypot(x - pen.x, y - pen.y);
+  pen.x = x;
+  pen.y = y;
+  let best = null;
+  pen.paths = pen.paths.filter(function(path) {
+    if (pen.traces !== traces || traces[path.t].done) return false;
+    if (!followPath(path, traces[path.t].samples, x, y, reach, travel, pen.paths.length > 1)) return false;
+    if (path.following && (!best || path.distance < best.distance)) best = path;
+    return true;
+  });
+  if (!best) return { taken, on: !!pen.end || pen.paths.length > 0, keep: !!pen.end };
+  const trace = traces[best.t];
+  if (best.direction === 1) trace.from = Math.max(trace.from, best.at);
+  else trace.to = Math.min(trace.to, best.at);
+  const joined = (trace.to - trace.from) * SAMPLE_GAP <= reach;
+  trace.pips.forEach(function(at, i) {
+    if (trace.taken[i] || (!joined && at > trace.from && at < trace.to)) return;
+    trace.taken[i] = true;
+    taken.push({ trace: best.t, pip: i });
+  });
+  trace.done = trace.taken.every(Boolean);
+  if (trace.done) pen.end = trace.samples[best.direction === 1 ? trace.to : trace.from];
+  pen.paths = trace.done ? startTraces(traces, x, y, reach) : [best];
+  return { taken, on: true, keep: best.moved > 0 };
 }
 
 // How a traced letter went, from how long its lines are and how much ink she
@@ -200,7 +273,7 @@ function chooseWord(book, special, pool, turn, recent, random) {
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    WRITING_STEPS, WRITING_GROUPS, WRITING_HEAD_START, evenPoints, inkLength, makeTrace, roadReach, inkTraces, tracedOutcome,
+    WRITING_STEPS, WRITING_GROUPS, WRITING_HEAD_START, evenPoints, inkLength, makeTrace, roadReach, outsideRoad, inkTraces, tracedOutcome,
     readBook, openLetters, chooseLetter, recordLetter, chooseWord
   };
 }
