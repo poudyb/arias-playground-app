@@ -1,4 +1,5 @@
-// Every game on the home page, in order. The ones marked `below` go under the line.
+// Every game on the home page. The ones marked `below` go under the line. Above it
+// they stand in the order they were made, so a new one goes last.
 const ACTIVITIES = [
   {
     id: 'alphabets',
@@ -73,6 +74,127 @@ const ACTIVITIES = [
     sessionKey: 'ariaColorsSession',
     statsKey: 'ariaColorsStats',
     defaultStats: function() { return createModeStats('freeColors'); }
+  },
+  {
+    id: 'same-as',
+    href: 'same-as.html',
+    title: 'Same As',
+    hint: 'Pick the one that matches!',
+    tileClass: 'game-tile--same',
+    artClasses: 'game-tile__art game-tile__art--same-pair',
+    artHtml:
+      '<span class="game-tile__art__same-icon">🐸</span>' +
+      '<span class="game-tile__art__same-icon">🟰</span>' +
+      '<span class="game-tile__art__same-icon">🐸</span>',
+    sessionKey: 'ariaSameAsSession',
+    statsKey: 'ariaSameAsStats',
+    defaultStats: function() { return createSameAsStats(); }
+  },
+  {
+    id: 'clock',
+    href: 'clock.html',
+    title: 'Clock',
+    hint: 'Watch the time tick!',
+    tileClass: 'game-tile--clock',
+    artClasses: 'game-tile__art game-tile__art--clock-digits',
+    artHtml:
+      '<span class="game-tile__art__digit">10</span>' +
+      '<span class="game-tile__art__digit game-tile__art__digit--colon">:</span>' +
+      '<span class="game-tile__art__digit">30</span>',
+    sessionKey: 'ariaClockSession',
+    statsKey: 'ariaClockStats',
+    defaultStats: function() { return createClockStats(); }
+  },
+  {
+    id: 'spelling',
+    href: 'spelling.html',
+    title: 'Spelling',
+    hint: 'Spell three-letter words!',
+    tileClass: 'game-tile--spelling',
+    artClasses: 'game-tile__art game-tile__art--letters',
+    artHtml:
+      '<span class="game-tile__art__emoji">🔤</span>' +
+      '<span class="game-tile__art__emoji">✏️</span>' +
+      '<span class="game-tile__art__emoji">🐝</span>',
+    sessionKey: 'ariaSpellingSession',
+    statsKey: 'ariaSpellingStats',
+    defaultStats: function() { return createSpellingStats(); }
+  },
+  {
+    id: 'memory',
+    href: 'memory.html',
+    title: 'Memory',
+    hint: 'Find the pairs!',
+    tileClass: 'game-tile--memory',
+    artClasses: 'game-tile__art game-tile__art--memory',
+    artHtml:
+      '<span class="game-tile__art__card">🐱</span>' +
+      '<span class="game-tile__art__card game-tile__art__card--back"></span>' +
+      '<span class="game-tile__art__card">🐱</span>',
+    sessionKey: 'ariaMemorySession',
+    statsKey: 'ariaMemoryStats',
+    defaultStats: function() { return createMemoryStats(); }
+  },
+  {
+    id: 'calculator',
+    href: 'calculator.html',
+    title: 'Calculator',
+    hint: 'Plus and minus!',
+    tileClass: 'game-tile--calc',
+    artClasses: 'game-tile__art game-tile__art--calc',
+    artHtml:
+      '<span class="game-tile__art__calc-screen">' +
+      '<span class="game-tile__art__calc-a">3</span>' +
+      '<span class="game-tile__art__calc-op">+</span>' +
+      '<span class="game-tile__art__calc-b">2</span>' +
+      '</span>',
+    sessionKey: 'ariaCalcSession',
+    statsKey: 'ariaCalcStats',
+    defaultStats: function() { return createCalcStats(); }
+  },
+  {
+    id: 'walk',
+    href: 'walk.html',
+    title: 'Walk and Jump',
+    hint: 'Walk to a friend!',
+    tileClass: 'game-tile--walk',
+    artClasses: 'game-tile__art game-tile__art--walk',
+    artHtml: '🐱➡️🐶',
+    sessionKey: 'ariaWalkSession',
+    statsKey: 'ariaWalkStats',
+    defaultStats: function() { return createWalkStats(); }
+  },
+  {
+    id: 'maze',
+    href: 'maze.html',
+    title: 'Garden Maze',
+    hint: 'Find the way round!',
+    tileClass: 'game-tile--maze',
+    artClasses: 'game-tile__art game-tile__art--maze',
+    artHtml: '🐱🌳🐶',
+    sessionKey: 'ariaMazeSession',
+    statsKey: 'ariaMazeStats',
+    defaultStats: function() { return createMazeStats(); }
+  },
+  {
+    id: 'write',
+    href: 'write.html',
+    title: 'Write Letters',
+    hint: 'Pick a marker and draw!',
+    tileClass: 'game-tile--write',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="0 0 120 92" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#263238" stroke-width="23"/>' +
+      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#fff" stroke-width="17"/>' +
+      '<path d="M46 15 C43 26 39 34 36 42 C33 52 26 62 23 77" stroke="#e53935" stroke-width="5.5"/>' +
+      '<path d="M46 15 C51 25 52 32 56 41 C59 46 60 50 62 54" stroke="#e53935" stroke-width="5.5"/>' +
+      '<g stroke="#263238" stroke-width="2.6"><path d="M62 54 L66 44 L73 49 Z" fill="#e53935"/>' +
+      '<path d="M66 44 L68 36 L82 46 L73 49 Z" fill="#fff"/><path d="M68 36 L90 6 L104 16 L82 46 Z" fill="#e53935"/></g>' +
+      '<path d="M76 34 L92 12" stroke="#fff" stroke-width="3" opacity="0.5"/></svg>',
+    sessionKey: 'ariaWritingSession',
+    statsKey: 'ariaWritingStats',
+    defaultStats: function() { return createWritingStats(); }
   },
   {
     id: 'paint',
@@ -181,126 +303,5 @@ const ACTIVITIES = [
     sessionKey: 'ariaFriendsSession',
     statsKey: 'ariaFriendsStats',
     defaultStats: function() { return createFriendsStats(); }
-  },
-  {
-    id: 'write',
-    href: 'write.html',
-    title: 'Write Letters',
-    hint: 'Pick a marker and draw!',
-    tileClass: 'game-tile--write',
-    artClasses: 'game-tile__art game-tile__art--puzzle',
-    artHtml:
-      '<svg viewBox="0 0 120 92" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#263238" stroke-width="23"/>' +
-      '<path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#fff" stroke-width="17"/>' +
-      '<path d="M46 15 C43 26 39 34 36 42 C33 52 26 62 23 77" stroke="#e53935" stroke-width="5.5"/>' +
-      '<path d="M46 15 C51 25 52 32 56 41 C59 46 60 50 62 54" stroke="#e53935" stroke-width="5.5"/>' +
-      '<g stroke="#263238" stroke-width="2.6"><path d="M62 54 L66 44 L73 49 Z" fill="#e53935"/>' +
-      '<path d="M66 44 L68 36 L82 46 L73 49 Z" fill="#fff"/><path d="M68 36 L90 6 L104 16 L82 46 Z" fill="#e53935"/></g>' +
-      '<path d="M76 34 L92 12" stroke="#fff" stroke-width="3" opacity="0.5"/></svg>',
-    sessionKey: 'ariaWritingSession',
-    statsKey: 'ariaWritingStats',
-    defaultStats: function() { return createWritingStats(); }
-  },
-  {
-    id: 'same-as',
-    href: 'same-as.html',
-    title: 'Same As',
-    hint: 'Pick the one that matches!',
-    tileClass: 'game-tile--same',
-    artClasses: 'game-tile__art game-tile__art--same-pair',
-    artHtml:
-      '<span class="game-tile__art__same-icon">🐸</span>' +
-      '<span class="game-tile__art__same-icon">🟰</span>' +
-      '<span class="game-tile__art__same-icon">🐸</span>',
-    sessionKey: 'ariaSameAsSession',
-    statsKey: 'ariaSameAsStats',
-    defaultStats: function() { return createSameAsStats(); }
-  },
-  {
-    id: 'memory',
-    href: 'memory.html',
-    title: 'Memory',
-    hint: 'Find the pairs!',
-    tileClass: 'game-tile--memory',
-    artClasses: 'game-tile__art game-tile__art--memory',
-    artHtml:
-      '<span class="game-tile__art__card">🐱</span>' +
-      '<span class="game-tile__art__card game-tile__art__card--back"></span>' +
-      '<span class="game-tile__art__card">🐱</span>',
-    sessionKey: 'ariaMemorySession',
-    statsKey: 'ariaMemoryStats',
-    defaultStats: function() { return createMemoryStats(); }
-  },
-  {
-    id: 'walk',
-    href: 'walk.html',
-    title: 'Walk and Jump',
-    hint: 'Walk to a friend!',
-    tileClass: 'game-tile--walk',
-    artClasses: 'game-tile__art game-tile__art--walk',
-    artHtml: '🐱➡️🐶',
-    sessionKey: 'ariaWalkSession',
-    statsKey: 'ariaWalkStats',
-    defaultStats: function() { return createWalkStats(); }
-  },
-  {
-    id: 'maze',
-    href: 'maze.html',
-    title: 'Garden Maze',
-    hint: 'Find the way round!',
-    tileClass: 'game-tile--maze',
-    artClasses: 'game-tile__art game-tile__art--maze',
-    artHtml: '🐱🌳🐶',
-    sessionKey: 'ariaMazeSession',
-    statsKey: 'ariaMazeStats',
-    defaultStats: function() { return createMazeStats(); }
-  },
-  {
-    id: 'clock',
-    href: 'clock.html',
-    title: 'Clock',
-    hint: 'Watch the time tick!',
-    tileClass: 'game-tile--clock',
-    artClasses: 'game-tile__art game-tile__art--clock-digits',
-    artHtml:
-      '<span class="game-tile__art__digit">10</span>' +
-      '<span class="game-tile__art__digit game-tile__art__digit--colon">:</span>' +
-      '<span class="game-tile__art__digit">30</span>',
-    sessionKey: 'ariaClockSession',
-    statsKey: 'ariaClockStats',
-    defaultStats: function() { return createClockStats(); }
-  },
-  {
-    id: 'spelling',
-    href: 'spelling.html',
-    title: 'Spelling',
-    hint: 'Spell three-letter words!',
-    tileClass: 'game-tile--spelling',
-    artClasses: 'game-tile__art game-tile__art--letters',
-    artHtml:
-      '<span class="game-tile__art__emoji">🔤</span>' +
-      '<span class="game-tile__art__emoji">✏️</span>' +
-      '<span class="game-tile__art__emoji">🐝</span>',
-    sessionKey: 'ariaSpellingSession',
-    statsKey: 'ariaSpellingStats',
-    defaultStats: function() { return createSpellingStats(); }
-  },
-  {
-    id: 'calculator',
-    href: 'calculator.html',
-    title: 'Calculator',
-    hint: 'Plus and minus!',
-    tileClass: 'game-tile--calc',
-    artClasses: 'game-tile__art game-tile__art--calc',
-    artHtml:
-      '<span class="game-tile__art__calc-screen">' +
-      '<span class="game-tile__art__calc-a">3</span>' +
-      '<span class="game-tile__art__calc-op">+</span>' +
-      '<span class="game-tile__art__calc-b">2</span>' +
-      '</span>',
-    sessionKey: 'ariaCalcSession',
-    statsKey: 'ariaCalcStats',
-    defaultStats: function() { return createCalcStats(); }
   }
 ];
