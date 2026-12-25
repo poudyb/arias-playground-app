@@ -4,36 +4,17 @@
 //   lights     the string along the top: its colors and `bulb(c, color, on)`,
 //              hanging from (0, 0), about 12 tall
 //   scene      paints what is behind a page, once, and returns what in it glows
-//   fall       what drifts down: how many, how fast, and how one is drawn
-//   pile       what gathers along the top of things
+//   life       what is alive on the page, by its name in shared/season-life.js
+//   fall       if it is something falling: how many, how fast, and how one is drawn
+//   pile       and what that gathers into along the top of things
 //   visitor    who passes by now and then
+//   fireworks  their colors against a dark sky, and against a light one
 //   hat        the brim 1 wide and centered on (0, 0)
 //   pattern    one small print of it, about 1 across, for tables and wrapping
 //   land       the ground in the games with a landscape, far to near, by day
+// This file has Christmas; the other holidays are in shared/season-holidays.js.
 const SEASON_LOOKS = (function() {
   const A = SEASON_ART;
-
-  function sky(c, w, h, colors) {
-    const g = c.createLinearGradient(0, 0, 0, h);
-    colors.forEach(function(color, i) { g.addColorStop(i / (colors.length - 1), color); });
-    c.fillStyle = g;
-    c.fillRect(0, 0, w, h);
-  }
-
-  function stars(c, w, h, seed) {
-    const rand = A.dice(seed);
-    const n = Math.round(w * h / 9000);
-    for (let i = 0; i < n; i++) A.dot(c, rand() * w, rand() * h, 0.6 + rand() * 1.3, 'rgba(255, 255, 255, ' + (0.35 + rand() * 0.6).toFixed(2) + ')');
-  }
-
-  function moon(c, x, y, r) {
-    const g = c.createRadialGradient(x, y, r * 0.8, x, y, r * 4);
-    g.addColorStop(0, 'rgba(255, 248, 220, 0.35)');
-    g.addColorStop(1, 'rgba(255, 248, 220, 0)');
-    A.dot(c, x, y, r * 4, g);
-    A.dot(c, x, y, r, '#fff8e1');
-    [[-0.3, -0.2, 0.2], [0.3, 0.25, 0.26], [0.2, -0.4, 0.12]].forEach(function(p) { A.dot(c, x + p[0] * r, y + p[1] * r, p[2] * r, 'rgba(214, 200, 160, 0.5)'); });
-  }
 
   const WINTER = {
     day: { sky: ['#b9ddf5', '#d8ecfa', '#f1f8fe'], far: '#b3cee6', cap: '#eff7fd', hills: ['#d5e6f4', '#e4f0f9', '#f3f9fe', '#ffffff'], green: '#4b8f74', wood: '#8a6248', snow: '#ffffff' },
@@ -50,10 +31,10 @@ const SEASON_LOOKS = (function() {
     const land = spot.horizon * h;
     const down = h - land;
     const glows = [];
-    sky(c, w, h, k.sky);
+    A.sky(c, w, h, k.sky);
     if (spot.mood !== 'day') {
-      stars(c, w, land, 5);
-      moon(c, w * 0.88, h * 0.17, s * 0.036);
+      A.stars(c, w, land, 5);
+      A.moon(c, w * 0.88, h * 0.17, s * 0.036);
     }
     A.mountains(c, w, land + down * 0.12, Math.min(h * 0.24, land * 0.5), 11, k.far, k.cap);
     const layers = [land + down * 0.08, land + down * 0.26, land + down * 0.52, land + down * 0.8];
@@ -211,6 +192,7 @@ const SEASON_LOOKS = (function() {
         }
       },
       scene: winterScene,
+      life: 'drift',
       fall: {
         behind: 90,
         front: 34,

@@ -842,7 +842,7 @@ function drawSky(ctx) {
   const night = nightQuery.matches;
   const w = sea.w;
   const h = sea.top + 30;
-  ctx.fillStyle = sceneGradient(ctx, h, night ? ['#0d1440', '#3b3f8f', '#7e57a2'] : ['#4fc3f7', '#b3e5fc', '#fff3e0']);
+  ctx.fillStyle = sceneGradient(ctx, h, night ? ['#0d1440', '#3b3f8f', '#7e57a2'] : SEASON.heaven || ['#4fc3f7', '#b3e5fc', '#fff3e0']);
   ctx.fillRect(0, 0, w, h);
   if (night) {
     drawStars(ctx, w, h * 0.8, clock, 1);

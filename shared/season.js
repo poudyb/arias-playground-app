@@ -2,13 +2,13 @@
 // is one. On an ordinary day SEASON.on is false and nothing here runs.
 //
 // What it adds never takes a tap and never changes a game: a scene behind the
-// page, something falling in front of and behind it, a string of lights along the
-// top (behind the buttons there), and a pile that slowly gathers on the top edge
-// of every button and card, and tumbles off when she taps it. The games that draw
-// their whole page on a canvas ask SEASON for the colors and hats they need.
+// page, a string of lights along the top (behind the buttons there), and whatever is
+// alive in that season (shared/season-life.js): what moves in the air, and what lies
+// along the top edge of every button and card. The games that draw their whole page
+// on a canvas ask SEASON for the colors and hats they need.
 const SEASON = (function() {
   const root = document.documentElement;
-  const key = root.getAttribute('data-season');
+  const key = root.getAttribute('data-holiday');
   const look = SEASON_LOOKS[key] || null;
   const nothing = function() {};
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -61,6 +61,22 @@ const SEASON = (function() {
     const c = el.getContext('2d');
     c.scale(size, size);
     draw(c);
+    return el;
+  }
+
+  // Several small pictures side by side.
+  function strip(size, draws) {
+    const el = document.createElement('canvas');
+    el.width = size * draws.length;
+    el.height = size;
+    const c = el.getContext('2d');
+    draws.forEach(function(draw, i) {
+      c.save();
+      c.translate(size * (i + 0.5), size / 2);
+      c.scale(size * 0.4, size * 0.4);
+      draw(c);
+      c.restore();
+    });
     return el;
   }
 
@@ -144,8 +160,80 @@ const SEASON = (function() {
     c.restore();
   }
 
+  // Light colors show against a dark sky, and deep ones against a light one.
+  function fireColors() {
+    return look.fireworks[night || spot.mood ? 0 : 1];
+  }
+
+  // Rockets going up one after another and opening, each place in the sky with its
+  // own beat. The same moment always looks the same, so there is nothing to keep.
+  function drawFireworks(c, w, h, t) {
+    if (!look.fireworks || still) return;
+    const colors = fireColors();
+    const A = SEASON_ART;
+    [0.17, 0.42, 0.68, 0.86].forEach(function(at, i) {
+      const every = 3.1 + i * 0.83;
+      const count = Math.floor((t + i * 1.3) / every);
+      const u = (t + i * 1.3) / every - count;
+      const rand = A.dice(count * 17 + i * 5 + 3);
+      const x = w * (at + (rand() - 0.5) * 0.16);
+      const top = h * (0.12 + rand() * 0.42);
+      const color = colors[Math.floor(rand() * colors.length)];
+      const second = colors[Math.floor(rand() * colors.length)];
+      const wide = Math.min(w, h * 1.6) * (0.1 + rand() * 0.07);
+      if (u < 0.24) {
+        const up = 1 - Math.pow(1 - u / 0.24, 2);
+        const y = h * 1.05 + (top - h * 1.05) * up;
+        A.line(c, [[x, y + h * 0.07 * (1 - up)], [x, y]], '#ffe9b0', 2.4);
+        return;
+      }
+      const v = (u - 0.24) / 0.76;
+      const out = 1 - Math.pow(1 - Math.min(1, v * 1.25), 3);
+      const flash = c.createRadialGradient(x, top, 0, x, top, wide * 1.4);
+      flash.addColorStop(0, '#fff3c4');
+      flash.addColorStop(0.25, color);
+      flash.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      c.globalAlpha = Math.max(0, 0.5 - v * 1.6);
+      c.fillStyle = flash;
+      c.fillRect(x - wide * 1.4, top - wide * 1.4, wide * 2.8, wide * 2.8);
+      c.globalAlpha = Math.max(0, 1 - Math.pow(v, 2.4));
+      c.lineCap = 'round';
+      const arms = 18 + i * 2;
+      [[1, color], [0.6, second]].forEach(function(ring) {
+        c.strokeStyle = c.fillStyle = ring[1];
+        c.lineWidth = Math.max(2.2, wide * 0.036);
+        c.beginPath();
+        for (let k = 0; k < arms; k++) {
+          const a = (k + ring[0]) / arms * SEASON_ART.TAU;
+          const far = wide * ring[0] * out;
+          const near = far * (0.62 + v * 0.3);
+          const drop = wide * 0.5 * v * v;
+          c.moveTo(x + Math.cos(a) * near, top + Math.sin(a) * near + drop * 0.7);
+          c.lineTo(x + Math.cos(a) * far, top + Math.sin(a) * far + drop);
+        }
+        c.stroke();
+        // Each arm ends in a spark.
+        c.beginPath();
+        for (let k = 0; k < arms; k++) {
+          const a = (k + ring[0]) / arms * SEASON_ART.TAU;
+          const far = wide * ring[0] * out;
+          const r = wide * 0.034 * (1 - v * 0.4);
+          c.moveTo(x + Math.cos(a) * far + r, top + Math.sin(a) * far + wide * 0.5 * v * v);
+          c.arc(x + Math.cos(a) * far, top + Math.sin(a) * far + wide * 0.5 * v * v, r, 0, SEASON_ART.TAU);
+        }
+        c.fill();
+      });
+      c.globalAlpha = 1;
+    });
+  }
+
   // Whoever passes by, for a game that draws its own sky. `t` is any clock in seconds.
   function passBy(c, w, y, size, t) {
+    drawFireworks(c, w, y * 2, t);
+    visit(c, w, y, size, t);
+  }
+
+  function visit(c, w, y, size, t) {
     const v = look.visitor;
     if (!v || still) return;
     const u = ((t - v.first) % v.every) / v.takes;
@@ -167,6 +255,29 @@ const SEASON = (function() {
     root.style.setProperty('--season-print', 'url(' + tile.toDataURL() + ')');
     root.style.setProperty('--season-print-size', gap + 'px ' + gap * 1.6 + 'px');
     if (table) root.style.setProperty('--season-table', tableColor());
+    if (look.tint) setTint();
+  }
+
+  // The colors styles/season.css dresses the garden games, the memory cards and the
+  // paint shelf in. They come from the land the season has everywhere else.
+  function setTint() {
+    const dim = function(color) { return dark.matches ? SEASON_ART.mix(color, '#161d3d', 0.58) : color; };
+    const land = look.land;
+    const tint = look.tint;
+    const heaven = look.heaven || ['#7fcff5', '#ffffff'];
+    const all = {
+      ground: dim(land[1]), 'ground-top': dim(land[3]), 'ground-low': dim(land[0]), 'ground-edge': dim(SEASON_ART.mix(land[3], '#3a3050', 0.18)),
+      field: dim(land[1]), 'field-shade': dim(land[2]), 'field-light': dim(SEASON_ART.mix(land[0], '#ffffff', 0.3)),
+      stone: tint.stone[0], 'stone-edge': tint.stone[1], berry: tint.berry, 'flower-a': tint.flowers[0], 'flower-b': tint.flowers[1],
+      'card-a': tint.card[0], 'card-b': tint.card[1], 'card-edge': tint.card[2], 'shelf-a': tint.shelf[0], 'shelf-b': tint.shelf[1],
+      strip: dark.matches ? '#1b2352' : heaven[0]
+    };
+    Object.keys(all).forEach(function(name) { root.style.setProperty('--season-' + name, all[name]); });
+    root.style.setProperty('--season-emblem', 'url(' + picture(160, function(c) {
+      c.translate(0.5, 0.5);
+      c.scale(0.42, 0.42);
+      look.emblem(c);
+    }).toDataURL() + ')');
   }
 
   // ---- Layers ----------------------------------------------------------------------------
@@ -205,57 +316,7 @@ const SEASON = (function() {
     }
   }
 
-  // ---- What falls ---------------------------------------------------------------------------
-
-  const fall = look.fall;
-  const sprite = picture(48, centered(fall.sprite || nothing));
-  let flakes = [];
-  let some = 1;
-  let wind = 0;
-
-  function newFlake(isFront, anywhere) {
-    const p = { front: isFront, x: Math.random() * view.w, y: anywhere ? Math.random() * view.h : -14, vy: fall.speed[0] + Math.random() * (fall.speed[1] - fall.speed[0]), wave: Math.random() * 6.3, pace: 0.5 + Math.random(), vx: 0, life: 0 };
-    fall.make(p, Math.random);
-    if (!isFront) {
-      p.r *= 0.8;
-      p.vy *= 0.72;
-    }
-    return p;
-  }
-
-  function fillSky() {
-    flakes = [];
-    // As much falls on a phone as on a tablet, for its size.
-    const share = Math.min(1.5, view.w * view.h / 900000) * some;
-    for (let i = 0; i < fall.front * share; i++) flakes.push(newFlake(true, true));
-    if (air) for (let i = 0; i < fall.behind * share; i++) flakes.push(newFlake(false, true));
-  }
-
-  function stepFlakes(dt, t) {
-    wind = Math.sin(t * 0.13) * 9 + Math.sin(t * 0.41 + 2) * 5;
-    flakes = flakes.filter(function(p) {
-      p.wave += dt * p.pace * 1.7;
-      p.turn += (p.spin || 0) * dt;
-      p.x += (wind * (p.front ? 1.2 : 0.7) + Math.sin(p.wave) * fall.sway + p.vx) * dt;
-      p.vx *= 1 - Math.min(1, dt * 2);
-      if (p.puff) {
-        p.vy += 260 * dt;
-        p.life += dt;
-      }
-      const from = p.y;
-      p.y += p.vy * dt;
-      if (p.x < -20) p.x += view.w + 40;
-      if (p.x > view.w + 20) p.x -= view.w + 40;
-      if (p.front && !p.puff && landOn(p, from)) p.y = view.h + 99;
-      if (p.y < view.h + 16 && !(p.life > 0.9)) return true;
-      if (p.puff) return false;
-      p.x = Math.random() * view.w;
-      p.y = -14 - Math.random() * 20;
-      return true;
-    });
-  }
-
-  // ---- What piles up ---------------------------------------------------------------------------
+  // ---- What lies along the top of things ----------------------------------------------------------
 
   const piles = new Map();
   let ledgeBox = null;
@@ -270,7 +331,7 @@ const SEASON = (function() {
     canvas.className = 'season-pile';
     canvas.style.zIndex = z;
     ledgeBox.appendChild(canvas);
-    return { el: el, z: z, canvas: canvas, at: null, heap: [], full: still ? 1 : 0.4 + Math.random() * 0.2, shown: false, stale: true, seed: Math.random() * 60 };
+    return { el: el, z: z, canvas: canvas, at: null, heap: [], full: still ? 1 : 0.4 + Math.random() * 0.2, grown: still ? 1 : 0.3 + Math.random() * 0.25, shown: false, stale: true, seed: Math.random() * 60 };
   }
 
   function sizePile(pile, at) {
@@ -278,7 +339,7 @@ const SEASON = (function() {
     const w = at.w;
     pile.round = Math.min(parseFloat(style.borderTopLeftRadius) || 0, at.h / 2, w / 2);
     if (/%/.test(style.borderTopLeftRadius)) pile.round = Math.min(at.h, w) / 2;
-    pile.deep = Math.max(4, Math.min(19, at.h * 0.13, w * 0.12)) * look.pile.deep;
+    pile.deep = Math.max(4, Math.min(19, at.h * 0.13, w * 0.12)) * life.edge.deep;
     pile.inset = pile.round * 0.3;
     const n = Math.max(4, Math.ceil((w - pile.inset * 2) / PILE_STEP) + 1);
     if (pile.heap.length !== n) {
@@ -286,36 +347,38 @@ const SEASON = (function() {
       for (let i = 0; i < n; i++) pile.heap.push(pile.full * (0.75 + 0.25 * Math.sin(i * 0.7 + pile.seed)));
     }
     pile.step = (w - pile.inset * 2) / (n - 1);
-    pile.up = Math.ceil(pile.deep) + 3;
-    pile.down = Math.ceil(pile.round * 0.5 + pile.deep * 0.75) + 4;
-    pile.ctx = fit(pile.canvas, w - pile.inset * 2, pile.up + pile.down, sharpness);
-    pile.canvas.style.width = w - pile.inset * 2 + 'px';
+    pile.along = w - pile.inset * 2;
+    pile.up = Math.ceil(pile.deep * life.edge.up) + 3;
+    pile.down = Math.ceil(pile.round * 0.5 + pile.deep * life.edge.down) + 4;
+    pile.ctx = fit(pile.canvas, pile.along, pile.up + pile.down, sharpness);
+    pile.canvas.style.width = pile.along + 'px';
     pile.canvas.style.height = pile.up + pile.down + 'px';
     pile.w = w;
     pile.h = at.h;
+    // How far the rounded corner has dropped away, that far along.
+    pile.arc = function(x) {
+      const r = pile.round;
+      const at = Math.min(x, pile.along - x) + pile.inset;
+      return at < r ? r - Math.sqrt(Math.max(0, r * r - (r - at) * (r - at))) : 0;
+    };
+    // Nothing on it grows over a word or a picture just above: what would is shorter.
+    let clear = pile.deep * life.edge.up;
+    boxes().forEach(function(box) {
+      const low = box.at.bottom;
+      if (box.thing || box.at.right < at.left || box.at.left > at.left + w || low > at.top + 2 || at.top - low > clear) return;
+      clear = Math.max(0, at.top - low - 1);
+    });
+    pile.short = Math.max(0.3, clear / (pile.deep * life.edge.up));
     pile.stale = true;
   }
 
   function drawPile(pile) {
     const c = pile.ctx;
-    const n = pile.heap.length;
-    const r = pile.round;
-    const tops = [];
-    const lows = [];
-    for (let i = 0; i < n; i++) {
-      // How far the rounded corner has dropped away here.
-      const in1 = Math.min(i, n - 1 - i) * pile.step;
-      const x = in1 + pile.inset;
-      const arc = x < r ? r - Math.sqrt(Math.max(0, r * r - (r - x) * (r - x))) : 0;
-      const end = Math.min(1, in1 / (pile.deep * 1.3));
-      const taper = Math.sqrt(1 - (1 - end) * (1 - end));
-      const soft = (pile.heap[Math.max(0, i - 1)] + pile.heap[i] * 2 + pile.heap[Math.min(n - 1, i + 1)]) / 4;
-      tops.push(pile.up + arc - soft * pile.deep * taper);
-      const drip = 0.5 + 0.5 * Math.sin(i * PILE_STEP * 0.13 + pile.seed) * Math.sin(i * PILE_STEP * 0.057 + pile.seed * 2);
-      lows.push(pile.up + arc + 1 + (0.8 + drip * 1.6) * soft * pile.deep * 0.4 * taper);
-    }
     c.clearRect(0, 0, pile.w, pile.up + pile.down);
-    look.pile.draw(c, tops, lows, pile.step, night, pile.seed);
+    c.save();
+    c.translate(0, pile.up);
+    life.edge.draw(c, pile, night);
+    c.restore();
     pile.stale = false;
   }
 
@@ -362,63 +425,96 @@ const SEASON = (function() {
     });
   }
 
-  function addTo(pile, i, much) {
-    [[0, 1], [-1, 0.6], [1, 0.6], [-2, 0.25], [2, 0.25]].forEach(function(p) {
-      const at = i + p[0];
-      if (at >= 0 && at < pile.heap.length) pile.heap[at] = Math.min(1.12, pile.heap[at] + much * p[1] * (1.2 - pile.heap[at]));
-    });
-    pile.stale = true;
-  }
-
-  function landOn(p, from) {
-    const x = p.x + window.pageXOffset;
-    const was = from + window.pageYOffset;
-    const now = p.y + window.pageYOffset;
-    let landed = false;
-    piles.forEach(function(pile) {
-      if (landed || !pile.shown) return;
-      const at = pile.at;
-      if (x < at.x + pile.inset || x > at.x + at.w - pile.inset) return;
-      const top = at.y - 2;
-      if (was > top || now < top) return;
-      addTo(pile, Math.round((x - at.x - pile.inset) / pile.step), 0.3 + p.r * 0.03);
-      landed = true;
-    });
-    return landed;
-  }
-
   function growPiles(dt) {
     piles.forEach(function(pile) {
       if (!pile.shown) return;
-      if (Math.random() < dt * 1.5) addTo(pile, Math.floor(Math.random() * pile.heap.length), 0.2);
+      if (life.edge.grow(pile, dt)) pile.stale = true;
       if (pile.stale) drawPile(pile);
     });
   }
 
-  // Off it all comes when she taps the thing it is lying on.
-  function tumble(pile) {
-    const at = inPageAt(pile.el);
-    const many = Math.min(16, Math.round(at.w / 12));
-    pile.heap = pile.heap.map(function() { return 0.06 + Math.random() * 0.08; });
-    pile.stale = true;
-    if (still) return;
-    for (let i = 0; i < many; i++) {
-      const p = newFlake(true, true);
-      p.x = at.left + at.w * (i + Math.random()) / many;
-      p.y = at.top - 2;
-      p.vy = -40 - Math.random() * 70;
-      p.vx = (Math.random() - 0.5) * 220;
-      p.puff = true;
-      p.r = Math.min(p.r, 4.4);
-      flakes.push(p);
+  // Where the thing under a pile is on the screen now, or null while it is away.
+  function where(pile) {
+    if (!pile.shown || !piles.has(pile.el)) return null;
+    const at = pile.at;
+    return { pile: pile, x: at.x - window.pageXOffset, y: at.y - window.pageYOffset, w: at.w, h: at.h };
+  }
+
+  function ledges() {
+    const all = [];
+    piles.forEach(function(pile) {
+      const at = where(pile);
+      if (at) all.push(at);
+    });
+    return all;
+  }
+
+  // Every word and picture on the page, for whoever wants to stand where there is none.
+  let taken = { at: -1, boxes: [] };
+
+  function boxes() {
+    if (clock - taken.at < 1.5 && taken.at >= 0) return taken.boxes;
+    taken = { at: clock, boxes: [] };
+    const add = function(r, thing) { if (r.width > 1 && r.height > 1) taken.boxes.push({ at: r, thing: thing }); };
+    const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    while (words.nextNode()) {
+      const word = words.currentNode;
+      if (!/\S/.test(word.nodeValue) || /^(SCRIPT|STYLE|OPTION)$/.test(word.parentNode.nodeName)) continue;
+      range.selectNodeContents(word);
+      Array.from(range.getClientRects()).forEach(function(r) { add(r, false); });
     }
+    document.querySelectorAll('img, svg, select').forEach(function(el) { add(el.getBoundingClientRect(), false); });
+    document.querySelectorAll('button').forEach(function(el) { add(el.getBoundingClientRect(), true); });
+    return taken.boxes;
+  }
+
+  // The widest stretch along the top of something with nothing in the way for `tall`
+  // above it: [from, to] on the screen, or null.
+  function room(ledge, tall) {
+    const top = ledge.y - tall;
+    if (top < 26 || ledge.y > view.h - 10) return null;
+    const pad = ledge.pile.round * 0.6;
+    let gaps = [[ledge.x + pad, ledge.x + ledge.w - pad]];
+    boxes().forEach(function(box) {
+      const r = box.at;
+      if (r.bottom <= top || r.top >= ledge.y - 2) return;
+      gaps = gaps.reduce(function(left, gap) {
+        if (r.right <= gap[0] || r.left >= gap[1]) return left.concat([gap]);
+        return left.concat([[gap[0], r.left], [r.right, gap[1]]].filter(function(g) { return g[1] - g[0] > 10; }));
+      }, []);
+    });
+    gaps.sort(function(a, b) { return b[1] - b[0] - (a[1] - a[0]); });
+    return gaps[0] || null;
   }
 
   function onTap(event) {
+    if (still) return;
+    if (life.touch) life.touch(event.clientX, event.clientY);
     piles.forEach(function(pile, el) {
-      if (pile.shown && el.contains(event.target)) tumble(pile);
+      if (pile.shown && el.contains(event.target)) life.tapped(pile);
     });
   }
+
+  // ---- What is alive ------------------------------------------------------------------------------
+
+  // A tablet that can't keep up gets less of it rather than a slower game.
+  let some = 1;
+
+  const life = SEASON_LIFE[look.life]({
+    view: function() { return view; },
+    night: function() { return night; },
+    fireColors: fireColors,
+    // As much goes on on a phone as on a tablet, for its size.
+    many: function() { return Math.min(1.5, view.w * view.h / 900000) * some; },
+    hasBack: !!spot.behind || !!document.querySelector('.who-picker'),
+    ledges: ledges,
+    where: where,
+    room: room,
+    picture: picture,
+    strip: strip,
+    centered: centered
+  }, look);
 
   // ---- The string of lights ------------------------------------------------------------------------
 
@@ -551,8 +647,9 @@ const SEASON = (function() {
         }
       }
     }
-    passBy(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
-    fall.draw(c, flakes.filter(function(p) { return !p.front; }), sprite, false, night);
+    drawFireworks(c, view.w, view.h * (scene ? spot.horizon * (spot.floor || 1) : 0.5), t);
+    visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
+    life.behind(c, t);
   }
 
   function frame(now) {
@@ -570,17 +667,16 @@ const SEASON = (function() {
       root.classList.toggle('is-picking', !!document.querySelector('.who-picker:not([hidden])'));
     }
     if (still) return;
-    // A tablet that can't keep up gets less snow rather than a slower game.
     slow = gone > 60 && gone < 400 ? slow + 1 : Math.max(0, slow - 0.5);
     if (slow > 25 && some > 0.3) {
       some *= 0.6;
       slow = 0;
-      fillSky();
+      life.fill();
     }
     growPiles(dt);
-    stepFlakes(dt, clock);
+    life.step(dt, clock);
     front.ctx.clearRect(0, 0, view.w, view.h);
-    fall.draw(front.ctx, flakes.filter(function(p) { return p.front; }), sprite, true, night);
+    life.front(front.ctx, clock);
     if (air && (!spot.pickerOnly || root.classList.contains('is-picking'))) drawAir(clock);
     if (sinceLights > 90) {
       sinceLights = 0;
@@ -599,13 +695,14 @@ const SEASON = (function() {
       hangString(string);
       drawString(string, clock);
     });
-    fillSky();
+    life.fill();
     crownTitle();
     piles.forEach(function(pile) { pile.w = 0; });
   }
 
   function start() {
     root.classList.add('season-on');
+    if (look.tint) root.classList.add('season-tint');
     if (table) root.classList.add('season-table');
     setPictures();
     // The page that asks who she is covers the whole game, so it gets the scene too.

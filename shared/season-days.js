@@ -1,7 +1,7 @@
 // Which holiday the app is dressed up for today, if any.
 //
 // Every page loads this in its <head>, before anything is drawn. It puts the
-// season's name on <html data-season="...">, which is all that styles/season.css
+// season's name on <html data-season="..." data-holiday="...">, which is all that styles/season.css
 // and shared/season.js go by. Nothing about how a game plays may depend on it.
 //
 // For a grown-up: index.html?season=christmas tries a season on, for as long as
@@ -25,11 +25,43 @@ function firstOfAdvent(year) {
   return eve - weekdayOf(eve) - 21;
 }
 
+// Easter Sunday, by the usual sum for the Western calendar.
+function easterOf(year) {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - c % 4) % 7;
+  const f = d + e - 7 * Math.floor((a + 11 * d + 22 * e) / 451) + 114;
+  return dayNumber(year, Math.floor(f / 31), f % 31 + 1);
+}
+
+// The fourth Thursday of November.
+function thanksgivingOf(year) {
+  const first = dayNumber(year, 11, 1);
+  return first + (4 - weekdayOf(first) + 7) % 7 + 21;
+}
+
+function eachYear(fromMonth, fromDay, toMonth, toDay) {
+  return function(year) { return [dayNumber(year, fromMonth, fromDay), dayNumber(year, toMonth, toDay)]; };
+}
+
 // `days(year)` is the first and the last day, as day numbers. The first season
 // in the list that has today in it is the one.
 const SEASONS = [
+  // Christmas with fireworks over it, on New Year's Eve and New Year's Day.
+  { key: 'new-year', wears: 'christmas', days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
   // The twelfth day of Christmas is January 5, counting Christmas Day as one.
-  { key: 'christmas', days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } }
+  { key: 'christmas', days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } },
+  { key: 'valentines', days: eachYear(2, 7, 2, 14) },
+  // Before Easter, so that an early Easter leaves it its own day.
+  { key: 'st-patricks', days: eachYear(3, 11, 3, 17) },
+  // From Palm Sunday through the Sunday after Easter.
+  { key: 'easter', days: function(year) { return [easterOf(year) - 7, easterOf(year) + 7]; } },
+  { key: 'fourth-of-july', days: eachYear(6, 28, 7, 4) },
+  { key: 'halloween', days: eachYear(10, 15, 10, 31) },
+  // From the week before through that Saturday. Advent is never sooner than the day after.
+  { key: 'thanksgiving', days: function(year) { return [thanksgivingOf(year) - 10, thanksgivingOf(year) + 2]; } }
 ];
 
 function seasonOn(date) {
@@ -59,10 +91,15 @@ function seasonToShow(date, search, storage) {
 
 if (typeof document !== 'undefined') {
   const season = seasonToShow(new Date(), window.location.search, window.sessionStorage);
-  if (season) document.documentElement.setAttribute('data-season', season);
+  if (season) {
+    const found = SEASONS.find(function(one) { return one.key === season; });
+    document.documentElement.setAttribute('data-holiday', season);
+    // The styles it goes by, which can be another season's.
+    document.documentElement.setAttribute('data-season', found.wears || season);
+  }
 }
 
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SEASONS, dayNumber, firstOfAdvent, seasonOn, seasonToShow };
+  module.exports = { SEASONS, dayNumber, firstOfAdvent, easterOf, thanksgivingOf, seasonOn, seasonToShow };
 }

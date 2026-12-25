@@ -1,0 +1,1086 @@
+// What is alive on the page in each season: what moves in the air, what grows along
+// the top of things, who comes out from behind them, and what all of it does when she
+// taps. A look (shared/season-looks.js, shared/season-holidays.js) names one of these
+// as its `life`. Each season has its own, so that no two are the same thing in other
+// colors. shared/season.js runs it: it makes one with `kit`, then calls
+//   fill()            the page has a new size
+//   step(dt, t)       a moment has gone by
+//   behind(c, t)      draw behind the page (only pages that have a scene)
+//   front(c, t)       draw in front of it
+//   tapped(pile)      she tapped the thing that `pile` lies along
+//   touch(x, y)       she touched the page there
+//   edge              what lies along the top of things: `deep`, how far `up` and
+//                     `down` it reaches in units of its depth, `draw(c, pile, night)`,
+//                     and `grow(pile, dt)`, which says whether to draw it again
+const SEASON_LIFE = (function() {
+  const A = SEASON_ART;
+  const TAU = A.TAU;
+
+  function pick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+
+  function between(a, b) {
+    return a + Math.random() * (b - a);
+  }
+
+  function smooth(u) {
+    const v = Math.max(0, Math.min(1, u));
+    return v * v * (3 - 2 * v);
+  }
+
+  // Comes up a little too big and settles.
+  function pop(u) {
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    return 1 + 2.7 * Math.pow(u - 1, 3) + 1.7 * Math.pow(u - 1, 2);
+  }
+
+  // Grows in over some seconds, a few steps a second so it isn't redrawn all the time.
+  function growing(seconds) {
+    return function(pile, dt) {
+      if (pile.grown >= 1) return false;
+      const was = Math.floor(pile.grown * seconds * 9);
+      pile.grown = Math.min(1, pile.grown + dt / seconds);
+      return Math.floor(pile.grown * seconds * 9) !== was || pile.grown === 1;
+    };
+  }
+
+  // Places along an edge, `gap` apart and never quite even. Each comes in its turn.
+  function spots(pile, gap, draw) {
+    const rand = A.dice(Math.floor(pile.seed * 97) + 7);
+    const many = Math.max(1, Math.round(pile.along / gap));
+    for (let i = 0; i < many; i++) {
+      const x = pile.along * (i + 0.5 + (rand() - 0.5) * 0.5) / many;
+      const turn = rand();
+      draw(x, pile.arc(x), pop((pile.grown * 1.3 - turn) / 0.3), rand, i);
+    }
+  }
+
+  // Someone who comes up from behind a card, goes along the top of it or only looks
+  // about, and goes back down. They keep to edges with nothing to read just above.
+  function walker(kit, o) {
+    let who = null;
+    let wait = between(1.5, 4);
+
+    function come() {
+      const free = [];
+      kit.ledges().forEach(function(ledge) {
+        const tall = Math.max(o.tall[0], Math.min(o.tall[1], ledge.h * 0.34));
+        if (ledge.w < tall * 1.6) return;
+        const room = kit.room(ledge, tall * 1.12);
+        if (room && room[1] - room[0] > tall * (o.stay ? 1 : 2.6)) free.push({ pile: ledge.pile, tall: tall, room: [room[0] - ledge.x, room[1] - ledge.x] });
+      });
+      if (!free.length) return;
+      who = pick(free);
+      who.side = Math.random() < 0.5 ? 1 : -1;
+      who.age = 0;
+      const pad = who.tall * 0.5;
+      who.from = o.stay ? between(who.room[0] + pad, who.room[1] - pad) : who.side > 0 ? who.room[0] + pad : who.room[1] - pad;
+      who.to = o.stay ? who.from : who.side > 0 ? who.room[1] - pad : who.room[0] + pad;
+      who.last = 0.45 + (o.stay || Math.abs(who.to - who.from) / (o.speed * who.tall)) + 0.4;
+      who.along = 0;
+      if (o.came) o.came(who);
+    }
+
+    return {
+      step: function(dt) {
+        if (!who) {
+          wait -= dt;
+          if (wait < 0) {
+            wait = between(o.every[0], o.every[1]);
+            come();
+          }
+          return;
+        }
+        who.age += dt;
+        who.along = o.stay ? 0 : smooth((who.age - 0.45) / Math.max(0.1, who.last - 0.85)) * 0.4 + 0.6 * Math.max(0, Math.min(1, (who.age - 0.45) / Math.max(0.1, who.last - 0.85)));
+        const at = kit.where(who.pile);
+        if (!at || who.age > who.last) {
+          who = null;
+          return;
+        }
+        if (o.going) o.going(who, at, dt);
+      },
+      draw: function(c, t) {
+        const at = who && kit.where(who.pile);
+        if (!at) return;
+        const up = Math.min(pop(who.age / 0.45), smooth((who.last - who.age) / 0.35));
+        const x = at.x + who.from + (who.to - who.from) * who.along;
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, kit.view().w, at.y + 1);
+        c.clip();
+        c.translate(x, at.y + who.tall * 1.15 * (1 - up));
+        o.draw(c, who.tall, t, who);
+        c.restore();
+      },
+      // Down they go when she taps what they are standing on.
+      shoo: function(pile) {
+        if (who && who.pile === pile) who.last = Math.min(who.last, who.age + 0.35);
+      }
+    };
+  }
+
+  // Little things that fly apart and are gone: sparks, petals, bits of a popped heart.
+  function bits(kit) {
+    let all = [];
+    return {
+      add: function(p) { if (all.length < 260) all.push(Object.assign({ age: 0, life: 1, vx: 0, vy: 0, pull: 200, drag: 0.6, turn: Math.random() * 6, spin: between(-4, 4) }, p)); },
+      step: function(dt) {
+        const ledges = all.length ? kit.ledges() : [];
+        all = all.filter(function(p) {
+          p.age += dt;
+          p.vy += p.pull * dt;
+          p.vx *= 1 - Math.min(1, p.drag * dt);
+          p.vy *= 1 - Math.min(1, p.drag * dt);
+          p.wasX = p.x;
+          p.wasY = p.y;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.turn += p.spin * dt;
+          if (p.bounce && p.vy > 0) {
+            ledges.forEach(function(ledge) {
+              if (p.x > ledge.x && p.x < ledge.x + ledge.w && p.wasY <= ledge.y && p.y > ledge.y) {
+                p.y = ledge.y;
+                p.vy *= -p.bounce;
+              }
+            });
+          }
+          return p.age < p.life && p.y < kit.view().h + 30;
+        });
+      },
+      draw: function(c) {
+        all.forEach(function(p) {
+          c.globalAlpha = Math.min(1, (1 - p.age / p.life) * 1.8);
+          p.draw(c, p);
+        });
+        c.globalAlpha = 1;
+      }
+    };
+  }
+
+  function spark(c, p) {
+    c.strokeStyle = p.color;
+    c.lineWidth = p.r;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035);
+    c.lineTo(p.x, p.y);
+    c.stroke();
+  }
+
+  // ---- Christmas: snow. Thanksgiving: leaves, with gusts of wind ---------------------------
+
+  // What falls lands on things and piles up there. With `fall.gusts` the wind gets up
+  // now and then, blows it all sideways, and takes what lay on things with it.
+  function drift(kit, look) {
+    const fall = look.fall;
+    const sprite = fall.kinds ? kit.strip(48, fall.kinds) : kit.picture(48, kit.centered(fall.sprite || function() {}));
+    let flakes = [];
+    let wind = 0;
+    let force = 0;
+    let gust = { wait: between(3, 5), age: 0, side: Math.random() < 0.5 ? 1 : -1, brought: 0 };
+
+    function newFlake(isFront, anywhere) {
+      const view = kit.view();
+      const p = { front: isFront, x: Math.random() * view.w, y: anywhere ? Math.random() * view.h : -14, vy: between(fall.speed[0], fall.speed[1]), wave: Math.random() * 6.3, pace: 0.5 + Math.random(), vx: 0, life: 0 };
+      fall.make(p, Math.random);
+      if (!isFront) {
+        p.r *= 0.8;
+        p.vy *= 0.72;
+      }
+      return p;
+    }
+
+    function fill() {
+      flakes = [];
+      for (let i = 0; i < fall.front * kit.many(); i++) flakes.push(newFlake(true, true));
+      if (kit.hasBack) for (let i = 0; i < fall.behind * kit.many(); i++) flakes.push(newFlake(false, true));
+    }
+
+    function addTo(pile, i, much) {
+      [[0, 1], [-1, 0.6], [1, 0.6], [-2, 0.25], [2, 0.25]].forEach(function(p) {
+        const at = i + p[0];
+        if (at >= 0 && at < pile.heap.length) pile.heap[at] = Math.min(1.12, pile.heap[at] + much * p[1] * (1.2 - pile.heap[at]));
+      });
+      pile.stale = true;
+    }
+
+    function landOn(p, from) {
+      return kit.ledges().some(function(ledge) {
+        const pile = ledge.pile;
+        const top = ledge.y - 2;
+        if (p.x < ledge.x + pile.inset || p.x > ledge.x + ledge.w - pile.inset || from > top || p.y < top) return false;
+        addTo(pile, Math.round((p.x - ledge.x - pile.inset) / pile.step), 0.3 + p.r * 0.03);
+        return true;
+      });
+    }
+
+    // One of them, off the top of something and into the air.
+    function lift(ledge, share) {
+      const p = newFlake(true, true);
+      p.x = ledge.x + ledge.w * share;
+      p.y = ledge.y - 2;
+      p.puff = true;
+      p.r = Math.min(p.r, fall.kinds ? 8 : 4.4);
+      flakes.push(p);
+      return p;
+    }
+
+    function blow(dt) {
+      gust.age += dt;
+      const long = 3.4;
+      if (gust.age < gust.wait) return;
+      const u = (gust.age - gust.wait) / long;
+      if (u >= 1) {
+        gust = { wait: between(6, 9), age: 0, side: Math.random() < 0.6 ? gust.side : -gust.side, brought: 0 };
+        force = 0;
+        return;
+      }
+      force = Math.sin(Math.PI * Math.min(1, u * 1.15)) * (0.86 + 0.14 * Math.sin(u * 21));
+      if (force < 0) force = 0;
+      // It brings its own along, tumbling over and over.
+      const view = kit.view();
+      while (gust.brought < u * 34 * kit.many()) {
+        gust.brought += 1;
+        const p = newFlake(true, true);
+        p.x = gust.side > 0 ? -16 : view.w + 16;
+        p.y = view.h * (Math.random() * 0.95);
+        p.vx = gust.side * between(150, 330);
+        p.blown = true;
+        flakes.push(p);
+      }
+      kit.ledges().forEach(function(ledge) {
+        const heap = ledge.pile.heap;
+        for (let i = 0; i < heap.length; i++) heap[i] = Math.max(0.05, heap[i] - dt * force * (0.25 + 0.5 * Math.random()));
+        ledge.pile.stale = true;
+        if (Math.random() < dt * force * ledge.w / 24) {
+          const p = lift(ledge, Math.random());
+          p.puff = false;
+          p.blown = true;
+          p.vx = gust.side * between(90, 240);
+          p.vy = between(-70, 10);
+        }
+      });
+    }
+
+    return {
+      fill: fill,
+      step: function(dt, t) {
+        if (fall.gusts) blow(dt);
+        const view = kit.view();
+        wind = Math.sin(t * 0.13) * 9 + Math.sin(t * 0.41 + 2) * 5 + force * gust.side * 330;
+        flakes = flakes.filter(function(p) {
+          p.wave += dt * p.pace * (1.7 + force * 4);
+          p.turn += (p.spin || 0) * dt * (1 + force * 5);
+          p.x += (wind * (p.front ? 1.2 : 0.7) * (force ? p.pace : 1) + Math.sin(p.wave) * fall.sway + p.vx) * dt;
+          p.vx *= 1 - Math.min(1, dt * (p.blown ? 0.4 : 2));
+          if (p.puff) {
+            p.vy += 260 * dt;
+            p.life += dt;
+          }
+          const from = p.y;
+          p.y += (p.vy * (1 - force * 0.7) + Math.cos(p.wave * 1.6) * force * 150) * dt;
+          if (p.blown) return p.x > -40 && p.x < view.w + 40 && p.y < view.h + 16;
+          if (p.x < -20) p.x += view.w + 40;
+          if (p.x > view.w + 20) p.x -= view.w + 40;
+          if (p.front && !p.puff && landOn(p, from)) p.y = view.h + 99;
+          if (p.y < view.h + 16 && !(p.life > 0.9)) return true;
+          if (p.puff) return false;
+          p.x = Math.random() * view.w;
+          p.y = -14 - Math.random() * 20;
+          return true;
+        });
+      },
+      behind: function(c) { fall.draw(c, flakes.filter(function(p) { return !p.front; }), sprite, false, kit.night()); },
+      front: function(c) { fall.draw(c, flakes.filter(function(p) { return p.front; }), sprite, true, kit.night()); },
+      // Off it all comes.
+      tapped: function(pile) {
+        const ledge = kit.where(pile);
+        const many = Math.min(16, Math.round(ledge.w / 12));
+        pile.heap = pile.heap.map(function() { return 0.06 + Math.random() * 0.08; });
+        pile.stale = true;
+        for (let i = 0; i < many; i++) {
+          const p = lift(ledge, (i + Math.random()) / many);
+          p.vy = -40 - Math.random() * 70;
+          p.vx = (Math.random() - 0.5) * 220;
+        }
+      },
+      edge: {
+        deep: look.pile.deep,
+        up: 1,
+        down: 0.75,
+        grow: function(pile, dt) {
+          if (Math.random() < dt * (fall.gusts ? 5 : 1.5)) addTo(pile, Math.floor(Math.random() * pile.heap.length), 0.2);
+          return false;
+        },
+        draw: function(c, pile, night) {
+          const n = pile.heap.length;
+          const tops = [];
+          const lows = [];
+          for (let i = 0; i < n; i++) {
+            const arc = pile.arc(i * pile.step);
+            const end = Math.min(1, Math.min(i, n - 1 - i) * pile.step / (pile.deep * 1.3));
+            const taper = Math.sqrt(1 - (1 - end) * (1 - end));
+            const soft = (pile.heap[Math.max(0, i - 1)] + pile.heap[i] * 2 + pile.heap[Math.min(n - 1, i + 1)]) / 4;
+            tops.push(arc - soft * pile.deep * taper);
+            const drip = 0.5 + 0.5 * Math.sin(i * 0.65 + pile.seed) * Math.sin(i * 0.285 + pile.seed * 2);
+            lows.push(arc + 1 + (0.8 + drip * 1.6) * soft * pile.deep * 0.4 * taper);
+          }
+          look.pile.draw(c, tops, lows, pile.step, night, pile.seed, sprite);
+        }
+      }
+    };
+  }
+
+  // The wind and its leaves, and a turkey who takes a walk along the top of things.
+  function harvest(kit, look) {
+    const leaves = drift(kit, look);
+    const turkey = walker(kit, {
+      tall: [30, 62], every: [5, 10], speed: 1.15,
+      draw: function(c, s, t, who) {
+        const step = who.age * 9;
+        c.translate(0, -Math.abs(Math.sin(step)) * s * 0.05);
+        c.rotate(Math.sin(step) * 0.09);
+        A.turkey(c, 0, 0, s);
+      }
+    });
+    return Object.assign({}, leaves, {
+      step: function(dt, t) {
+        leaves.step(dt, t);
+        turkey.step(dt);
+      },
+      front: function(c, t) {
+        turkey.draw(c, t);
+        leaves.front(c, t);
+      },
+      tapped: function(pile) {
+        leaves.tapped(pile);
+        turkey.shoo(pile);
+      }
+    });
+  }
+
+  // ---- Valentine's Day: roses climb along things, and hearts float up and pop -----------------
+
+  const ROSES = ['#e8315f', '#ff7ea2', '#ffffff', '#ff4777'];
+
+  function rose(c, x, y, r, color) {
+    A.dot(c, x, y, r, A.mix(color, '#8e0f3c', 0.34));
+    for (let i = 0; i < 5; i++) A.dot(c, x + Math.cos(i * TAU / 5 - 0.6) * r * 0.42, y + Math.sin(i * TAU / 5 - 0.6) * r * 0.42, r * 0.5, i % 2 ? color : A.mix(color, '#ffffff', 0.22));
+    A.dot(c, x, y, r * 0.42, A.mix(color, '#8e0f3c', 0.24));
+    A.dot(c, x - r * 0.06, y - r * 0.08, r * 0.24, color);
+  }
+
+  function hearts(kit) {
+    const colors = ['#ff5c8a', '#e8315f', '#ff9ab8', '#ff4777'];
+    const flying = bits(kit);
+    let all = [];
+
+    function rise(isFront, anywhere) {
+      const view = kit.view();
+      return { front: isFront, x: Math.random() * view.w, y: anywhere ? Math.random() * view.h : view.h + 24, r: isFront ? between(7, 15) : between(12, 30), v: isFront ? between(26, 60) : between(14, 32), wave: Math.random() * 6, color: pick(colors), top: view.h * between(0.05, 0.6), size: anywhere ? 1 : 0.4 };
+    }
+
+    function burst(p) {
+      for (let i = 0; i < 7; i++) {
+        const a = i / 7 * TAU + Math.random();
+        const v = between(50, 130);
+        flying.add({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, r: p.r * between(0.28, 0.5), color: i % 3 ? p.color : '#ffffff', life: 0.8, pull: 60, drag: 2, draw: function(c, q) { A.heart(c, q.x, q.y, q.r, q.color, Math.sin(q.turn) * 0.5); } });
+      }
+    }
+
+    function draw(c, isFront) {
+      all.forEach(function(p) {
+        if (p.front !== isFront) return;
+        const beat = 1 + Math.sin(p.wave * 3) * 0.06;
+        c.globalAlpha = isFront ? 0.9 : 0.4;
+        A.heart(c, p.x + Math.sin(p.wave) * p.r * 1.4, p.y, p.r * beat * Math.min(1, p.size), p.color, Math.sin(p.wave) * 0.24);
+        A.dot(c, p.x + Math.sin(p.wave) * p.r * 1.4 - p.r * 0.36, p.y - p.r * 0.32, p.r * 0.13, 'rgba(255, 255, 255, 0.85)');
+      });
+      c.globalAlpha = 1;
+    }
+
+    return {
+      fill: function() {
+        all = [];
+        for (let i = 0; i < 12 * kit.many(); i++) all.push(rise(true, true));
+        if (kit.hasBack) for (let i = 0; i < 16 * kit.many(); i++) all.push(rise(false, true));
+      },
+      step: function(dt) {
+        flying.step(dt);
+        all = all.map(function(p) {
+          p.y -= p.v * dt;
+          p.wave += dt * 1.1;
+          p.size += dt * 0.8;
+          if (p.front && p.y < p.top) {
+            burst(p);
+            // The next one may come out of a rose.
+            const ledges = kit.ledges();
+            const q = rise(true, false);
+            if (ledges.length && Math.random() < 0.6) {
+              const from = pick(ledges);
+              q.x = from.x + from.w * Math.random();
+              q.y = from.y;
+              q.top = q.y - between(60, 260);
+            }
+            return q;
+          }
+          return p.y < -40 ? rise(p.front, false) : p;
+        });
+      },
+      behind: function(c) { draw(c, false); },
+      front: function(c) {
+        draw(c, true);
+        flying.draw(c);
+      },
+      touch: function(x, y) {
+        all = all.map(function(p) {
+          if (!p.front || Math.hypot(p.x - x, p.y - y) > 44) return p;
+          burst(p);
+          return rise(true, false);
+        });
+      },
+      // The petals come off, and it all grows again.
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        for (let i = 0; i < Math.min(14, at.w / 14); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-70, 70), vy: between(-120, -30), r: between(3.5, 6), color: pick(ROSES), life: 1.5, pull: 150, drag: 1.6, draw: function(c, q) { A.at(c, q.x, q.y, q.r, q.turn, function() { A.petal(c, q.color); }); } });
+        pile.grown = 0.1;
+        pile.stale = true;
+      },
+      edge: {
+        deep: 1, up: 1.05, down: 1.1,
+        grow: growing(11),
+        draw: function(c, pile) {
+          const d = pile.deep;
+          const wave = function(x) { return pile.arc(x) + Math.sin(x / d * 0.9 + pile.seed) * d * 0.24; };
+          // The stem comes in from both ends.
+          const reach = pile.along * 0.5 * Math.min(1, pile.grown * 1.4);
+          [0, 1].forEach(function(end) {
+            const points = [];
+            for (let x = 0; x <= reach; x += 4) points.push([end ? pile.along - x : x, wave(end ? pile.along - x : x)]);
+            if (points.length > 1) A.line(c, points, '#4f9e5a', Math.max(1.4, d * 0.13));
+          });
+          spots(pile, d * 1.15, function(x, arc, size, rand, i) {
+            const lean = i % 2 ? 0.5 : -0.5;
+            if (size > 0) A.leaf(c, x + lean * d * 0.3, wave(x) + (i % 3 - 1) * d * 0.3, d * 0.4 * size, i % 2 ? '#5fb267' : '#4a9a58', (i % 2 ? 1 : -1) * (0.9 + rand()));
+          });
+          spots(pile, d * 2.5, function(x, arc, size, rand) { if (size > 0) rose(c, x, wave(x) - d * 0.04, d * (0.42 + rand() * 0.16) * size, ROSES[Math.floor(rand() * 4)]); });
+        }
+      }
+    };
+  }
+
+  // ---- St. Patrick's Day: clovers sprout, coins bounce from card to card, someone is hiding --------
+
+  function gold(kit) {
+    const flying = bits(kit);
+    let coins = [];
+    let wait = 0.5;
+
+    function glint(x, y, much) {
+      for (let i = 0; i < much; i++) flying.add({ x: x, y: y, vx: between(-80, 80), vy: between(-90, 20), r: between(2.4, 4.6), color: pick(['#fff2b3', '#ffcf33', '#ffffff']), life: 0.55, pull: 120, drag: 2, draw: function(c, q) { A.star(c, q.x, q.y, q.r, q.color, 4); } });
+    }
+
+    function toss(x, y, vx, vy) {
+      if (coins.length < 14) coins.push({ x: x, y: y, vx: vx, vy: vy, r: between(8, 12), turn: Math.random() * 6, hits: 0, rest: 0 });
+    }
+
+    const hiding = walker(kit, {
+      tall: [38, 78], every: [4, 8], stay: 3.4,
+      came: function(who) { who.thrown = 0; },
+      going: function(who, at) {
+        // A handful of gold over the side while he waves.
+        if (who.thrown < 5 && who.age > 1 + who.thrown * 0.32) {
+          who.thrown += 1;
+          toss(at.x + who.from + who.tall * 0.3, at.y - who.tall * 0.7, between(-150, 150), between(-260, -150));
+        }
+      },
+      draw: function(c, s, t) {
+        c.scale(s / 96, s / 96);
+        c.rotate(Math.sin(t * 2.4) * 0.06);
+        c.translate(0, -18);
+        A.leprechaun(c, t);
+      }
+    });
+
+    return {
+      fill: function() { coins = []; },
+      step: function(dt) {
+        const view = kit.view();
+        flying.step(dt);
+        hiding.step(dt);
+        wait -= dt;
+        if (wait < 0) {
+          wait = between(0.9, 2.2) / kit.many();
+          toss(Math.random() * view.w, -14, between(-70, 70), between(20, 90));
+        }
+        const ledges = kit.ledges();
+        coins = coins.filter(function(p) {
+          if (p.rest) {
+            p.rest += dt;
+            const at = kit.where(p.on);
+            if (at && p.rest < 2.2) {
+              p.x = at.x + p.at;
+              p.y = at.y - p.r;
+              return true;
+            }
+            glint(p.x, p.y, 6);
+            return false;
+          }
+          p.vy += 620 * dt;
+          const was = p.y + p.r;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.turn += dt * 8;
+          if (p.vy > 0) {
+            ledges.some(function(ledge) {
+              if (p.x < ledge.x || p.x > ledge.x + ledge.w || was > ledge.y + 2 || p.y + p.r < ledge.y) return false;
+              p.y = ledge.y - p.r;
+              p.hits += 1;
+              glint(p.x, ledge.y, 3);
+              if (p.hits > 3 || p.vy < 90) {
+                p.rest = 0.01;
+                p.on = ledge.pile;
+                p.at = p.x - ledge.x;
+              } else {
+                p.vy *= -0.56;
+                p.vx = p.vx * 0.9 + between(-40, 40);
+              }
+              return true;
+            });
+          }
+          return p.y < view.h + 20 && p.x > -30 && p.x < view.w + 30;
+        });
+      },
+      behind: function() {},
+      front: function(c, t) {
+        hiding.draw(c, t);
+        coins.forEach(function(p) {
+          c.save();
+          c.translate(p.x, p.y);
+          c.scale(p.rest ? 1 : Math.max(0.16, Math.abs(Math.cos(p.turn))), 1);
+          A.coin(c, p.r);
+          c.restore();
+        });
+        flying.draw(c);
+      },
+      touch: function(x, y) {
+        coins = coins.filter(function(p) {
+          if (Math.hypot(p.x - x, p.y - y) > 40) return true;
+          glint(p.x, p.y, 10);
+          return false;
+        });
+      },
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        for (let i = 0; i < Math.min(12, at.w / 16); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-90, 90), vy: between(-190, -70), r: between(4, 7), color: pick(['#2f9e52', '#5cc97a', '#7be08f']), life: 1.1, pull: 320, draw: function(c, q) { A.clover(c, q.x, q.y, q.r, q.color, 3, q.turn); } });
+        hiding.shoo(pile);
+        pile.grown = 0.05;
+        pile.stale = true;
+      },
+      edge: {
+        deep: 1, up: 1.75, down: 0.35,
+        grow: growing(8),
+        draw: function(c, pile) {
+          const d = pile.deep;
+          [0, 1].forEach(function(row) {
+            spots(Object.assign({}, pile, { seed: pile.seed + row }), d * (row ? 0.72 : 0.95), function(x, arc, size, rand, i) {
+              if (size <= 0) return;
+              const tall = d * (row ? 0.35 + rand() * 0.4 : 0.8 + rand() * 0.55) * size * pile.short;
+              const lean = (rand() - 0.5) * d * 0.5;
+              const green = ['#2f9e52', '#3fb565', '#22893f', '#5cc97a'][Math.floor(rand() * 4)];
+              A.line(c, [[x, arc + d * 0.2], [x + lean * 0.4, arc - tall * 0.5], [x + lean, arc - tall]], A.mix(green, '#0b3d1c', 0.25), Math.max(1, d * 0.08));
+              A.clover(c, x + lean, arc - tall, d * 0.42 * size * Math.max(0.6, pile.short), green, !row && i % 5 === 2 ? 4 : 3, lean / d);
+            });
+          });
+        }
+      }
+    };
+  }
+
+  // ---- Easter: butterflies that sit down on things, and a bunny with eggs that hatch -----------------
+
+  const WINGS = [['#ff9fc2', '#ffd6e4'], ['#7cc8f2', '#d8f0ff'], ['#ffc83d', '#fff0b8'], ['#a98cf0', '#e3d8ff'], ['#ff9a6b', '#ffe0cf']];
+
+  function butterfly(c, p, t) {
+    const open = p.on ? 0.55 + 0.45 * Math.sin(t * 2.2 + p.beat) : Math.abs(Math.sin(t * 13 + p.beat)) * 0.85 + 0.15;
+    A.at(c, p.x, p.y, p.r / 20, p.lean, function() {
+      [-1, 1].forEach(function(side) {
+        c.save();
+        c.scale(side * open, 1);
+        A.at(c, 9, -8, 1, 0.5, function() { A.dot(c, 0, 0, 9, p.color[0], 12); A.dot(c, 1, -3, 4.4, p.color[1], 6); });
+        A.at(c, 7.5, 8, 1, -0.5, function() { A.dot(c, 0, 0, 6.6, A.mix(p.color[0], '#5a2f7a', 0.12), 9); A.dot(c, 0.6, 1.4, 3, p.color[1], 4.4); });
+        c.restore();
+        A.line(c, [[0, -9], [side * 4, -16], [side * 7, -18]], '#5a4660', 1.3);
+      });
+      A.dot(c, 0, 0, 2.6, '#5a4660', 10);
+    });
+  }
+
+  function chick(c, h, t) {
+    c.scale(h / 60, h / 60);
+    A.dot(c, 0, -20, 19, '#ffe066', 20);
+    [-1, 1].forEach(function(side) {
+      A.dot(c, side * 7, -25, 2.6, '#33231a');
+      A.dot(c, side * 17, -17 + Math.sin(t * 12) * 2, 5, '#ffd23f', 8);
+    });
+    A.shape(c, [[-4.6, -20], [4.6, -20], [0, -14]], '#ff9f2e');
+    A.line(c, [[0, -40], [-2, -46]], '#ffd23f', 3);
+    A.line(c, [[1, -40], [5, -45]], '#ffd23f', 3);
+  }
+
+  function spring(kit) {
+    const flying = bits(kit);
+    let all = [];
+    let eggs = [];
+
+    function leave(p) {
+      const view = kit.view();
+      p.on = null;
+      const ledges = kit.ledges().filter(function(ledge) { return ledge.y > 50 && ledge.y < view.h; });
+      p.goal = p.front && ledges.length && Math.random() < 0.7 ? { ledge: pick(ledges).pile, share: between(0.1, 0.9) } : { x: Math.random() * view.w, y: view.h * between(0.1, 0.9) };
+    }
+
+    function newOne(isFront) {
+      const view = kit.view();
+      const p = { front: isFront, x: Math.random() * view.w, y: Math.random() * view.h, vx: 0, vy: 0, r: isFront ? between(11, 17) : between(8, 13), color: pick(WINGS), beat: Math.random() * 6, lean: 0, sat: 0 };
+      p.goal = { x: Math.random() * view.w, y: Math.random() * view.h };
+      return p;
+    }
+
+    const bunny = walker(kit, {
+      tall: [36, 74], every: [5, 9], speed: 1.35,
+      came: function(who) { who.laid = 0; },
+      going: function(who, at) {
+        // An egg stays behind at every other hop.
+        if (who.along > (who.laid + 1) * 0.27 && who.laid < 3 && eggs.length < 8) {
+          who.laid += 1;
+          eggs.push({ pile: who.pile, at: who.from + (who.to - who.from) * who.along - who.side * who.tall * 0.2, h: who.tall * 0.36, age: 0, kind: Math.floor(Math.random() * 5), hatch: between(5, 9) });
+        }
+      },
+      draw: function(c, s, t, who) {
+        const hop = Math.abs(Math.sin(who.age * 5.2));
+        c.translate(0, -hop * s * 0.2);
+        c.scale(1 + (1 - hop) * 0.07, 1 - (1 - hop) * 0.07);
+        c.rotate(who.side * (hop - 0.5) * 0.1);
+        A.bunny(c, 0, 0, s);
+      }
+    });
+
+    return {
+      fill: function() {
+        all = [];
+        eggs = [];
+        for (let i = 0; i < 8 * kit.many(); i++) all.push(newOne(true));
+        if (kit.hasBack) for (let i = 0; i < 6 * kit.many(); i++) all.push(newOne(false));
+      },
+      step: function(dt, t) {
+        flying.step(dt);
+        bunny.step(dt);
+        eggs = eggs.filter(function(egg) {
+          egg.age += dt;
+          return egg.age < egg.hatch + 4 && kit.where(egg.pile);
+        });
+        all.forEach(function(p) {
+          const seat = p.goal.ledge && kit.where(p.goal.ledge);
+          if (p.goal.ledge && !seat) leave(p);
+          const x = seat ? seat.x + seat.w * p.goal.share : p.goal.x;
+          const y = seat ? seat.y - p.r * 0.5 : p.goal.y;
+          if (p.on) {
+            p.x = x;
+            p.y = y;
+            p.sat -= dt;
+            if (p.sat < 0) leave(p);
+            return;
+          }
+          const far = Math.hypot(x - p.x, y - p.y) || 1;
+          const speed = Math.min(p.front ? 105 : 60, far * 1.6 + 12);
+          p.vx += ((x - p.x) / far * speed - p.vx) * Math.min(1, dt * 2);
+          p.vy += ((y - p.y) / far * speed - p.vy) * Math.min(1, dt * 2);
+          const flutter = Math.min(1, far / 60);
+          p.x += (p.vx + Math.sin(t * 3.1 + p.beat) * 34 * flutter) * dt;
+          p.y += (p.vy + Math.sin(t * 5.3 + p.beat * 2) * 46 * flutter) * dt;
+          p.lean = Math.max(-0.7, Math.min(0.7, p.vx * 0.008));
+          if (far > 7) return;
+          if (seat) {
+            p.on = true;
+            p.lean = 0;
+            p.sat = between(4, 10);
+          } else leave(p);
+        });
+      },
+      behind: function(c, t) { all.forEach(function(p) { if (!p.front) butterfly(c, p, t); }); },
+      front: function(c, t) {
+        eggs.forEach(function(egg) {
+          const at = kit.where(egg.pile);
+          if (!at) return;
+          const left = egg.hatch - egg.age;
+          c.save();
+          c.beginPath();
+          c.rect(0, 0, kit.view().w, at.y + 1);
+          c.clip();
+          c.translate(at.x + egg.at, at.y + 1);
+          if (left > 0) {
+            const drop = pop(egg.age / 0.3);
+            c.scale(drop, drop);
+            A.paintedEgg(c, 0, 0, egg.h, egg.kind, left < 1.6 ? Math.sin(t * 26) * 0.16 * (1.6 - left) / 1.6 : 0);
+          } else {
+            // Out it comes, with the top of the shell on its head.
+            const up = Math.min(pop(-left / 0.35), smooth((4 + left) / 0.4));
+            c.save();
+            c.translate(0, egg.h * (1 - up) - Math.abs(Math.sin(-left * 7)) * egg.h * 0.16 * up);
+            chick(c, egg.h * 1.15, t);
+            c.beginPath();
+            c.rect(-40, -80, 80, 36);
+            c.clip();
+            A.paintedEgg(c, 0, -14, 46, egg.kind, 0.1);
+            c.restore();
+          }
+          c.restore();
+        });
+        bunny.draw(c, t);
+        all.forEach(function(p) { if (p.front) butterfly(c, p, t); });
+        flying.draw(c);
+      },
+      touch: function(x, y) {
+        all.forEach(function(p) {
+          if (!p.front || Math.hypot(p.x - x, p.y - y) > 70) return;
+          leave(p);
+          p.vx = (p.x - x) * 5;
+          p.vy = (p.y - y) * 5 - 60;
+        });
+      },
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        bunny.shoo(pile);
+        for (let i = 0; i < Math.min(12, at.w / 16); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-80, 80), vy: between(-160, -50), r: between(4, 6.5), color: pick(['#ff9fc2', '#ffffff', '#b9a2f2', '#ffe27a']), life: 1.4, pull: 170, drag: 1.4, draw: function(c, q) { A.flower(c, q.x, q.y, q.r, q.color); } });
+        pile.grown = 0.2;
+        pile.stale = true;
+      },
+      edge: {
+        deep: 1, up: 1.5, down: 0.5,
+        grow: growing(9),
+        draw: function(c, pile) {
+          const d = pile.deep;
+          const blades = A.dice(Math.floor(pile.seed * 31));
+          for (let x = d * 0.1; x < pile.along - d * 0.1; x += d * 0.2) {
+            const arc = pile.arc(x);
+            const tall = d * (0.35 + blades() * 0.5) * (0.4 + 0.6 * pile.grown) * Math.max(0.6, pile.short);
+            const lean = (blades() - 0.5) * d * 0.4;
+            A.shape(c, [[x - d * 0.09, arc + d * 0.24], [x + lean, arc - tall], [x + d * 0.11, arc + d * 0.24]], ['#6cbb5c', '#83cc6e', '#57a84e'][Math.floor(blades() * 3)]);
+          }
+          spots(pile, d * 1.9, function(x, arc, size, rand, i) {
+            if (size <= 0) return;
+            const color = ['#ff7a9c', '#ffd23f', '#a98cf0', '#ffffff', '#ff9fc2'][Math.floor(rand() * 5)];
+            if (i % 2) A.tulip(c, x, arc + d * 0.2, d * 1.5 * size * Math.max(0.6, pile.short), color === '#ffffff' ? '#ff7a9c' : color);
+            else A.flower(c, x, arc - d * 0.35 * size, d * 0.42 * size, color);
+          });
+        }
+      }
+    };
+  }
+
+  // ---- The Fourth of July: bunting, and a fuse that runs along things and sets off a rocket ------------
+
+  function rockets(kit) {
+    const flying = bits(kit);
+    let fuse = null;
+    let wait = 1.2;
+    let shells = [];
+
+    function shower(x, y, many, fast, color) {
+      for (let i = 0; i < many; i++) {
+        const a = Math.random() * TAU;
+        const v = fast * between(0.4, 1);
+        flying.add({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - fast * 0.2, r: between(1.8, 3.2), color: color || pick(['#ffb52e', '#ffd54f', '#ff8a3c']), life: between(0.3, 0.7), pull: 300, bounce: 0.4, draw: spark });
+      }
+    }
+
+    // Opens in one of a few ways: a ball, a ring inside a ring, or a star.
+    function open(shell) {
+      const color = pick(kit.fireColors());
+      const other = pick(kit.fireColors());
+      const kind = Math.floor(Math.random() * 3);
+      const many = 34;
+      for (let i = 0; i < many; i++) {
+        const a = i / many * TAU - Math.PI / 2;
+        const far = kind === 0 ? between(0.3, 1) : kind === 1 ? (i % 2 ? 1 : 0.55) : 0.55 + 0.5 * Math.pow(Math.abs(((i / many * 5) % 1) - 0.5) * 2, 1.4);
+        flying.add({ x: shell.x, y: shell.y, vx: Math.cos(a) * shell.wide * 2.6 * far, vy: Math.sin(a) * shell.wide * 2.6 * far, r: 3.6, color: i % 2 ? other : color, life: between(1, 1.5), pull: 90, drag: 2.1, bounce: 0.35, draw: spark });
+      }
+    }
+
+    function launch(x, y, high) {
+      const view = kit.view();
+      shells.push({ x: x, y: y, from: y, top: Math.max(60, y - high), age: 0, long: 0.7, wide: Math.min(view.w, view.h) * between(0.09, 0.14) });
+    }
+
+    return {
+      fill: function() {
+        fuse = null;
+        shells = [];
+      },
+      step: function(dt) {
+        flying.step(dt);
+        const view = kit.view();
+        if (fuse) {
+          const at = kit.where(fuse.pile);
+          fuse.share += dt * 230 / (at ? at.w : 1);
+          if (!at) fuse = null;
+          else if (fuse.share >= 1) {
+            launch(at.x + (fuse.side > 0 ? at.w : 0), at.y, between(120, 280));
+            fuse = null;
+          } else {
+            fuse.x = at.x + at.w * (fuse.side > 0 ? fuse.share : 1 - fuse.share);
+            fuse.y = at.y;
+            shower(fuse.x, fuse.y, 2, 130);
+          }
+        } else {
+          wait -= dt;
+          if (wait < 0) {
+            wait = between(1.2, 3) / kit.many();
+            const ledges = kit.ledges().filter(function(ledge) { return ledge.y > 40 && ledge.y < view.h && ledge.w > 90; });
+            if (ledges.length && Math.random() < 0.75) fuse = { pile: pick(ledges).pile, share: 0, side: Math.random() < 0.5 ? 1 : -1, x: 0, y: 0 };
+            // Up from the bottom of the page, to the sides of what she is looking at.
+            else launch(view.w * (Math.random() < 0.5 ? between(0.04, 0.16) : between(0.84, 0.96)), view.h, view.h * between(0.45, 0.8));
+          }
+        }
+        shells = shells.filter(function(p) {
+          p.age += dt;
+          const u = Math.min(1, p.age / p.long);
+          p.y = p.from + (p.top - p.from) * (1 - (1 - u) * (1 - u));
+          flying.add({ x: p.x, y: p.y, vx: between(-14, 14), vy: 50, r: 2, color: '#ffc861', life: 0.4, pull: 60, draw: spark });
+          if (u < 1) return true;
+          open(p);
+          return false;
+        });
+      },
+      behind: function() {},
+      front: function(c) {
+        if (fuse) {
+          const g = c.createRadialGradient(fuse.x, fuse.y, 0, fuse.x, fuse.y, 20);
+          g.addColorStop(0, '#fff6d0');
+          g.addColorStop(0.3, 'rgba(255, 190, 70, 0.7)');
+          g.addColorStop(1, 'rgba(255, 170, 60, 0)');
+          c.fillStyle = g;
+          c.fillRect(fuse.x - 20, fuse.y - 20, 40, 40);
+        }
+        flying.draw(c);
+      },
+      // Everything she taps goes off.
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        for (let i = 0; i < 5; i++) shower(at.x + at.w * (i + 0.5) / 5, at.y, 7, 190, pick(kit.fireColors()));
+      },
+      edge: {
+        deep: 1, up: 0.4, down: 1.25,
+        grow: function() { return false; },
+        // Half rosettes in a row, as hung from a porch.
+        draw: function(c, pile) {
+          const d = pile.deep;
+          const many = Math.max(1, Math.round(pile.along / (d * 3.1)));
+          const wide = pile.along / many;
+          for (let i = 0; i < many; i++) {
+            const x = (i + 0.5) * wide;
+            const arc = Math.min(pile.arc(i * wide + 2), pile.arc((i + 1) * wide - 2));
+            [['#d8323f', 1], ['#ffffff', 0.74], ['#2b4c9b', 0.48]].forEach(function(band) {
+              c.beginPath();
+              c.ellipse(x, arc, wide * 0.5 * band[1], d * 1.12 * band[1], 0, 0, Math.PI);
+              c.closePath();
+              c.fillStyle = band[0];
+              c.fill();
+            });
+            c.strokeStyle = 'rgba(30, 30, 70, 0.16)';
+            c.lineWidth = 1;
+            c.beginPath();
+            for (let k = 1; k < 6; k++) {
+              c.moveTo(x, arc);
+              c.lineTo(x + Math.cos(k * Math.PI / 6) * wide * 0.5, arc + Math.sin(k * Math.PI / 6) * d * 1.12);
+            }
+            c.stroke();
+            A.star(c, x, arc + d * 0.2, d * 0.2, '#ffffff');
+          }
+          for (let i = 0; i <= many; i++) A.dot(c, Math.max(d * 0.2, Math.min(pile.along - d * 0.2, i * wide)), pile.arc(Math.min(pile.along - 1, i * wide)), d * 0.2, '#ffd54f');
+        }
+      }
+    };
+  }
+
+  // ---- Halloween: cobwebs, spiders on threads, ghosts that come and go, bats --------------------------
+
+  function haunting(kit) {
+    let ghosts = [];
+    let bats = [];
+    let spiders = [];
+    let waitBats = between(2, 4);
+    let waitSpider = 1;
+
+    function newGhost(sooner) {
+      const view = kit.view();
+      // Over a game that covers the page they keep to the sides.
+      const x = kit.hasBack ? Math.random() : Math.random() < 0.5 ? between(0.02, 0.1) : between(0.9, 0.98);
+      return { x: view.w * x, y: view.h * between(0.18, 0.8), s: Math.min(view.w, view.h) * between(0.07, 0.13), age: sooner ? Math.random() * 5 : 0, long: between(6, 10), vx: kit.hasBack ? between(-22, 22) : between(-4, 4), wave: Math.random() * 6 };
+    }
+
+    function flock(x, y, many, side, spread) {
+      for (let i = 0; i < many; i++) bats.push({ x: x - side * Math.random() * spread, y: y + between(-0.5, 0.5) * spread * 0.7, vx: side * between(170, 260), wave: Math.random() * 6, r: between(8, 17), fast: between(13, 19), up: between(-26, 10) });
+    }
+
+    const peeking = walker(kit, {
+      tall: [36, 74], every: [3, 7], stay: 2.6,
+      draw: function(c, s, t) {
+        c.rotate(Math.sin(t * 3) * 0.08);
+        c.translate(0, Math.sin(t * 4) * s * 0.03);
+        A.ghost(c, 0, s * 0.06, s);
+      }
+    });
+
+    return {
+      fill: function() {
+        ghosts = [];
+        bats = [];
+        spiders = [];
+        for (let i = 0; i < (kit.hasBack ? 4 : 2) * kit.many(); i++) ghosts.push(newGhost(true));
+      },
+      step: function(dt) {
+        const view = kit.view();
+        peeking.step(dt);
+        ghosts = ghosts.map(function(g) {
+          g.age += dt;
+          g.wave += dt;
+          g.x += g.vx * dt;
+          return g.age > g.long ? newGhost(false) : g;
+        });
+        waitBats -= dt;
+        if (waitBats < 0) {
+          waitBats = between(6, 11);
+          const side = Math.random() < 0.5 ? 1 : -1;
+          flock(side > 0 ? -20 : view.w + 20, view.h * between(0.12, 0.6), Math.round(9 * kit.many()) + 2, side, view.w * 0.22);
+        }
+        bats = bats.filter(function(b) {
+          b.wave += dt;
+          b.x += b.vx * dt;
+          b.y += (Math.sin(b.wave * 4) * 60 + b.up) * dt;
+          return b.x > -view.w * 0.4 && b.x < view.w * 1.4;
+        });
+        waitSpider -= dt;
+        if (waitSpider < 0 && spiders.length < (view.w > 600 ? 3 : 1)) {
+          waitSpider = between(3, 7);
+          // Down the sides, where there is the least to read.
+          spiders.push({ x: view.w * (Math.random() < 0.5 ? between(0.02, 0.09) : between(0.91, 0.98)), low: view.h * between(0.16, 0.42), age: 0, long: between(8, 14), r: between(9, 13) });
+        }
+        spiders = spiders.filter(function(s) {
+          s.age += dt;
+          return s.age < s.long;
+        });
+      },
+      behind: function(c, t) {
+        const view = kit.view();
+        ghosts.forEach(function(g) {
+          c.globalAlpha = 0.85 * smooth(g.age / 1.6) * smooth((g.long - g.age) / 1.6);
+          A.ghost(c, g.x + Math.sin(g.wave * 0.9) * 16, g.y + Math.sin(g.wave * 1.7) * 9, g.s);
+        });
+        // Fog along the ground.
+        for (let i = 0; i < 7; i++) {
+          const wide = view.w * (0.26 + (i % 3) * 0.07);
+          const x = ((i * 0.21 * view.w + t * (9 + i * 3)) % (view.w + wide * 2)) - wide;
+          const y = view.h * (0.93 + (i % 2) * 0.05);
+          c.save();
+          c.translate(x, y);
+          c.scale(1, 0.24);
+          const g = c.createRadialGradient(0, 0, 0, 0, 0, wide);
+          g.addColorStop(0, 'rgba(235, 225, 255, 0.5)');
+          g.addColorStop(1, 'rgba(235, 225, 255, 0)');
+          c.fillStyle = g;
+          c.fillRect(-wide, -wide, wide * 2, wide * 2);
+          c.restore();
+        }
+        c.globalAlpha = 1;
+      },
+      front: function(c, t) {
+        // Where the game covers the page the ghosts go over it, and can be seen through.
+        if (!kit.hasBack) {
+          ghosts.forEach(function(g) {
+            c.globalAlpha = 0.3 * smooth(g.age / 1.6) * smooth((g.long - g.age) / 1.6);
+            A.ghost(c, g.x, g.y + Math.sin(g.wave * 1.7) * 9, g.s * 0.8);
+          });
+          c.globalAlpha = 1;
+        }
+        peeking.draw(c, t);
+        bats.forEach(function(b) { A.bat(c, b.x, b.y, b.r, '#4a3568', Math.sin(b.wave * b.fast)); });
+        spiders.forEach(function(s) {
+          const down = Math.min(smooth(s.age / 2.6), smooth((s.long - s.age) / 1.4));
+          const swing = Math.sin(t * 1.3 + s.x) * 5 * down;
+          const y = 14 + (s.low - 14) * down;
+          A.line(c, [[s.x, 8], [s.x + swing, y]], 'rgba(150, 130, 180, 0.8)', 1.3);
+          A.spider(c, s.x + swing, y, s.r, t);
+        });
+      },
+      touch: function(x, y) {
+        spiders.forEach(function(s) { if (Math.abs(s.x - x) < 44 && y < s.low + 60) s.long = Math.min(s.long, s.age + 1.1); });
+      },
+      // Out from behind it come some bats.
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        peeking.shoo(pile);
+        [-1, 1].forEach(function(side) { flock(at.x + at.w * (0.5 + side * 0.2), at.y - 4, 3, side, at.w * 0.2); });
+        bats.slice(-6).forEach(function(b) { b.up = -between(70, 160); });
+      },
+      edge: {
+        deep: 1, up: 1.7, down: 2.2,
+        grow: function() { return false; },
+        draw: function(c, pile) {
+          const d = pile.deep;
+          const rand = A.dice(Math.floor(pile.seed * 71) + 3);
+          c.lineCap = 'round';
+          c.strokeStyle = 'rgba(146, 124, 184, 0.85)';
+          c.lineWidth = Math.max(0.8, d * 0.055);
+          // A web in each corner, one bigger than the other.
+          const big = rand() < 0.5 ? 0 : 1;
+          [0, 1].forEach(function(end) {
+            const far = d * (end === big ? 2.5 : 1.5);
+            const flip = end ? -1 : 1;
+            const x0 = end ? pile.along : 0;
+            const y0 = pile.arc(end ? pile.along : 0) * 0.75;
+            const ways = [0.02, 0.36, 0.72, 1.1, 1.5];
+            const at = function(a, r) { return [x0 + flip * Math.cos(a) * r, y0 + Math.sin(a) * r * 0.82]; };
+            c.beginPath();
+            ways.forEach(function(a) {
+              const p = at(a, far);
+              c.moveTo(x0, y0);
+              c.lineTo(p[0], p[1]);
+            });
+            [0.34, 0.62, 0.9].forEach(function(ring) {
+              for (let i = 0; i < ways.length - 1; i++) {
+                const p = at(ways[i], far * ring);
+                const q = at(ways[i + 1], far * ring);
+                const m = at((ways[i] + ways[i + 1]) / 2, far * ring * 0.8);
+                c.moveTo(p[0], p[1]);
+                c.quadraticCurveTo(m[0], m[1], q[0], q[1]);
+              }
+            });
+            c.stroke();
+          });
+          // Threads hanging in between.
+          c.beginPath();
+          const many = Math.max(1, Math.round(pile.along / (d * 5)));
+          for (let i = 0; i < many; i++) {
+            const x = pile.along * i / many;
+            const x2 = pile.along * (i + 1) / many;
+            c.moveTo(x, pile.arc(x));
+            c.quadraticCurveTo((x + x2) / 2, d * (0.5 + rand() * 0.5), x2, pile.arc(x2));
+          }
+          c.stroke();
+          const some = Math.max(1, Math.min(4, Math.round(pile.along / (d * 9))));
+          for (let i = 0; i < some; i++) {
+            const x = pile.along * (i + 0.25 + rand() * 0.5) / some;
+            A.pumpkin(c, x, pile.arc(x) + d * 0.1, d * (1.05 + rand() * 0.5) * Math.max(0.6, pile.short), rand() < 0.7, true);
+          }
+        }
+      }
+    };
+  }
+
+  return { drift: drift, harvest: harvest, hearts: hearts, gold: gold, spring: spring, rockets: rockets, haunting: haunting };
+})();

@@ -460,8 +460,10 @@ function atNight(color, dark) {
   return dark > 0 ? mixHexColors(color, NIGHT, dark * 0.66) : color;
 }
 
+const HEAVEN = SEASON.heaven || ['#5ec6f5', '#d9f3ff'];
+
 function drawSky(ctx, low, dark) {
-  ctx.fillStyle = sceneGradient(ctx, low, [mixHexColors('#5ec6f5', '#0d1440', dark), mixHexColors('#d9f3ff', '#3c4a8c', dark)]);
+  ctx.fillStyle = sceneGradient(ctx, low, [mixHexColors(HEAVEN[0], '#0d1440', dark), mixHexColors(HEAVEN[1], '#3c4a8c', dark)]);
   ctx.fillRect(0, 0, land.w, low);
   if (dark > 0.05) drawStars(ctx, land.w, low, clock, dark);
   SEASON.passBy(ctx, land.w, low * 0.5, Math.min(land.w, land.h) * 0.075, clock);

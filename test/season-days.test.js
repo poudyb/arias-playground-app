@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { SEASONS, firstOfAdvent, dayNumber, seasonOn, seasonToShow } = require('../shared/season-days.js');
+const { SEASONS, firstOfAdvent, easterOf, thanksgivingOf, dayNumber, seasonOn, seasonToShow } = require('../shared/season-days.js');
 
 function on(day) {
   return seasonOn(new Date(day + 'T12:00:00'));
@@ -20,18 +20,47 @@ test('Advent starts on the right Sunday', function() {
 });
 
 test('Christmas runs from the first day of Advent through the twelfth day of Christmas', function() {
-  assert.strictEqual(on('2026-11-28'), null);
+  assert.notStrictEqual(on('2026-11-28'), 'christmas');
   assert.strictEqual(on('2026-11-29'), 'christmas');
   assert.strictEqual(on('2026-12-25'), 'christmas');
-  assert.strictEqual(on('2026-12-31'), 'christmas');
+  assert.strictEqual(on('2026-12-30'), 'christmas');
+  assert.strictEqual(on('2026-12-31'), 'new-year');
+  assert.strictEqual(on('2027-01-01'), 'new-year');
+  assert.strictEqual(on('2027-01-02'), 'christmas');
   assert.strictEqual(on('2027-01-05'), 'christmas');
   assert.strictEqual(on('2027-01-06'), null);
-  assert.strictEqual(on('2027-11-27'), null);
+  assert.notStrictEqual(on('2027-11-27'), 'christmas');
   assert.strictEqual(on('2027-11-28'), 'christmas');
 });
 
+test('Easter and Thanksgiving are on the right day', function() {
+  const easters = { 2024: [3, 31], 2025: [4, 20], 2026: [4, 5], 2027: [3, 28], 2028: [4, 16], 2029: [4, 1], 2030: [4, 21], 2038: [4, 25] };
+  Object.keys(easters).forEach(function(year) { assert.strictEqual(easterOf(+year), dayNumber(+year, easters[year][0], easters[year][1]), year); });
+  const thanks = { 2024: 28, 2025: 27, 2026: 26, 2027: 25, 2028: 23, 2029: 22, 2030: 28 };
+  Object.keys(thanks).forEach(function(year) { assert.strictEqual(thanksgivingOf(+year), dayNumber(+year, 11, thanks[year]), year); });
+});
+
+test('the other holidays come in their time, and an ordinary day has none', function() {
+  const days = {
+    '2027-02-06': null, '2027-02-07': 'valentines', '2027-02-14': 'valentines', '2027-02-15': null,
+    '2027-03-10': null, '2027-03-11': 'st-patricks', '2027-03-17': 'st-patricks', '2027-03-18': null,
+    '2027-03-20': null, '2027-03-21': 'easter', '2027-04-04': 'easter', '2027-04-05': null,
+    '2027-06-27': null, '2027-06-28': 'fourth-of-july', '2027-07-04': 'fourth-of-july', '2027-07-05': null,
+    '2027-10-14': null, '2027-10-15': 'halloween', '2027-10-31': 'halloween', '2027-11-01': null,
+    '2027-11-14': null, '2027-11-15': 'thanksgiving', '2027-11-27': 'thanksgiving', '2027-11-28': 'christmas'
+  };
+  Object.keys(days).forEach(function(day) { assert.strictEqual(on(day), days[day], day); });
+});
+
+test('Thanksgiving is over before Advent begins, and St. Patrick keeps his day', function() {
+  for (let year = 2024; year < 2124; year++) {
+    assert.ok(thanksgivingOf(year) + 2 < firstOfAdvent(year), 'Thanksgiving ' + year);
+    assert.strictEqual(on(year + '-03-17'), 'st-patricks', year + '');
+  }
+});
+
 test('it goes by the day where she is, from midnight to midnight', function() {
-  assert.strictEqual(seasonOn(new Date(2026, 10, 28, 23, 59)), null);
+  assert.strictEqual(seasonOn(new Date(2026, 10, 28, 23, 59)), 'thanksgiving');
   assert.strictEqual(seasonOn(new Date(2026, 10, 29, 0, 0)), 'christmas');
   assert.strictEqual(seasonOn(new Date(2027, 0, 5, 23, 59)), 'christmas');
   assert.strictEqual(seasonOn(new Date(2027, 0, 6, 0, 0)), null);

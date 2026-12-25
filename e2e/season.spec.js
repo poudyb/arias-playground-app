@@ -2,11 +2,17 @@ const { atEverySize, drawLess, expect } = require('./play');
 
 const PAGES = ['index', 'alphabet', 'numbers', 'animals', 'shapes', 'colors', 'same-as', 'memory', 'walk', 'maze', 'clock', 'spelling',
   'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends'];
-const SEASONS = ['christmas'];
+const HOLIDAYS = ['christmas', 'new-year', 'valentines', 'st-patricks', 'easter', 'fourth-of-july', 'halloween', 'thanksgiving'];
+
+// They take turns: each of them is on every page at one size, and at every size on a
+// third of the pages.
+function seasonsFor(size, page) {
+  return HOLIDAYS.filter(function (_, i) { return (page + i) % 3 === size; });
+}
 
 async function wear(page, name, season) {
   await page.goto('/' + name + '.html?season=' + season);
-  await page.clock.runFor(1200);
+  await page.clock.runFor(700);
 }
 
 // Where the things every game has are, to see that dressing it up moved none of them.
@@ -19,7 +25,7 @@ function places(page) {
   });
 }
 
-function whiteIn(page, selector) {
+function paintedIn(page, selector) {
   return page.evaluate(function (selector) {
     const at = document.querySelector(selector).getBoundingClientRect();
     const pile = Array.from(document.querySelectorAll('.season-pile.is-there')).find(function (el) {
@@ -34,20 +40,25 @@ function whiteIn(page, selector) {
   }, selector);
 }
 
+let sizes = 0;
+
 atEverySize(function (test) {
-  SEASONS.forEach(function (season) {
-    [0, 1, 2].forEach(function (part) {
-      test(season + ' is on every page and in the way of nothing, part ' + (part + 1), async ({ page, proof }) => {
-        await drawLess(page);
-        for (const name of PAGES.filter(function (_, i) { return i % 3 === part; })) {
-          await wear(page, name, 'none');
-          await expect(page.locator('.season-layer, .season-ledges')).toHaveCount(0);
-          const before = await places(page);
+  const size = sizes++;
+
+  [0, 1, 2, 3].forEach(function (part) {
+    test('the holidays are on every page and in the way of nothing, part ' + (part + 1), async ({ page, proof }) => {
+      await drawLess(page);
+      for (const name of PAGES.filter(function (_, i) { return i % 4 === part; })) {
+        await wear(page, name, 'none');
+        await expect(page.locator('.season-layer, .season-ledges')).toHaveCount(0);
+        const before = await places(page);
+        for (const season of seasonsFor(size, PAGES.indexOf(name))) {
+          const where = season + ' on ' + name;
           await wear(page, name, season);
-          await expect(page.locator('html')).toHaveAttribute('data-season', season);
+          await expect(page.locator('html')).toHaveAttribute('data-holiday', season);
           await expect(page.locator('.season-front')).toHaveCount(1);
-          expect(await page.locator('.season-pile.is-there').count(), 'things with something piled on them on ' + name).toBeGreaterThan(0);
-          if (name !== 'index') expect(await places(page), name).toEqual(before);
+          expect(await page.locator('.season-pile.is-there').count(), 'things with something along them, ' + where).toBeGreaterThan(0);
+          if (name !== 'index') expect(await places(page), where).toEqual(before);
           const inTheWay = await page.evaluate(function () {
             const found = [];
             for (let x = 8; x < innerWidth; x += 23) {
@@ -58,10 +69,35 @@ atEverySize(function (test) {
             }
             return found;
           });
-          expect(inTheWay, name).toEqual([]);
+          expect(inTheWay, where).toEqual([]);
           await proof(season + '-' + name);
         }
+      }
+    });
+  });
+
+  HOLIDAYS.slice(2).filter(function (_, i) { return i % 3 === size; }).forEach(function (season) {
+    test(season + ' goes on and on while she plays the calculator', async ({ page, press, proof }) => {
+      await drawLess(page);
+      await wear(page, 'calculator', season);
+      for (const sum of ['2+3=', '6-1=']) {
+        await page.clock.runFor(4500);
+        for (const key of sum) await press(page.locator('.calc-key[data-key="' + key + '"]'));
+        await page.clock.runFor(1500);
+        await expect(page.locator('.calc-screen')).toContainText('5');
+        await press(page.locator('.calc-key[data-key="C"]'));
+      }
+      await page.clock.runFor(5000);
+      const moving = await page.evaluate(function () {
+        const front = document.querySelector('.season-front');
+        const pixels = front.getContext('2d').getImageData(0, 0, front.width, front.height).data;
+        let n = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 60) n += 1;
+        return n / (pixels.length / 4);
       });
+      expect(moving, 'share of the page with something in front of it').toBeLessThan(0.05);
+      expect(await paintedIn(page, '.calc')).toBeGreaterThan(0);
+      await proof('goes-on');
     });
   });
 
@@ -69,24 +105,27 @@ atEverySize(function (test) {
     await drawLess(page);
     await wear(page, 'calculator', 'christmas');
     const key = page.getByRole('button', { name: 'seven', exact: true });
-    const early = await whiteIn(page, '.calc');
+    const early = await paintedIn(page, '.calc');
     expect(early).toBeGreaterThan(0);
     await page.clock.runFor(40000);
-    const later = await whiteIn(page, '.calc');
+    const later = await paintedIn(page, '.calc');
     expect(later).toBeGreaterThan(early * 1.25);
     await proof('piled-up');
     await press(key);
     await page.clock.runFor(300);
-    expect(await whiteIn(page, '.calc')).toBeLessThan(later * 0.6);
+    expect(await paintedIn(page, '.calc')).toBeLessThan(later * 0.6);
     await expect(page.locator('.calc-screen')).toContainText('7');
     await proof('tumbled');
   });
 
   test('it comes and goes by the calendar', async ({ page }) => {
-    for (const [day, season] of [['2026-11-28', null], ['2026-11-29', 'christmas'], ['2027-01-05', 'christmas'], ['2027-01-06', null]]) {
+    for (const [day, season] of [
+      ['2026-11-28', 'thanksgiving'], ['2026-11-29', 'christmas'], ['2026-12-31', 'new-year'], ['2027-01-05', 'christmas'], ['2027-01-06', null],
+      ['2027-02-14', 'valentines'], ['2027-03-17', 'st-patricks'], ['2027-03-28', 'easter'], ['2027-07-04', 'fourth-of-july'], ['2027-10-31', 'halloween']
+    ]) {
       await page.clock.setSystemTime(new Date(day + 'T12:00:00'));
       await page.goto('/index.html');
-      expect(await page.locator('html').getAttribute('data-season'), day).toBe(season);
+      expect(await page.locator('html').getAttribute('data-holiday'), day).toBe(season);
       await expect(page.locator('.season-front')).toHaveCount(season ? 1 : 0);
     }
   });

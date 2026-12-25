@@ -132,3 +132,47 @@
   [data-season="christmas"] .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), #1c2c48; }
   [data-season="christmas"] .friends { background: #1b2352; }
 }
+
+/* ---- The other holidays ---------------------------------------------------------- */
+
+/* These all come from the colors in a look's `land` and `tint` (shared/season.js). */
+.season-tint .walk-ground {
+  background: linear-gradient(180deg, var(--season-ground-top) 0%, var(--season-ground) 14%, var(--season-ground-low) 100%);
+  border-top-color: var(--season-ground-edge);
+}
+.season-tint .walk-controls { background: var(--season-ground-low); }
+.season-tint .walk-cloud { display: none; }
+.season-tint .walk-stone { background: var(--season-stone); box-shadow: 0 3px 0 var(--season-stone-edge); }
+.season-tint .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), var(--season-field-shade); }
+.season-tint .maze-field {
+  background-color: var(--season-field);
+  background-image:
+    radial-gradient(ellipse 38% 30% at 22% 30%, var(--season-field-shade), transparent 70%),
+    radial-gradient(ellipse 30% 40% at 78% 64%, var(--season-field-shade), transparent 70%),
+    radial-gradient(ellipse 26% 22% at 55% 18%, var(--season-field-light), transparent 70%),
+    radial-gradient(ellipse 24% 30% at 35% 82%, var(--season-field-light), transparent 70%);
+}
+.season-tint .maze-hedge {
+  background:
+    radial-gradient(circle at 50% 50%, var(--season-berry) 0 15%, transparent 19%) calc(var(--leaf) * 0.3) calc(var(--leaf) * 0.2) / calc(var(--leaf) * 1.9) calc(var(--leaf) * 1.3),
+    radial-gradient(circle at 50% 30%, #2e7d32 0 32%, transparent 36%) 0 0 / var(--leaf) calc(var(--leaf) * 0.8),
+    #275f25;
+}
+.season-tint .maze-flower { background: radial-gradient(circle, #fdd835 0 26%, var(--season-flower-a) 28% 100%); box-shadow: none; width: calc(var(--tile) * 0.13); height: calc(var(--tile) * 0.13); }
+.season-tint .maze-flower--pink { background: radial-gradient(circle, #fdd835 0 26%, var(--season-flower-b) 28% 100%); }
+.season-tint .memory-card__back {
+  background: var(--season-print) 0 0 / var(--season-print-size), linear-gradient(155deg, var(--season-card-a) 0%, var(--season-card-b) 100%);
+  box-shadow: 0 6px 0 var(--season-card-edge), 0 12px 24px rgba(0, 0, 0, 0.12);
+}
+.season-tint .memory-card__back::after {
+  width: 62%;
+  height: 62%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--season-emblem) center / contain no-repeat;
+}
+.season-tint .paint-stage { background: transparent; }
+.season-tint .paint-shelf { background: linear-gradient(180deg, transparent 0 56%, #ffffff 56% 61%, var(--season-shelf-a) 61% 64%, var(--season-shelf-b) 64% 100%); }
+.season-tint .paint-bowl__back path:nth-of-type(2) { stroke: var(--season-shelf-a); }
+.season-tint .friends { background: var(--season-strip); }

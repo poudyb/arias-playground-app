@@ -509,6 +509,30 @@ const SEASON_ART = (function() {
     }
   }
 
+  // ---- Sky ------------------------------------------------------------------------------
+
+  function sky(c, w, h, colors) {
+    const g = c.createLinearGradient(0, 0, 0, h);
+    colors.forEach(function(color, i) { g.addColorStop(i / (colors.length - 1), color); });
+    c.fillStyle = g;
+    c.fillRect(0, 0, w, h);
+  }
+
+  function stars(c, w, h, seed) {
+    const rand = dice(seed);
+    const n = Math.round(w * h / 9000);
+    for (let i = 0; i < n; i++) dot(c, rand() * w, rand() * h, 0.6 + rand() * 1.3, 'rgba(255, 255, 255, ' + (0.35 + rand() * 0.6).toFixed(2) + ')');
+  }
+
+  function moon(c, x, y, r) {
+    const g = c.createRadialGradient(x, y, r * 0.8, x, y, r * 4);
+    g.addColorStop(0, 'rgba(255, 248, 220, 0.35)');
+    g.addColorStop(1, 'rgba(255, 248, 220, 0)');
+    dot(c, x, y, r * 4, g);
+    dot(c, x, y, r, '#fff8e1');
+    [[-0.3, -0.2, 0.2], [0.3, 0.25, 0.26], [0.2, -0.4, 0.12]].forEach(function(p) { dot(c, x + p[0] * r, y + p[1] * r, p[2] * r, 'rgba(214, 200, 160, 0.5)'); });
+  }
+
   // White along the top of whatever `draw` draws in a box `size` wide and tall
   // with its feet at the bottom middle: snow for anything at all.
   function frost(size, thick, draw) {
@@ -545,6 +569,6 @@ const SEASON_ART = (function() {
   return {
     TAU: TAU, mix: mix, dice: dice, dot: dot, line: line, shape: shape, box: box, at: at, star: star, snowflake: snowflake, pine: pine, snowman: snowman,
     present: present, candyCane: candyCane, holly: holly, wreath: wreath, cabin: cabin, lampPost: lampPost, reindeer: reindeer, sleigh: sleigh, santaHat: santaHat,
-    penguin: penguin, hillAt: hillAt, hill: hill, mountains: mountains, frost: frost
+    penguin: penguin, hillAt: hillAt, hill: hill, mountains: mountains, frost: frost, sky: sky, stars: stars, moon: moon
   };
 })();
