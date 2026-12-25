@@ -424,9 +424,7 @@ function drawRounded(ctx, x, y, w, h, r) {
 function drawTable(ctx, w, h) {
   const night = nightQuery.matches;
   const cloth = SEASON.table;
-  if (cloth) {
-    SEASON.cover(ctx, w, h);
-  } else {
+  if (!cloth) {
     ctx.fillStyle = night ? '#1c2f33' : '#b2dfdb';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = night ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.4)';

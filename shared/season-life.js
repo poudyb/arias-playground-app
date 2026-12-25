@@ -47,14 +47,42 @@ const SEASON_LIFE = (function() {
   }
 
   // Places along an edge, `gap` apart and never quite even. Each comes in its turn.
-  function spots(pile, gap, draw) {
+  function spots(pile, gap, draw, fromEnds) {
     const rand = A.dice(Math.floor(pile.seed * 97) + 7);
     const many = Math.max(1, Math.round(pile.along / gap));
     for (let i = 0; i < many; i++) {
       const x = pile.along * (i + 0.5 + (rand() - 0.5) * 0.5) / many;
-      const turn = rand();
-      draw(x, pile.arc(x), pop((pile.grown * 1.3 - turn) / 0.3), rand, i);
+      const turn = fromEnds ? Math.min(x, pile.along - x) / (pile.along * 0.7) + rand() * 0.05 : rand() / 1.3;
+      const seed = Math.floor(rand() * 1e6);
+      if (turn < pile.grown) draw(x, pile.arc(x), pop((pile.grown - turn) / 0.23), A.dice(seed), i);
     }
+  }
+
+  function flowerSeat(kit) {
+    const available = kit.ledges().filter(function(at) {
+      return at.y > 50 && at.y < kit.view().h && at.pile.blooms.length;
+    });
+    if (!available.length) return null;
+    const at = pick(available);
+    const bloom = pick(at.pile.blooms);
+    return { pile: at.pile, bloom: bloom, x: at.x + bloom.x, y: at.y + bloom.y };
+  }
+
+  function scatterPetals(kit, pile, x, flying, draw) {
+    const at = kit.where(pile);
+    pile.blooms.forEach(function(bloom) {
+      const offset = at.x + bloom.x - x;
+      if (Math.abs(offset) > 120) return;
+      for (let i = 0; i < 3; i++) {
+        flying.add({ x: at.x + bloom.x, y: at.y + bloom.y, vx: offset * 0.6 + between(-55, 55), vy: between(-130, -40), r: between(3, 6), color: bloom.color, life: 1.5, pull: 150, drag: 1.6, draw: draw });
+      }
+    });
+    pile.grown = 0.1;
+    pile.stale = true;
+  }
+
+  function rim(ledge, x) {
+    return ledge.y + ledge.pile.arc(x - ledge.x - ledge.pile.inset);
   }
 
   // Someone who comes up from behind a card, goes along the top of it or only looks
@@ -66,19 +94,25 @@ const SEASON_LIFE = (function() {
     function come() {
       const free = [];
       kit.ledges().forEach(function(ledge) {
-        const tall = Math.max(o.tall[0], Math.min(o.tall[1], ledge.h * 0.34));
-        if (ledge.w < tall * 1.6) return;
-        const room = kit.room(ledge, tall * 1.12);
+        const tall = Math.min((ledge.y - 42) / 1.4, Math.max(o.tall[0], Math.min(o.tall[1], ledge.h * 0.34)));
+        if (tall < 23 || ledge.w < tall * 1.6) return;
+        const room = kit.room(ledge, Math.max(44, tall * 1.12));
         if (room && room[1] - room[0] > tall * (o.stay ? 1 : 2.6)) free.push({ pile: ledge.pile, tall: tall, room: [room[0] - ledge.x, room[1] - ledge.x] });
       });
       if (!free.length) return;
       who = pick(free);
       who.side = Math.random() < 0.5 ? 1 : -1;
       who.age = 0;
-      const pad = who.tall * 0.5;
-      who.from = o.stay ? between(who.room[0] + pad, who.room[1] - pad) : who.side > 0 ? who.room[0] + pad : who.room[1] - pad;
-      who.to = o.stay ? who.from : who.side > 0 ? who.room[1] - pad : who.room[0] + pad;
-      who.last = 0.45 + (o.stay || Math.abs(who.to - who.from) / (o.speed * who.tall)) + 0.4;
+      const pad = Math.min((who.room[1] - who.room[0]) / 2, Math.max(35, who.tall * 0.5));
+      const walk = o.stay ? 0 : Math.min(who.tall * 8, who.room[1] - who.room[0] - pad * 2);
+      let left = between(who.room[0] + pad, who.room[1] - pad - walk);
+      if (o.stay && who.pile.rings) {
+        const gap = who.pile.w / who.pile.rings;
+        left = Math.round(left / gap) * gap;
+      }
+      who.from = who.side > 0 ? left : left + walk;
+      who.to = who.side > 0 ? left + walk : left;
+      who.last = 0.45 + (o.stay || walk / (o.speed * who.tall)) + 0.4;
       who.along = 0;
       if (o.came) o.came(who);
     }
@@ -202,7 +236,7 @@ const SEASON_LIFE = (function() {
     function addTo(pile, i, much) {
       [[0, 1], [-1, 0.6], [1, 0.6], [-2, 0.25], [2, 0.25]].forEach(function(p) {
         const at = i + p[0];
-        if (at >= 0 && at < pile.heap.length) pile.heap[at] = Math.min(1.12, pile.heap[at] + much * p[1] * (1.2 - pile.heap[at]));
+        if (at >= 0 && at < pile.heap.length) pile.heap[at] = Math.max(0.06, Math.min(1.12, pile.heap[at] + much * p[1] * (1.2 - pile.heap[at])));
       });
       pile.stale = true;
     }
@@ -213,13 +247,13 @@ const SEASON_LIFE = (function() {
         const x = p.x - ledge.x - pile.inset;
         if (x < 0 || x > pile.along) return false;
         const i = Math.round(x / pile.step);
+        const top = ledge.y + pile.tops[i] - p.r * 0.35;
+        if (from > top || p.y < top) return false;
         if (!look.snow) {
-          if (from > ledge.y - 2 || p.y < ledge.y - 2) return false;
           addTo(pile, i, 0.3 + p.r * 0.03);
           return true;
         }
-        const top = ledge.y + pile.tops[i] - p.r * 0.35;
-        if (from > top || p.y < top || Math.random() < 0.32) return false;
+        if (Math.random() < 0.32) return false;
         const reach = Math.ceil((p.r * 2 + 10) / pile.step);
         for (let j = Math.max(0, i - reach); j <= Math.min(pile.heap.length - 1, i + reach); j++) {
           const weight = 0.5 + 0.5 * Math.cos(Math.PI * (j - i) / reach);
@@ -234,19 +268,15 @@ const SEASON_LIFE = (function() {
     function lift(ledge, share) {
       const p = newFlake(true, true);
       p.x = ledge.x + ledge.w * share;
-      p.y = ledge.y - 2;
+      p.y = ledge.y + ledge.pile.tops[Math.round(share * (ledge.pile.heap.length - 1))];
       p.puff = true;
       p.r = Math.min(p.r, 8);
-      if (look.snow) {
-        const i = Math.round(share * (ledge.pile.heap.length - 1));
-        p.y = ledge.y + ledge.pile.tops[i];
-        p.r *= between(0.43, 0.96);
-      }
+      if (look.snow) p.r *= between(0.43, 0.96);
       flakes.push(p);
       return p;
     }
 
-    function blow(dt) {
+    function blow(dt, ledges) {
       gust.age += dt;
       const long = 3.4;
       if (gust.age < gust.wait) return;
@@ -269,25 +299,26 @@ const SEASON_LIFE = (function() {
         p.blown = true;
         flakes.push(p);
       }
-      kit.ledges().forEach(function(ledge) {
+      ledges.forEach(function(ledge) {
+        if (ledge.y < 0 || ledge.y > view.h || Math.random() >= dt * force * ledge.w / 24) return;
         const heap = ledge.pile.heap;
-        for (let i = 0; i < heap.length; i++) heap[i] = Math.max(0.05, heap[i] - dt * force * (0.25 + 0.5 * Math.random()));
-        ledge.pile.stale = true;
-        if (Math.random() < dt * force * ledge.w / 24) {
-          const p = lift(ledge, Math.random());
-          p.puff = false;
-          p.blown = true;
-          p.vx = gust.side * between(90, 240);
-          p.vy = between(-70, 10);
-        }
+        const share = Math.random();
+        const index = Math.round(share * (heap.length - 1));
+        if (heap[index] < 0.2) return;
+        const p = lift(ledge, share);
+        p.puff = false;
+        p.blown = true;
+        p.vx = gust.side * between(90, 240);
+        p.vy = between(-70, 10);
+        addTo(ledge.pile, index, -0.75);
       });
     }
 
     return {
       fill: fill,
       step: function(dt, t) {
-        if (fall.gusts) blow(dt);
         const ledges = kit.ledges();
+        if (fall.gusts) blow(dt, ledges);
         const view = kit.view();
         wind = Math.sin(t * 0.13) * 9 + Math.sin(t * 0.41 + 2) * 5 + force * gust.side * 330;
         flakes = flakes.filter(function(p) {
@@ -304,7 +335,7 @@ const SEASON_LIFE = (function() {
           if (p.blown) return p.x > -40 && p.x < view.w + 40 && p.y < view.h + 16;
           if (p.x < -20) p.x += view.w + 40;
           if (p.x > view.w + 20) p.x -= view.w + 40;
-          if ((p.front || look.snow) && !p.puff && landOn(p, from, ledges)) p.y = view.h + 99;
+          if (!p.puff && landOn(p, from, ledges)) p.y = view.h + 99;
           if (p.y < view.h + 16 && !(p.life > 0.9)) return true;
           if (p.puff) return false;
           p.x = Math.random() * view.w;
@@ -332,10 +363,7 @@ const SEASON_LIFE = (function() {
         deep: look.pile.deep,
         up: 1,
         down: 0.75,
-        grow: function(pile, dt) {
-          if (fall.gusts && Math.random() < dt * 5) addTo(pile, Math.floor(Math.random() * pile.heap.length), 0.2);
-          return false;
-        },
+        grow: function() { return false; },
         draw: function(c, pile, night) {
           const n = pile.heap.length;
           const tops = [];
@@ -404,7 +432,17 @@ const SEASON_LIFE = (function() {
 
     function rise(isFront, anywhere) {
       const view = kit.view();
-      return { front: isFront, x: Math.random() * view.w, y: anywhere ? Math.random() * view.h : view.h + 24, r: isFront ? between(7, 15) : between(12, 30), v: isFront ? between(26, 60) : between(14, 32), wave: Math.random() * 6, color: pick(colors), top: view.h * between(0.05, 0.6), size: anywhere ? 1 : 0.4 };
+      const p = { front: isFront, x: Math.random() * view.w, y: anywhere ? Math.random() * view.h : view.h + 24, r: isFront ? between(7, 15) : between(12, 30), v: isFront ? between(26, 60) : between(14, 32), wave: Math.random() * 6, color: pick(colors), top: view.h * between(0.05, 0.6), size: anywhere ? 1 : 0.4 };
+      if (isFront && !anywhere && Math.random() < 0.6) {
+        const seat = flowerSeat(kit);
+        if (seat) {
+          p.x = seat.x;
+          p.y = seat.y;
+          p.color = seat.bloom.color;
+          p.top = Math.max(24, p.y - between(60, 260));
+        }
+      }
+      return p;
     }
 
     function burst(p) {
@@ -420,8 +458,9 @@ const SEASON_LIFE = (function() {
         if (p.front !== isFront) return;
         const beat = 1 + Math.sin(p.wave * 3) * 0.06;
         c.globalAlpha = isFront ? 0.9 : 0.4;
-        A.heart(c, p.x + Math.sin(p.wave) * p.r * 1.4, p.y, p.r * beat * Math.min(1, p.size), p.color, Math.sin(p.wave) * 0.24);
-        A.dot(c, p.x + Math.sin(p.wave) * p.r * 1.4 - p.r * 0.36, p.y - p.r * 0.32, p.r * 0.13, 'rgba(255, 255, 255, 0.85)');
+        const r = p.r * beat * Math.min(1, p.size);
+        A.heart(c, p.x, p.y, r, p.color, Math.sin(p.wave) * 0.24);
+        A.dot(c, p.x - r * 0.36, p.y - r * 0.32, r * 0.13, 'rgba(255, 255, 255, 0.85)');
       });
       c.globalAlpha = 1;
     }
@@ -436,20 +475,12 @@ const SEASON_LIFE = (function() {
         flying.step(dt);
         all = all.map(function(p) {
           p.y -= p.v * dt;
+          p.x += Math.cos(p.wave) * p.r * 1.54 * dt;
           p.wave += dt * 1.1;
           p.size += dt * 0.8;
           if (p.front && p.y < p.top) {
             burst(p);
-            // The next one may come out of a rose.
-            const ledges = kit.ledges();
-            const q = rise(true, false);
-            if (ledges.length && Math.random() < 0.6) {
-              const from = pick(ledges);
-              q.x = from.x + from.w * Math.random();
-              q.y = from.y;
-              q.top = q.y - between(60, 260);
-            }
-            return q;
+            return rise(true, false);
           }
           return p.y < -40 ? rise(p.front, false) : p;
         });
@@ -467,11 +498,10 @@ const SEASON_LIFE = (function() {
         });
       },
       // The petals come off, and it all grows again.
-      tapped: function(pile) {
-        const at = kit.where(pile);
-        for (let i = 0; i < Math.min(14, at.w / 14); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-70, 70), vy: between(-120, -30), r: between(3.5, 6), color: pick(ROSES), life: 1.5, pull: 150, drag: 1.6, draw: function(c, q) { A.at(c, q.x, q.y, q.r, q.turn, function() { A.petal(c, q.color); }); } });
-        pile.grown = 0.1;
-        pile.stale = true;
+      tapped: function(pile, x) {
+        scatterPetals(kit, pile, x, flying, function(c, q) {
+          A.at(c, q.x, q.y, q.r, q.turn, function() { A.petal(c, q.color); });
+        });
       },
       edge: {
         deep: 1, up: 1.05, down: 1.1,
@@ -479,6 +509,7 @@ const SEASON_LIFE = (function() {
         draw: function(c, pile) {
           const d = pile.deep;
           const wave = function(x) { return pile.arc(x) + Math.sin(x / d * 0.9 + pile.seed) * d * 0.24; };
+          pile.blooms = [];
           // The stem comes in from both ends.
           const reach = pile.along * 0.5 * Math.min(1, pile.grown * 1.4);
           [0, 1].forEach(function(end) {
@@ -488,9 +519,14 @@ const SEASON_LIFE = (function() {
           });
           spots(pile, d * 1.15, function(x, arc, size, rand, i) {
             const lean = i % 2 ? 0.5 : -0.5;
-            if (size > 0) A.leaf(c, x + lean * d * 0.3, wave(x) + (i % 3 - 1) * d * 0.3, d * 0.4 * size, i % 2 ? '#5fb267' : '#4a9a58', (i % 2 ? 1 : -1) * (0.9 + rand()));
-          });
-          spots(pile, d * 2.5, function(x, arc, size, rand) { if (size > 0) rose(c, x, wave(x) - d * 0.04, d * (0.42 + rand() * 0.16) * size, ROSES[Math.floor(rand() * 4)]); });
+            A.leaf(c, x + lean * d * 0.3, wave(x) + (i % 3 - 1) * d * 0.3, d * 0.4 * size, i % 2 ? '#5fb267' : '#4a9a58', (i % 2 ? 1 : -1) * (0.9 + rand()));
+          }, true);
+          spots(pile, d * 2.5, function(x, arc, size, rand) {
+            const y = wave(x) - d * 0.04;
+            const color = ROSES[Math.floor(rand() * ROSES.length)];
+            rose(c, x, y, d * (0.42 + rand() * 0.16) * size, color);
+            if (size > 0.5) pile.blooms.push({ x: pile.inset + x, y: y, color: color });
+          }, true);
         }
       }
     };
@@ -547,7 +583,7 @@ const SEASON_LIFE = (function() {
             const at = kit.where(p.on);
             if (at && p.rest < 2.2) {
               p.x = at.x + p.at;
-              p.y = at.y - p.r;
+              p.y = rim(at, p.x) - p.r;
               return true;
             }
             glint(p.x, p.y, 6);
@@ -560,10 +596,12 @@ const SEASON_LIFE = (function() {
           p.turn += dt * 8;
           if (p.vy > 0) {
             ledges.some(function(ledge) {
-              if (p.x < ledge.x || p.x > ledge.x + ledge.w || was > ledge.y + 2 || p.y + p.r < ledge.y) return false;
-              p.y = ledge.y - p.r;
+              if (p.x < ledge.x + ledge.pile.inset || p.x > ledge.x + ledge.w - ledge.pile.inset) return false;
+              const top = rim(ledge, p.x);
+              if (was > top + 2 || p.y + p.r < top) return false;
+              p.y = top - p.r;
               p.hits += 1;
-              glint(p.x, ledge.y, 3);
+              glint(p.x, top, 3);
               if (p.hits > 3 || p.vy < 90) {
                 p.rest = 0.01;
                 p.on = ledge.pile;
@@ -597,27 +635,36 @@ const SEASON_LIFE = (function() {
           return false;
         });
       },
-      tapped: function(pile) {
+      tapped: function(pile, x) {
         const at = kit.where(pile);
+        coins.forEach(function(p) {
+          if (!p.rest || p.on !== pile) return;
+          p.rest = 0;
+          p.hits = 0;
+          p.vy = -between(150, 220);
+          p.vx = (p.x < x ? -1 : 1) * between(50, 110);
+        });
         for (let i = 0; i < Math.min(12, at.w / 16); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-90, 90), vy: between(-190, -70), r: between(4, 7), color: pick(['#2f9e52', '#5cc97a', '#7be08f']), life: 1.1, pull: 320, draw: function(c, q) { A.clover(c, q.x, q.y, q.r, q.color, 3, q.turn); } });
         hiding.shoo(pile);
         pile.grown = 0.05;
         pile.stale = true;
       },
       edge: {
-        deep: 1, up: 1.75, down: 0.35,
+        deep: 1, up: 1.05, down: 0.35,
         grow: growing(8),
         draw: function(c, pile) {
-          const d = pile.deep;
-          [0, 1].forEach(function(row) {
-            spots(Object.assign({}, pile, { seed: pile.seed + row }), d * (row ? 0.72 : 0.95), function(x, arc, size, rand, i) {
-              if (size <= 0) return;
-              const tall = d * (row ? 0.35 + rand() * 0.4 : 0.8 + rand() * 0.55) * size * pile.short;
-              const lean = (rand() - 0.5) * d * 0.5;
+          const d = Math.min(pile.deep, 12);
+          spots(pile, Math.max(44, d * 5), function(x, arc, size, rand, i) {
+            const count = 1 + Math.floor(rand() * 3);
+            const side = rand() < 0.5 ? 1 : -1;
+            for (let k = count - 1; k >= 0; k--) {
+              const scale = d * size * (k ? 0.55 + rand() * 0.24 : 1) * Math.max(0.55, pile.short);
+              const tall = scale * (0.42 + rand() * 0.16);
+              const lean = k ? side * (k === 1 ? -1 : 1) * d * 0.86 : (rand() - 0.5) * d * 0.3;
               const green = ['#2f9e52', '#3fb565', '#22893f', '#5cc97a'][Math.floor(rand() * 4)];
-              A.line(c, [[x, arc + d * 0.2], [x + lean * 0.4, arc - tall * 0.5], [x + lean, arc - tall]], A.mix(green, '#0b3d1c', 0.25), Math.max(1, d * 0.08));
-              A.clover(c, x + lean, arc - tall, d * 0.42 * size * Math.max(0.6, pile.short), green, !row && i % 5 === 2 ? 4 : 3, lean / d);
-            });
+              A.line(c, [[x + lean * 0.55, arc + d * 0.15], [x + lean, arc - tall]], A.mix(green, '#0b3d1c', 0.25), Math.max(1, d * 0.1));
+              A.clover(c, x + lean, arc - tall, scale * 0.42, green, !k && i % 5 === 2 ? 4 : 3, lean * 0.64 / d);
+            }
           });
         }
       }
@@ -660,11 +707,12 @@ const SEASON_LIFE = (function() {
     let all = [];
     let eggs = [];
 
-    function leave(p) {
+    function leave(p, startled) {
       const view = kit.view();
+      if (p.on || startled) p.vy = -between(45, 100);
       p.on = null;
-      const ledges = kit.ledges().filter(function(ledge) { return ledge.y > 50 && ledge.y < view.h; });
-      p.goal = p.front && ledges.length && Math.random() < 0.7 ? { ledge: pick(ledges).pile, share: between(0.1, 0.9) } : { x: Math.random() * view.w, y: view.h * between(0.1, 0.9) };
+      const seat = !startled && p.front && Math.random() < 0.7 && flowerSeat(kit);
+      p.goal = seat || { x: Math.random() * view.w, y: view.h * between(0.1, 0.9) };
     }
 
     function newOne(isFront) {
@@ -681,7 +729,7 @@ const SEASON_LIFE = (function() {
         // An egg stays behind at every other hop.
         if (who.along > (who.laid + 1) * 0.27 && who.laid < 3 && eggs.length < 8) {
           who.laid += 1;
-          eggs.push({ pile: who.pile, at: who.from + (who.to - who.from) * who.along - who.side * who.tall * 0.2, h: who.tall * 0.36, age: 0, kind: Math.floor(Math.random() * 5), hatch: between(5, 9) });
+          eggs.push({ pile: who.pile, at: who.from + (who.to - who.from) * who.along - who.side * who.tall * 0.2, h: Math.max(13, who.tall * 0.36), age: 0, kind: Math.floor(Math.random() * 5), hatch: between(5, 9) });
         }
       },
       draw: function(c, s, t, who) {
@@ -708,10 +756,13 @@ const SEASON_LIFE = (function() {
           return egg.age < egg.hatch + 4 && kit.where(egg.pile);
         });
         all.forEach(function(p) {
-          const seat = p.goal.ledge && kit.where(p.goal.ledge);
-          if (p.goal.ledge && !seat) leave(p);
-          const x = seat ? seat.x + seat.w * p.goal.share : p.goal.x;
-          const y = seat ? seat.y - p.r * 0.5 : p.goal.y;
+          const seat = p.goal.pile && kit.where(p.goal.pile);
+          if (p.goal.pile && !seat) {
+            leave(p);
+            return;
+          }
+          const x = seat ? seat.x + p.goal.bloom.x : p.goal.x;
+          const y = seat ? seat.y + p.goal.bloom.y - p.r * 0.5 : p.goal.y;
           if (p.on) {
             p.x = x;
             p.y = y;
@@ -745,7 +796,7 @@ const SEASON_LIFE = (function() {
           c.beginPath();
           c.rect(0, 0, kit.view().w, at.y + 1);
           c.clip();
-          c.translate(at.x + egg.at, at.y + 1);
+          c.translate(at.x + egg.at, at.y - egg.pile.deep * 0.75);
           if (left > 0) {
             const drop = pop(egg.age / 0.3);
             c.scale(drop, drop);
@@ -769,19 +820,23 @@ const SEASON_LIFE = (function() {
         flying.draw(c);
       },
       touch: function(x, y) {
+        eggs.forEach(function(egg) {
+          const at = kit.where(egg.pile);
+          if (at && Math.hypot(x - at.x - egg.at, y - at.y + egg.pile.deep * 0.75 + egg.h / 2) < Math.max(22, egg.h)) {
+            egg.hatch = Math.min(egg.hatch, egg.age + 0.45);
+          }
+        });
         all.forEach(function(p) {
           if (!p.front || Math.hypot(p.x - x, p.y - y) > 70) return;
-          leave(p);
+          leave(p, true);
           p.vx = (p.x - x) * 5;
           p.vy = (p.y - y) * 5 - 60;
         });
       },
-      tapped: function(pile) {
-        const at = kit.where(pile);
+      tapped: function(pile, x) {
         bunny.shoo(pile);
-        for (let i = 0; i < Math.min(12, at.w / 16); i++) flying.add({ x: at.x + Math.random() * at.w, y: at.y, vx: between(-80, 80), vy: between(-160, -50), r: between(4, 6.5), color: pick(['#ff9fc2', '#ffffff', '#b9a2f2', '#ffe27a']), life: 1.4, pull: 170, drag: 1.4, draw: function(c, q) { A.flower(c, q.x, q.y, q.r, q.color); } });
-        pile.grown = 0.2;
-        pile.stale = true;
+        all.forEach(function(p) { if (p.goal.pile === pile) leave(p, true); });
+        scatterPetals(kit, pile, x, flying, function(c, q) { A.flower(c, q.x, q.y, q.r, q.color); });
       },
       edge: {
         deep: 1, up: 1.5, down: 0.5,
@@ -789,6 +844,7 @@ const SEASON_LIFE = (function() {
         draw: function(c, pile) {
           const d = pile.deep;
           const blades = A.dice(Math.floor(pile.seed * 31));
+          pile.blooms = [];
           for (let x = d * 0.1; x < pile.along - d * 0.1; x += d * 0.2) {
             const arc = pile.arc(x);
             const tall = d * (0.35 + blades() * 0.5) * (0.4 + 0.6 * pile.grown) * Math.max(0.6, pile.short);
@@ -796,10 +852,12 @@ const SEASON_LIFE = (function() {
             A.shape(c, [[x - d * 0.09, arc + d * 0.24], [x + lean, arc - tall], [x + d * 0.11, arc + d * 0.24]], ['#6cbb5c', '#83cc6e', '#57a84e'][Math.floor(blades() * 3)]);
           }
           spots(pile, d * 1.9, function(x, arc, size, rand, i) {
-            if (size <= 0) return;
             const color = ['#ff7a9c', '#ffd23f', '#a98cf0', '#ffffff', '#ff9fc2'][Math.floor(rand() * 5)];
-            if (i % 2) A.tulip(c, x, arc + d * 0.2, d * 1.5 * size * Math.max(0.6, pile.short), color === '#ffffff' ? '#ff7a9c' : color);
-            else A.flower(c, x, arc - d * 0.35 * size, d * 0.42 * size, color);
+            const h = d * 1.5 * size * Math.max(0.6, pile.short);
+            const y = i % 2 ? arc + d * 0.2 - h * 0.8 : arc - d * 0.35 * size;
+            if (i % 2) A.tulip(c, x, arc + d * 0.2, h, color);
+            else A.flower(c, x, y, d * 0.42 * size, color);
+            if (size > 0.5) pile.blooms.push({ x: pile.inset + x, y: y, color: color });
           });
         }
       }
@@ -837,7 +895,13 @@ const SEASON_LIFE = (function() {
 
     function launch(x, y, high) {
       const view = kit.view();
-      shells.push({ x: x, y: y, from: y, top: Math.max(60, y - high), age: 0, long: 0.7, wide: Math.min(view.w, view.h) * between(0.09, 0.14) });
+      const climb = Math.min(y - 24, high);
+      shells.push({ x: x, y: y, from: y, top: y - climb, age: 0, long: Math.min(0.7, Math.sqrt(climb) / 18), wide: Math.min(view.w, view.h, climb * 6) * between(0.09, 0.14) });
+    }
+
+    function light(at, share) {
+      const x = at.x + at.pile.inset + share * at.pile.along;
+      fuse = { pile: at.pile, share: share, side: share < 0.5 ? 1 : -1, x: x, y: rim(at, x) };
     }
 
     return {
@@ -850,22 +914,23 @@ const SEASON_LIFE = (function() {
         const view = kit.view();
         if (fuse) {
           const at = kit.where(fuse.pile);
-          fuse.share += dt * 230 / (at ? at.w : 1);
-          if (!at) fuse = null;
-          else if (fuse.share >= 1) {
-            launch(at.x + (fuse.side > 0 ? at.w : 0), at.y, between(120, 280));
-            fuse = null;
-          } else {
-            fuse.x = at.x + at.w * (fuse.side > 0 ? fuse.share : 1 - fuse.share);
-            fuse.y = at.y;
+          if (!at || at.y <= 40 || at.y >= view.h) fuse = null;
+          else {
+            fuse.share = Math.max(0, Math.min(1, fuse.share + fuse.side * dt * 230 / at.pile.along));
+            fuse.x = at.x + at.pile.inset + at.pile.along * fuse.share;
+            fuse.y = rim(at, fuse.x);
             shower(fuse.x, fuse.y, 2, 130);
+            if (fuse.share === 0 || fuse.share === 1) {
+              launch(fuse.x, fuse.y, between(120, 280));
+              fuse = null;
+            }
           }
         } else {
           wait -= dt;
           if (wait < 0) {
             wait = between(1.2, 3) / kit.many();
             const ledges = kit.ledges().filter(function(ledge) { return ledge.y > 40 && ledge.y < view.h && ledge.w > 90; });
-            if (ledges.length && Math.random() < 0.75) fuse = { pile: pick(ledges).pile, share: 0, side: Math.random() < 0.5 ? 1 : -1, x: 0, y: 0 };
+            if (ledges.length && Math.random() < 0.75) light(pick(ledges), Math.random() < 0.5 ? 0 : 1);
             // Up from the bottom of the page, to the sides of what she is looking at.
             else launch(view.w * (Math.random() < 0.5 ? between(0.04, 0.16) : between(0.84, 0.96)), view.h, view.h * between(0.45, 0.8));
           }
@@ -893,9 +958,13 @@ const SEASON_LIFE = (function() {
         flying.draw(c);
       },
       // Everything she taps goes off.
-      tapped: function(pile) {
+      tapped: function(pile, x) {
         const at = kit.where(pile);
-        for (let i = 0; i < 5; i++) shower(at.x + at.w * (i + 0.5) / 5, at.y, 7, 190, pick(kit.fireColors()));
+        if (at.y > 40 && at.w > 90) light(at, Math.max(0, Math.min(1, (x - at.x - pile.inset) / pile.along)));
+        for (let i = 0; i < 5; i++) {
+          const spot = at.x + pile.inset + pile.along * (i + 0.5) / 5;
+          shower(spot, rim(at, spot), 7, 190, pick(kit.fireColors()));
+        }
       },
       edge: {
         deep: 1, up: 0.4, down: 1.25,
@@ -951,6 +1020,25 @@ const SEASON_LIFE = (function() {
       for (let i = 0; i < many; i++) bats.push({ x: x - side * Math.random() * spread, y: y + between(-0.5, 0.5) * spread * 0.7, vx: side * between(170, 260), wave: Math.random() * 6, r: between(8, 17), fast: between(13, 19), up: between(-26, 10) });
     }
 
+    function dropSpider(view) {
+      const ledges = kit.ledges();
+      const radius = between(9, 13);
+      const anchors = ledges.filter(function(at) { return at.y >= 0 && at.y < 40; });
+      if (!anchors.length) anchors.push({ x: view.w * 0.06, y: 0, h: 0, w: 0 }, { x: view.w * 0.94, y: 0, h: 0, w: 0 });
+      const spaces = anchors.map(function(anchor) {
+        const x = anchor.x + anchor.w / 2;
+        const top = anchor.y + anchor.h;
+        let low = top + view.h * between(0.12, 0.34);
+        ledges.forEach(function(at) {
+          if (at.y >= top && x >= at.x - radius * 2 && x <= at.x + at.w + radius * 2) low = Math.min(low, at.y - radius * 2);
+        });
+        return { x: x, top: top, low: low };
+      }).filter(function(space) { return space.low - space.top > radius * 3; });
+      if (!spaces.length) return;
+      const space = pick(spaces);
+      spiders.push({ x: space.x, top: space.top, low: space.low, age: 0, long: between(8, 14), r: radius });
+    }
+
     const peeking = walker(kit, {
       tall: [36, 74], every: [3, 7], stay: 2.6,
       draw: function(c, s, t) {
@@ -991,8 +1079,7 @@ const SEASON_LIFE = (function() {
         waitSpider -= dt;
         if (waitSpider < 0 && spiders.length < (view.w > 600 ? 3 : 1)) {
           waitSpider = between(3, 7);
-          // Down the sides, where there is the least to read.
-          spiders.push({ x: view.w * (Math.random() < 0.5 ? between(0.02, 0.09) : between(0.91, 0.98)), low: view.h * between(0.16, 0.42), age: 0, long: between(8, 14), r: between(9, 13) });
+          dropSpider(view);
         }
         spiders = spiders.filter(function(s) {
           s.age += dt;
@@ -1036,13 +1123,13 @@ const SEASON_LIFE = (function() {
         spiders.forEach(function(s) {
           const down = Math.min(smooth(s.age / 2.6), smooth((s.long - s.age) / 1.4));
           const swing = Math.sin(t * 1.3 + s.x) * 5 * down;
-          const y = 14 + (s.low - 14) * down;
-          A.line(c, [[s.x, 8], [s.x + swing, y]], 'rgba(150, 130, 180, 0.8)', 1.3);
+          const y = s.top - s.r * 2 + (s.low - s.top + s.r * 2) * down;
+          A.line(c, [[s.x, s.top - 1], [s.x + swing, y]], 'rgba(175, 156, 203, 0.85)', 1.3);
           A.spider(c, s.x + swing, y, s.r, t);
         });
       },
       touch: function(x, y) {
-        spiders.forEach(function(s) { if (Math.abs(s.x - x) < 44 && y < s.low + 60) s.long = Math.min(s.long, s.age + 1.1); });
+        spiders.forEach(function(s) { if (Math.abs(s.x - x) < 44 && y < s.low + 60) s.long = Math.min(s.long, s.age + 1.4); });
       },
       // Out from behind it come some bats.
       tapped: function(pile) {
@@ -1157,9 +1244,13 @@ const SEASON_LIFE = (function() {
       return { x: view.w * x, y: view.h + r * between(1.5, front ? 8 : 2), r: r, label: label, color: pick(blues), vy: view.h * between(0.09, 0.15) * (front ? 2.6 : 1), wave: Math.random() * 6, front: front || edge };
     }
 
+    function balloonX(b) {
+      return b.x + Math.sin(b.wave) * b.r * 0.4;
+    }
+
     function drawBalloon(c, b) {
       c.save();
-      c.translate(b.x + Math.sin(b.wave) * b.r * 0.4, b.y);
+      c.translate(balloonX(b), b.y);
       c.rotate(Math.sin(b.wave * 1.2) * 0.1);
       c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
       c.lineWidth = 1.6;
@@ -1178,7 +1269,7 @@ const SEASON_LIFE = (function() {
       for (let i = 0; i < 18; i++) {
         const a = i / 18 * TAU;
         const v = between(120, 280);
-        flying.add({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: between(3, 7), color: i % 4 ? b.color : '#ffffff', life: between(0.5, 1.1), pull: 420, bounce: 0.5, draw: i % 2 ? rolling : ribbon });
+        flying.add({ x: balloonX(b), y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: between(3, 7), color: i % 4 ? b.color : '#ffffff', life: between(0.5, 1.1), pull: 420, bounce: 0.5, draw: i % 2 ? rolling : ribbon });
       }
     }
 
@@ -1216,16 +1307,22 @@ const SEASON_LIFE = (function() {
       },
       touch: function(x, y) {
         balloons = balloons.filter(function(b) {
-          if (Math.hypot(b.x - x, b.y - y) > b.r * 1.5) return true;
+          if (Math.hypot(balloonX(b) - x, b.y - y) > b.r * 1.5) return true;
           burst(b);
           return false;
         });
       },
       // The balls on it jump, and a few get away.
-      tapped: function(pile) {
+      tapped: function(pile, x) {
         const at = kit.where(pile);
         pile.hop = 0.7;
-        for (let i = 0; i < 5; i++) flying.add({ x: at.x + at.w * between(0.1, 0.9), y: at.y - 4, vx: between(-130, 130), vy: between(-420, -240), r: between(5, 8), color: pick(blues), life: 2, pull: 900, bounce: 0.6, draw: rolling });
+        pile.tap = x - at.x - pile.inset;
+        spots(pile, pile.deep * 3, function(point, y, size, _, i) {
+          const delta = point - pile.tap;
+          if (Math.abs(delta) > pile.deep * 7.5 || size < 0.5) return;
+          const r = pile.deep * 0.42 * Math.max(0.55, pile.short) * size;
+          flying.add({ x: at.x + pile.inset + point, y: at.y + y - r, vx: delta + between(-55, 55), vy: between(-420, -240), r: r, color: blues[i % blues.length], life: 2, pull: 900, bounce: 0.6, draw: rolling });
+        });
       },
       // Something went right. When it is all fifteen, fifteen balloons go up as well.
       cheer: function(all) {
@@ -1265,8 +1362,9 @@ const SEASON_LIFE = (function() {
           A.line(c, Array.from({ length: 12 }, function(_, i) { const x = pile.along * (0.03 + i / 11 * 0.94); return [x, pile.arc(x) + d * 0.04]; }), 'rgba(255, 255, 255, 0.6)', d * 0.12);
           const r = d * 0.42 * Math.max(0.55, pile.short);
           spots(pile, d * 3, function(x, y, size, _, i) {
-            const hop = pile.hop ? Math.abs(Math.sin((0.7 - pile.hop) * 9 + i)) * pile.hop * d * 0.8 : 0;
-            if (size > 0) A.ball(c, x, y - d * 0.1 - r * size - Math.min(hop, d * 0.3), r * size, blues[i % blues.length]);
+            const age = pile.hop ? 0.7 - pile.hop - Math.abs(x - pile.tap) / 800 : 0;
+            const hop = age > 0 ? Math.abs(Math.sin(age * 12)) * pile.hop * d * 0.55 : 0;
+            A.ball(c, x, y - d * 0.1 - r * size - hop, r * size, blues[i % blues.length]);
           });
         }
       }

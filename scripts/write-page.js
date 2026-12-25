@@ -239,8 +239,9 @@ function layout(w, h) {
   if (SEASON.restOn) {
     paper.w = Math.max(Math.min(paper.w, w * 0.58), u * (sheet.w + air));
     paper.x = (w - paper.w) / 2;
-    SEASON.restOn(canvasEl, paper, 14);
   }
+  paper.rings = Math.max(8, Math.round(paper.w / 44));
+  if (SEASON.restOn) SEASON.restOn(canvasEl, paper, 14);
   view = { u: u, x: paper.x + paper.w / 2 - sheet.w / 2 * u, y: paper.y + 24 + (paper.h - 24) / 2 - 50 * u };
   // Once it's written it stands back to make room for the picture.
   const beside = sheet.kind === 'letter' && paper.w > paper.h;
@@ -323,9 +324,7 @@ function roundedBox(ctx, x, y, w, h, r) {
 
 function drawPaper(ctx, w, h) {
   const night = nightQuery.matches;
-  if (SEASON.table) {
-    SEASON.cover(ctx, w, h);
-  } else {
+  if (!SEASON.table) {
     ctx.fillStyle = night ? '#2b2118' : '#ffcc80';
     ctx.fillRect(0, 0, w, h);
   }
@@ -343,7 +342,7 @@ function drawPaper(ctx, w, h) {
 // The blue wire her coloring book is bound with.
 function drawCoil(ctx) {
   const night = nightQuery.matches;
-  const count = Math.max(8, Math.round(paper.w / 44));
+  const count = paper.rings;
   for (let i = 0; i < count; i++) {
     const x = paper.x + paper.w * (i + 0.5) / count;
     ctx.fillStyle = night ? '#11161a' : '#8d6e4f';

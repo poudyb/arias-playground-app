@@ -18,15 +18,17 @@ const SEASON = (function() {
   // whose game covers the screen has none, unless it hands over a box for one.
   // `horizon` is how far down the land starts.
   const PAGES = {
-    index: { behind: true, horizon: 0.7, mood: 'dusk', visitor: 1.35 },
-    clock: { behind: true, horizon: 0.66, mood: 'night' },
+    index: { panorama: true, horizon: 0.7, mood: 'dusk' },
+    clock: { panorama: true, horizon: 0.66, mood: 'night' },
+    memory: { panorama: true },
+    calculator: { panorama: true },
     alphabet: { behind: true, horizon: 0.36, floor: 0.6 },
     numbers: { behind: true, horizon: 0.36, floor: 0.6 },
     spelling: { behind: true, horizon: 0.42, floor: 0.66 },
     // Nothing may stand near her row of stones that she could take for part of it.
     walk: { inside: '.walk-stage', horizon: 0.62, bare: true, cabin: 0.4 },
     maze: {},
-    write: {},
+    write: { panorama: true },
     paint: {},
     tangram: {},
     dots: {},
@@ -53,12 +55,8 @@ const SEASON = (function() {
     return { on: false, passBy: nothing, wear: nothing, wearing: nothing, cheer: nothing, wearOn: function(img) { return img; } };
   }
 
-  const panorama = look.panorama && ['index', 'write', 'memory', 'calculator', 'clock'].includes(page) ? new Image() : null;
-  if (panorama) {
-    spot.page = page;
-    spot.panorama = panorama;
-    spot.behind = true;
-  }
+  const panorama = spot.panorama ? new Image() : null;
+  if (panorama) spot.behind = true;
 
   // ---- Small pictures other things use ------------------------------------------------
 
@@ -103,7 +101,6 @@ const SEASON = (function() {
     dog: [240, 66, 46, 0.1], cow: [238, 82, 46, 0.15], owl: [166, 32, 92, 0], fox: [253, 105, 44, 0.12]
   };
   const hats = {};
-  let printed = null;
   const sharpness = Math.min(2, window.devicePixelRatio || 1);
 
   function wearing(name) {
@@ -121,56 +118,74 @@ const SEASON = (function() {
     return hats[name];
   }
 
-  // One small print of the holiday all over a box, for tables and paper.
-  function print(c, w, h) {
-    const gap = look.patternGap;
-    const size = gap * 0.42;
-    for (let y = 0, row = 0; y < h + gap; y += gap * 0.8, row++) {
-      for (let x = row % 2 ? gap / 2 : 0; x < w + gap; x += gap) {
-        c.save();
-        c.translate(x, y + gap * 0.3);
-        c.scale(size, size);
-        look.pattern(c, dark.matches);
-        c.restore();
-      }
-    }
-  }
-
   const table = look.tables && look.tables[page];
 
   function tableColor() {
     return table[dark.matches ? 1 : 0];
   }
 
-  // The table or the desk a game lies on.
-  function cover(c, w, h) {
-    if (!look.pattern) return;
-    c.fillStyle = tableColor();
-    c.fillRect(0, 0, w, h);
-    if (!printed || printed.w !== w || printed.h !== h || printed.night !== dark.matches) {
-      const el = document.createElement('canvas');
-      print(fit(el, w, h, sharpness), w, h);
-      printed = { el: el, w: w, h: h, night: dark.matches };
-    }
-    c.drawImage(printed.el, 0, 0, w, h);
-  }
-
-  // Goes over the edge the game has just traced, in two colors like a candy cane.
   function trim(c) {
     c.save();
-    c.lineWidth = look.snow ? 3 : 9;
+    c.lineWidth = 3;
     c.strokeStyle = look.trim[0];
     c.stroke();
-    c.lineWidth = look.snow ? 1.5 : 8;
+    c.lineWidth = 1.5;
     c.strokeStyle = look.trim[1];
-    if (!look.snow) c.setLineDash([11, 13]);
     c.stroke();
     c.restore();
   }
 
   // Light colors show against a dark sky, and deep ones against a light one.
   function fireColors() {
-    return look.fireworks[night || spot.mood ? 0 : 1];
+    return look.fireworks[panorama || night || spot.mood ? 0 : 1];
+  }
+
+  function willow(c, x, y, wide, time, rand, color) {
+    const count = 42;
+    c.save();
+    c.translate(x, y);
+    c.lineCap = 'round';
+    const glow = c.createRadialGradient(0, 0, 0, 0, 0, wide);
+    glow.addColorStop(0, '#fffacd');
+    glow.addColorStop(0.2, color);
+    glow.addColorStop(1, color + '00');
+    c.globalAlpha = 0.7 * Math.exp(-time * 10);
+    c.fillStyle = glow;
+    c.fillRect(-wide, -wide, 2 * wide, 2 * wide);
+    c.strokeStyle = color;
+    c.fillStyle = '#fff4c3';
+    for (let i = 0; i < count; i++) {
+      const angle = (i + rand() * 0.45) * SEASON_ART.TAU / count;
+      const r = wide * (0.54 + rand() * 0.56);
+      const dx = r * Math.cos(angle);
+      const dy = r * Math.sin(angle) - wide * 0.2;
+      const fall = wide * (0.7 + rand() * 0.43);
+      const age = time * (0.9 + rand() * 0.37);
+      const thickness = 1.35 + rand();
+      if (age > 1) continue;
+      const intensity = Math.min(1, (1 - age) * 3);
+      c.beginPath();
+      let px, py;
+      for (let j = 0; j <= 6; j++) {
+        const t = Math.max(0, age - (6 - j) * 0.052);
+        const distance = 1 - Math.exp(-4.2 * t);
+        px = dx * distance + wide * t * t * 0.14;
+        py = dy * distance + fall * t * t;
+        c.lineTo(px, py);
+      }
+      c.lineWidth = thickness * 3;
+      c.globalAlpha = intensity * 0.18;
+      c.stroke();
+      c.lineWidth = thickness * (1 - 0.44 * age);
+      c.globalAlpha = intensity;
+      c.stroke();
+      if (Math.sin(i * 4.23 + time * 29) > -0.45) {
+        c.beginPath();
+        c.arc(px, py, 2.2 * (1 - age * 0.5), 0, SEASON_ART.TAU);
+        c.fill();
+      }
+    }
+    c.restore();
   }
 
   // Rockets going up one after another and opening, each place in the sky with its
@@ -179,13 +194,15 @@ const SEASON = (function() {
     if (!look.fireworks || still) return;
     const colors = fireColors();
     const A = SEASON_ART;
-    [0.17, 0.42, 0.68, 0.86].forEach(function(at, i) {
-      const every = 3.1 + i * 0.83;
+    const cascades = look.willows;
+    const positions = panorama ? [0.115, 0.89, 0.205, 0.795] : [0.17, 0.42, 0.68, 0.86];
+    positions.forEach(function(at, i) {
+      const every = (cascades ? 5 : 3.1) + i * 0.83;
       const count = Math.floor((t + i * 1.3) / every);
       const u = (t + i * 1.3) / every - count;
       const rand = A.dice(count * 17 + i * 5 + 3);
-      const x = w * (at + (rand() - 0.5) * 0.16);
-      const top = h * (0.12 + rand() * 0.42);
+      const x = w * (at + (rand() - 0.5) * (panorama ? 0.07 : 0.16));
+      const top = h * (panorama ? 0.32 + rand() * 0.31 : 0.12 + rand() * 0.42);
       const color = colors[Math.floor(rand() * colors.length)];
       const second = colors[Math.floor(rand() * colors.length)];
       const wide = Math.min(w, h * 1.6) * (0.1 + rand() * 0.07);
@@ -197,6 +214,10 @@ const SEASON = (function() {
       }
       const v = (u - 0.24) / 0.76;
       const out = 1 - Math.pow(1 - Math.min(1, v * 1.25), 3);
+      if (cascades) {
+        willow(c, x, top, wide, v, rand, colors[(i + count) % colors.length]);
+        return;
+      }
       const flash = c.createRadialGradient(x, top, 0, x, top, wide * 1.4);
       flash.addColorStop(0, '#fff3c4');
       flash.addColorStop(0.25, color);
@@ -253,17 +274,7 @@ const SEASON = (function() {
 
   function setPictures() {
     if (table) root.style.setProperty('--season-table', tableColor());
-    if (!look.pattern) return;
-    const gap = look.patternGap;
-    const tile = document.createElement('canvas');
-    tile.width = gap * 2;
-    tile.height = Math.round(gap * 1.6 * 2);
-    const c = tile.getContext('2d');
-    c.scale(2, 2);
-    c.translate(gap / 4, 0);
-    print(c, gap / 2, gap * 1.6 - gap * 0.8);
-    root.style.setProperty('--season-print', 'url(' + tile.toDataURL() + ')');
-    root.style.setProperty('--season-print-size', gap + 'px ' + gap * 1.6 + 'px');
+    root.style.setProperty('--season-ink', look.panorama.sky[1]);
     if (look.tint) setTint();
   }
 
@@ -315,10 +326,81 @@ const SEASON = (function() {
   let scene = null;
   let insideEl = null;
 
+  function paintScene(c, w, full, mood) {
+    const palette = look.panorama;
+    const [zenith, seam, middle, low] = palette.sky;
+    const ground = palette.ground;
+    const glows = [];
+    const home = page === 'index';
+    const height = home ? document.querySelector('.parent-panel').getBoundingClientRect().top + window.scrollY + 12 : full;
+    const belowPage = page === 'write' && w < full;
+    const h = belowPage ? document.getElementById('marker-bar').offsetHeight * 1.35 : Math.min(height, w * (home ? 0.5 : 0.34));
+    const y = height - h;
+    const span = Math.min(w * 0.25, h * 0.75);
+    const sky = c.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, zenith);
+    sky.addColorStop(0.7, middle);
+    sky.addColorStop(1, low);
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, full);
+    SEASON_ART.stars(c, w, y + 16, 7);
+    if (panorama.naturalWidth) {
+      const piece = function(from, part, left, width) {
+        c.drawImage(panorama, from * panorama.naturalWidth, 0, part * panorama.naturalWidth, panorama.naturalHeight, left, y, width, h);
+      };
+      piece(0.25, 0.5, span - 1, w - 2 * span + 2);
+      piece(0, 0.25, 0, span);
+      piece(0.75, 0.25, w - span, span);
+      if (y > 0) {
+        const fade = c.createLinearGradient(0, y, 0, y + h * 0.19);
+        fade.addColorStop(0, seam);
+        fade.addColorStop(1, seam + '00');
+        c.fillStyle = fade;
+        c.fillRect(0, y, w, h * 0.19);
+        const haze = c.createLinearGradient(0, y * 0.55, 0, y);
+        haze.addColorStop(0, seam + '00');
+        haze.addColorStop(1, seam);
+        c.fillStyle = haze;
+        c.fillRect(0, 0, w, y + 1);
+      }
+      palette.lights.forEach(function(p, i) {
+        const x = p[0] < 0.5 ? p[0] * span * 4 : w - (1 - p[0]) * span * 4;
+        glows.push({ x: x, y: y + p[1] * h, r: h * p[2], color: p[3] || '#ffcf68', blink: i > 2 });
+      });
+    }
+    if (home) {
+      c.fillStyle = ground[0];
+      c.fillRect(0, height, w, full);
+      const dusk = c.createLinearGradient(0, height - 22, 0, full);
+      dusk.addColorStop(0, ground[0] + '00');
+      dusk.addColorStop(0.05, ground[1]);
+      dusk.addColorStop(0.5, ground[2]);
+      dusk.addColorStop(1, ground[3]);
+      c.fillStyle = dusk;
+      c.fillRect(0, height - 22, w, full);
+    }
+    if (mood === 'night') {
+      c.fillStyle = 'rgba(7, 19, 46, 0.29)';
+      c.fillRect(0, 0, w, full);
+    }
+    let caption = null;
+    if (home) {
+      const title = document.querySelector('.portal-title').getBoundingClientRect();
+      const sub = document.querySelector('.portal-sub').getBoundingClientRect();
+      caption = { x: title.left + title.width / 2, y: (title.top + sub.bottom) / 2 + window.scrollY, w: title.width, h: sub.bottom - title.top };
+    }
+    const flight = home ? { y: height * 0.83, size: Math.min(36, height * 0.105) }
+      : { y: full * 0.29, size: Math.min(w * 0.037, full * 0.056) };
+    return { glows: glows, flight: flight, caption: caption, sky: home ? height * 0.79 : full * spot.horizon };
+  }
+
   function drawScenes() {
     const mood = night ? 'night' : spot.mood || 'day';
     scene = null;
-    if (sceneEl) scene = look.scene(fit(sceneEl, view.w, view.h, sharpness), view.w, view.h, Object.assign({}, spot, { mood: mood }));
+    if (sceneEl) {
+      const c = fit(sceneEl, view.w, view.h, sharpness);
+      scene = panorama ? paintScene(c, view.w, view.h, mood) : look.scene(c, view.w, view.h, Object.assign({}, spot, { mood: mood }));
+    }
     if (insideEl) {
       const box = insideEl.parentNode.getBoundingClientRect();
       look.scene(fit(insideEl, box.width, box.height, sharpness), box.width, box.height, Object.assign({}, spot, { mood: mood }));
@@ -358,7 +440,10 @@ const SEASON = (function() {
     const w = at.w;
     pile.round = Math.min(parseFloat(style.borderTopLeftRadius) || 0, at.h / 2, w / 2);
     if (/%/.test(style.borderTopLeftRadius)) pile.round = Math.min(at.h, w) / 2;
-    if (shelf && shelf.canvas === pile.el) pile.round = shelf.radius;
+    if (shelf && shelf.canvas === pile.el) {
+      pile.round = shelf.radius;
+      pile.rings = shelf.box.rings;
+    }
     pile.deep = Math.max(4, Math.min(19, at.h * 0.13, w * 0.12)) * life.edge.deep;
     pile.inset = pile.round * 0.3;
     const n = Math.max(4, Math.ceil((w - pile.inset * 2) / PILE_STEP) + 1);
@@ -392,10 +477,11 @@ const SEASON = (function() {
       clear = Math.max(0, at.top - low - 1);
     });
     pile.short = Math.max(0.3, clear / (pile.deep * life.edge.up));
-    if (look.snow) {
+    if (look.snow || page === 'index') {
       pile.deep *= pile.short;
-      if (shelf && shelf.canvas === pile.el) pile.deep = Math.min(pile.deep, 14);
+      pile.short = 1;
     }
+    if (shelf && shelf.canvas === pile.el) pile.deep = Math.min(pile.deep, 14, 12 / life.edge.down);
     pile.stale = true;
   }
 
@@ -495,6 +581,11 @@ const SEASON = (function() {
     }
     document.querySelectorAll('img, svg, select').forEach(function(el) { add(el.getBoundingClientRect(), false); });
     document.querySelectorAll('button').forEach(function(el) { add(el.getBoundingClientRect(), true); });
+    document.querySelectorAll('.game-tile').forEach(function(el) {
+      const tile = el.getBoundingClientRect();
+      tile.height += 6;
+      add(tile, false);
+    });
     return taken.boxes;
   }
 
@@ -526,7 +617,7 @@ const SEASON = (function() {
         const edge = where(pile);
         if (Math.abs(event.clientY - edge.y) > 24 || event.clientX < edge.x || event.clientX > edge.x + edge.w) return;
       }
-      life.tapped(pile);
+      life.tapped(pile, event.clientX, event.clientY);
     });
   }
 
@@ -658,6 +749,23 @@ const SEASON = (function() {
   let sinceLights = 0;
   let slow = 0;
 
+  function clearCaption(c) {
+    if (!scene || !scene.caption) return;
+    const caption = scene.caption;
+    const y = caption.y - window.scrollY;
+    if (y + caption.h < 0) return;
+    c.save();
+    c.translate(caption.x, y);
+    c.scale(caption.w * 0.76, caption.h * 0.84);
+    const fade = c.createRadialGradient(0, 0, 0.68, 0, 0, 1);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'transparent');
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = fade;
+    c.fillRect(-1, -1, 2, 2);
+    c.restore();
+  }
+
   function drawAir(t) {
     const c = air.ctx;
     c.clearRect(0, 0, view.w, view.h);
@@ -681,10 +789,12 @@ const SEASON = (function() {
         }
       }
     }
-    drawFireworks(c, view.w, view.h * (scene ? spot.horizon * (spot.floor || 1) : 0.5), t);
+    const sky = scene && scene.sky || view.h * spot.horizon * (spot.floor || 1);
+    drawFireworks(c, view.w, sky, t);
     if (scene && scene.flight) visit(c, view.w, scene.flight.y, scene.flight.size, t);
     else visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
     life.behind(c, t);
+    clearCaption(c);
   }
 
   function frame(now) {
@@ -712,6 +822,7 @@ const SEASON = (function() {
     life.step(dt, clock);
     front.ctx.clearRect(0, 0, view.w, view.h);
     life.front(front.ctx, clock);
+    clearCaption(front.ctx);
     if (air && (!spot.pickerOnly || root.classList.contains('is-picking'))) drawAir(clock);
     if (sinceLights > 90) {
       sinceLights = 0;
@@ -724,6 +835,7 @@ const SEASON = (function() {
     const h = window.innerHeight;
     if (w === view.w && h === view.h) return;
     view = { w: w, h: h };
+    taken.at = -1;
     drawScenes();
     [air, front].forEach(function(el) { if (el) el.ctx = fit(el, w, h, 1); });
     strings.forEach(function(string) {
@@ -743,7 +855,7 @@ const SEASON = (function() {
     // The page that asks who she is covers the whole game, so it gets the scene too.
     spot.pickerOnly = !spot.behind && !!document.querySelector('.who-picker');
     front = layer('front');
-    if (look.snow && (spot.behind || table)) front.classList.add('season-sheltered');
+    if (spot.behind || table) front.classList.add('season-sheltered');
     newString(null, function() { return { w: document.documentElement.clientWidth, drop: 22 }; });
     const divider = document.querySelector('.game-divider');
     if (divider) {
@@ -762,7 +874,7 @@ const SEASON = (function() {
         drawScenes();
         if (still) drawAir(0);
       };
-      panorama.src = look.panorama;
+      panorama.src = 'assets/' + root.getAttribute('data-season') + '.webp';
     }
     ledgeBox = document.createElement('div');
     ledgeBox.className = 'season-ledges';
@@ -803,8 +915,7 @@ const SEASON = (function() {
     cheer: function(all) { if (life.cheer && !still) life.cheer(all); },
     table: table || null,
     tableColor: tableColor,
-    cover: cover,
-    restOn: look.snow ? restOn : null,
+    restOn: restOn,
     trim: trim,
     wearing: wearing,
     // The hat for one of the garden's pictures, laid over it by styles/season.css.

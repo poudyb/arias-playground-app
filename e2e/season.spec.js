@@ -106,6 +106,49 @@ atEverySize(function (test) {
     });
   });
 
+  HOLIDAYS.slice(1).concat('blue-fifteen-day').filter(function (_, i) { return i % 3 === size; }).forEach(function (season) {
+    test('she can write through ' + season + ' without the decorations covering her stroke', async ({ page, open, press, proof }) => {
+      await drawLess(page);
+      await wear(page, 'index', season);
+      if (season === 'blue-fifteen-day') await page.clock.runFor(5500);
+      await proof('holiday-home');
+      const art = (season === 'new-year' ? 'christmas' : season) + '.webp';
+      const [response] = await Promise.all([page.waitForResponse('**/assets/' + art), open('write.html')]);
+      expect(response.ok()).toBe(true);
+      await press(page.locator('.marker--blue'));
+      await page.clock.runFor(3200);
+      const writing = page.locator('#puzzle-canvas');
+      const scene = await page.evaluate(function () {
+        const first = sheet.glyphs[0].traces[0];
+        const box = canvasEl.getBoundingClientRect();
+        return {
+          sky: canvasEl.getContext('2d').getImageData(0, 0, 1, 1).data[3],
+          motion: Number(getComputedStyle(document.querySelector('.season-front')).zIndex),
+          binding: { x: paper.x + paper.w * 0.5, y: paper.y - 4 },
+          path: first.samples.slice(0, 19).map(function (p) {
+            const point = toPx(...p);
+            return [box.left + point[0], box.top + point[1]];
+          })
+        };
+      });
+      expect(scene.sky).toBe(0);
+      expect(scene.motion).toBeLessThan(0);
+      expect(await paintedIn(page, '#puzzle-canvas')).toBeGreaterThan(0);
+      await proof('ready-to-write');
+      await press(writing, { position: scene.binding });
+      await page.clock.runFor(200);
+      expect(await page.evaluate(function () { return sheet.ink.length; })).toBe(0);
+      await proof('tap-binding');
+      await page.mouse.move(...scene.path[0]);
+      await page.mouse.down();
+      for (const point of scene.path.slice(1)) await page.mouse.move(...point);
+      await page.mouse.up();
+      await page.clock.runFor(150);
+      expect(await page.evaluate(function () { return sheet.taken; })).toBeGreaterThan(0);
+      await proof('keep-going');
+    });
+  });
+
   test('Christmas snow lands on the notebook, leaving the letter clear', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await wear(page, 'index', 'christmas');

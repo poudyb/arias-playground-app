@@ -10,7 +10,6 @@
 //   visitor    who passes by now and then
 //   fireworks  their colors against a dark sky, and against a light one
 //   hat        the brim 1 wide and centered on (0, 0)
-//   pattern    one small print of it, about 1 across, for tables and wrapping
 //   land       the ground in the games with a landscape, far to near, by day
 // This file has Christmas; the other holidays are in shared/season-holidays.js.
 const SEASON_LOOKS = (function() {
@@ -25,7 +24,6 @@ const SEASON_LOOKS = (function() {
   // On a page with a keyboard across the bottom, `floor` is where that starts, as a
   // share of the height, so that what stands on the ground stands above it.
   function winterScene(c, w, full, spot) {
-    if (spot.panorama) return evening(c, w, full, spot);
     const k = WINTER[spot.mood];
     const h = full * (spot.floor || 1);
     const s = Math.min(w, h);
@@ -79,66 +77,6 @@ const SEASON_LOOKS = (function() {
   }
 
   const CHRISTMAS_BULBS = ['#ff4b55', '#ffd23f', '#3ddc84', '#4aa8ff', '#ff8adf'];
-
-  function evening(c, w, full, spot) {
-    const art = spot.panorama;
-    const glows = [];
-    const home = spot.page === 'index';
-    const height = home ? document.querySelector('.parent-panel').getBoundingClientRect().top + window.scrollY + 12 : full;
-    const belowPage = spot.page === 'write' && w < full;
-    const h = belowPage ? document.getElementById('marker-bar').offsetHeight * 1.35 : Math.min(height, w * (home ? 0.5 : 0.34));
-    const y = height - h;
-    const span = Math.min(w * 0.25, h * 0.75);
-    const sky = c.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#081937');
-    sky.addColorStop(0.7, '#1a4677');
-    sky.addColorStop(1, '#6390b8');
-    c.fillStyle = sky;
-    c.fillRect(0, 0, w, full);
-    A.stars(c, w, y + 16, 7);
-    if (art.naturalWidth) {
-      const piece = function(from, part, left, width) {
-        c.drawImage(art, from * art.naturalWidth, 0, part * art.naturalWidth, art.naturalHeight, left, y, width, h);
-      };
-      piece(0.25, 0.5, span - 1, w - 2 * span + 2);
-      piece(0, 0.25, 0, span);
-      piece(0.75, 0.25, w - span, span);
-      if (y > 0) {
-        const fade = c.createLinearGradient(0, y, 0, y + h * 0.19);
-        fade.addColorStop(0, '#0b254d');
-        fade.addColorStop(1, 'rgba(11,37,77,0)');
-        c.fillStyle = fade;
-        c.fillRect(0, y, w, h * 0.19);
-        const haze = c.createLinearGradient(0, y * 0.55, 0, y);
-        haze.addColorStop(0, 'rgba(11,37,77,0)');
-        haze.addColorStop(1, '#0b254d');
-        c.fillStyle = haze;
-        c.fillRect(0, 0, w, y + 1);
-      }
-      [[0.11, 0.75, 0.048], [0.058, 0.76, 0.026], [0.137, 0.63, 0.026], [0.915, 0.31, 0.052],
-        [0.891, 0.59, 0.02], [0.942, 0.47, 0.019], [0.868, 0.73, 0.021], [0.956, 0.57, 0.018], [0.969, 0.76, 0.02]].forEach(function(p, i) {
-        glows.push({ x: p[0] < 0.5 ? p[0] * span * 4 : w - (1 - p[0]) * span * 4, y: y + p[1] * h, r: h * p[2], color: '#ffcf68', blink: i > 2 });
-      });
-    }
-    if (home) {
-      c.fillStyle = '#8bafe1';
-      c.fillRect(0, height, w, full);
-      const dusk = c.createLinearGradient(0, height - 22, 0, full);
-      dusk.addColorStop(0, '#8bafe100');
-      dusk.addColorStop(0.05, '#658ac1');
-      dusk.addColorStop(0.5, '#254779');
-      dusk.addColorStop(1, '#112747');
-      c.fillStyle = dusk;
-      c.fillRect(0, height - 22, w, full);
-    }
-    if (spot.mood === 'night') {
-      c.fillStyle = 'rgba(7, 19, 46, 0.29)';
-      c.fillRect(0, 0, w, full);
-    }
-    const flight = home ? { y: height * 0.83, size: Math.min(36, height * 0.105) }
-      : { y: full * 0.29, size: Math.min(w * 0.037, full * 0.056) };
-    return { glows: glows, flight: flight };
-  }
 
   function crystal(type) {
     return function(c) {
@@ -279,7 +217,12 @@ const SEASON_LOOKS = (function() {
     christmas: {
       confetti: ['#e02b3c', '#1f9d55', '#ffd54f', '#ffffff', '#7cc8ff'],
       confettiPicture: function(c) { A.snowflake(c, 0, 0, 0.92, '#8fc7ee', 0, 0.3); A.snowflake(c, 0, 0, 0.88, '#ffffff', 0, 0.18); },
-      panorama: 'assets/christmas.webp',
+      panorama: {
+        sky: ['#081937', '#0b254d', '#1a4677', '#6390b8'],
+        ground: ['#8bafe1', '#658ac1', '#254779', '#112747'],
+        lights: [[0.11, 0.75, 0.048], [0.058, 0.76, 0.026], [0.137, 0.63, 0.026], [0.915, 0.31, 0.052],
+          [0.891, 0.59, 0.02], [0.942, 0.47, 0.019], [0.868, 0.73, 0.021], [0.956, 0.57, 0.018], [0.969, 0.76, 0.02]]
+      },
       lights: {
         colors: ['#ffce71', '#ffedb4', '#ffc569', '#ffe4a4'],
         wire: '#24463f',

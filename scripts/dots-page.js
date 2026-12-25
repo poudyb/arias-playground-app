@@ -141,10 +141,7 @@ function lineColor(i) {
 // ---- Drawing ------------------------------------------------------------------------------
 
 function drawPaper(ctx, w, h) {
-  if (SEASON.table) {
-    SEASON.cover(ctx, w, h);
-    return;
-  }
+  if (SEASON.table) return;
   const night = nightQuery.matches;
   ctx.fillStyle = night ? '#241f3a' : '#d1c4e9';
   ctx.fillRect(0, 0, w, h);

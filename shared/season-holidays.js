@@ -850,18 +850,17 @@
     return {
       confetti: kit.confetti,
       confettiPicture: kit.confettiPicture,
-      lights: { colors: kit.bulbs, wire: kit.wire, bulb: kit.bulb },
+      lights: { colors: kit.bulbs, wire: kit.wire, bulb: kit.bulb, gap: 47 },
+      panorama: kit.panorama,
       scene: countryside(kit),
       life: kit.life,
       fall: kit.falls && flutter(kit.falls),
       pile: kit.falls && heap(kit.heapSize, kit.heapDeep),
       visitor: Object.assign({ first: 7, every: 46, takes: 15 }, kit.visitor),
       hat: kit.hat,
-      pattern: kit.print,
-      patternGap: 62,
       tables: kit.tables,
       trim: kit.trim,
-      coil: kit.coil,
+      coil: [[kit.panorama.sky[1], 7], [kit.panorama.metal, 4.5], ['#fff4d9', 1.6]],
       heaven: kit.heaven,
       land: day.hills,
       path: kit.path,
@@ -958,6 +957,12 @@
   }
 
   SEASON_LOOKS.valentines = dress({
+    panorama: {
+      sky: ['#210e35', '#201046', '#4b306a', '#9c5179'],
+      ground: ['#775087', '#6f497a', '#502451', '#2f153b'],
+      metal: '#efb4ac',
+      lights: [[0.06, 0.707, 0.044], [0.113, 0.541, 0.026], [0.154, 0.669, 0.025], [0.111, 0.966, 0.014]]
+    },
     confetti: ['#e8315f', '#ff8fb1', '#ffffff', '#ffd1dc', '#c86bdc'],
     confettiPicture: function(c) { heart(c, 0, 0, 0.9, '#ff4777'); },
     bulbs: ['#ff4777', '#ffffff', '#ff9ab8', '#d81b60', '#ffc1d6'],
@@ -994,10 +999,8 @@
     life: 'hearts',
     visitor: { size: 0.1, draw: lovebirds, wide: 2.4 },
     hat: heartBand,
-    print: function(c, night) { heart(c, 0, 0, 0.5, night ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.8)', 0.15); },
     tables: { tangram: ['#ffc9d8', '#43203a', '#f7a8c0', '#5e2c4c'], dots: ['#f6cfe6', '#3d2040'], write: ['#e0557f', '#54182f'], paint: ['#f08cab', '#4a1c34'] },
     trim: ['#ffffff', '#e8315f'],
-    coil: [['#ffffff', 7.5], ['#d6456f', 6.5, [5, 6]]],
     path: '#fff1e2',
     float: function(c, r, i) {
       // Two swans, neck to neck.
@@ -1043,6 +1046,12 @@
   }
 
   SEASON_LOOKS['st-patricks'] = dress({
+    panorama: {
+      sky: ['#021e2b', '#04373e', '#075450', '#2b7764'],
+      ground: ['#286941', '#22614c', '#104641', '#072d35'],
+      metal: '#efbf67',
+      lights: [[0.083, 0.465, 0.061], [0.077, 0.598, 0.013], [0.897, 0.759, 0.029]]
+    },
     confetti: ['#2fa155', '#7be08f', '#ffcf33', '#ffffff', '#ff9f43'],
     confettiPicture: function(c) { clover(c, 0, -0.08, 0.84, '#35b562', 4); },
     bulbs: ['#35c463', '#ffcf33', '#7be08f', '#ff9f43', '#1f9a4a'],
@@ -1072,10 +1081,8 @@
     life: 'gold',
     visitor: { size: 0.1, draw: onCloud, wide: 3 },
     hat: greenHat,
-    print: function(c, night) { clover(c, 0, -0.05, 0.5, night ? '#3d6b58' : '#e9fbe8', 3, 0.2); },
     tables: { tangram: ['#bfe6bd', '#16352b', '#9bd49b', '#23503f'], dots: ['#cdeec6', '#17342e'], write: ['#2f9550', '#123c24'], paint: ['#57b36f', '#173a28'] },
     trim: ['#ffffff', '#2f9550'],
-    coil: [['#ffcf33', 7.5], ['#2f9550', 6.5, [5, 6]]],
     path: '#f0e2b4',
     float: function(c, r, i) { potOfGold(c, 0, r * 0.3, r * (i ? 0.9 : 1.05)); },
     charm: function(c, x, y, r, i) { if (i % 2) { c.save(); c.translate(x, y); coin(c, r * 0.85); c.restore(); } else clover(c, x, y - r * 0.1, r, '#7be08f', 3); },
@@ -1118,6 +1125,12 @@
   }
 
   SEASON_LOOKS.easter = dress({
+    panorama: {
+      sky: ['#102340', '#04295b', '#224978', '#7987ac'],
+      ground: ['#516f35', '#507344', '#244f55', '#18385a'],
+      metal: '#b4c9ec',
+      lights: [[0.061, 0.48, 0.02, '#fff3be'], [0.043, 0.654, 0.008, '#fffacd'], [0.929, 0.356, 0.017, '#ffe3bc']]
+    },
     confetti: ['#ff9fc2', '#8fd3f4', '#ffe27a', '#b9a2f2', '#9be3b0'],
     confettiPicture: function(c) { flower(c, 0, 0, 0.86, '#ff9fc2'); },
     bulbs: ['#ff8fb8', '#6cc5f2', '#ffd84d', '#a98cf0', '#7fdc9a'],
@@ -1151,10 +1164,8 @@
         function(c) { A.dot(c, 0, -30, 9.5, '#ffffff', 9); A.at(c, 0, -36, 17, 0, function() { bunnyEars(c); }); eyes(c, -31, 4, 1.7); A.dot(c, 0, -27.5, 1.6, '#ff8fb0', 1.2); })
     },
     hat: bunnyEars,
-    print: function(c, night) { egg(c, 0, 0.46, 0.92, night ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.75)', night ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 160, 195, 0.4)', 'wave', 0.15); },
     tables: { tangram: ['#cdeadb', '#1f3a3a', '#aedcc6', '#2d5450'], dots: ['#d9d3f7', '#2a2750'], write: ['#8fc9ea', '#1c3a52'], paint: ['#a9d98f', '#24402a'] },
     trim: ['#ffffff', '#ff8fb1'],
-    coil: [['#ffffff', 7.5], ['#a98cf0', 6.5, [5, 6]]],
     path: '#f6e7c6',
     float: function(c, r, i, t) {
       // A duckling.
@@ -1191,6 +1202,12 @@
   }
 
   SEASON_LOOKS['fourth-of-july'] = dress({
+    panorama: {
+      sky: ['#091932', '#112957', '#1e3465', '#6170a4'],
+      ground: ['#273f75', '#2a4170', '#192e59', '#0d2046'],
+      metal: '#d8b489',
+      lights: [[0.092, 0.36, 0.045], [0.03, 0.65, 0.022], [0.107, 0.644, 0.016], [0.774, 0.75, 0.01], [0.805, 0.714, 0.011]]
+    },
     confetti: ['#e0404d', '#ffffff', '#3f6fd1', '#ffd54f', '#8fb8ff'],
     confettiPicture: function(c) { A.star(c, 0, 0.05, 0.98, '#ffd54f'); },
     bulbs: ['#ff4b55', '#ffffff', '#4d8dff'],
@@ -1237,10 +1254,8 @@
     life: 'rockets',
     visitor: { size: 0.115, wide: 1.4, draw: balloon(['#ffffff', '#e0404d', '#3f6fd1'], function(c) { A.star(c, 0, -108, 15, '#ffd54f'); }, bearAboard) },
     hat: starHat,
-    print: function(c, night) { A.star(c, 0, 0, 0.52, night ? 'rgba(255, 255, 255, 0.13)' : 'rgba(255, 255, 255, 0.85)'); },
     tables: { tangram: ['#c4d8f2', '#1b2a4e', '#a5c2ea', '#293e6c'], dots: ['#d3dcf4', '#1e2850'], write: ['#c9404c', '#4a1a26'], paint: ['#5b82cc', '#1b2c55'] },
     trim: ['#ffffff', '#d8323f'],
-    coil: [['#ffffff', 7.5], ['#2b4c9b', 6.5, [5, 6]]],
     path: '#f1e3c2',
     float: function(c, r, i, t) {
       // A little sailboat.
@@ -1301,6 +1316,12 @@
   }
 
   SEASON_LOOKS.halloween = dress({
+    panorama: {
+      sky: ['#1a112b', '#361836', '#3a204d', '#653a66'],
+      ground: ['#65412f', '#58354a', '#41234c', '#211432'],
+      metal: '#d2845f',
+      lights: [[0.045, 0.63, 0.041], [0.104, 0.41, 0.041], [0.892, 0.14, 0.067, '#ffecb8'], [0.886, 0.8, 0.054, '#ff982f'], [0.161, 0.605, 0.035]]
+    },
     confetti: ['#ff8a1f', '#8e44c9', '#ffd23f', '#6fce5a', '#ffffff'],
     confettiPicture: function(c) { pumpkin(c, 0, 0.86, 1.64, true, false); },
     bulbs: ['#ff8a1f', '#a45be0', '#7bdc5a', '#ff8a1f', '#ffd23f'],
@@ -1349,10 +1370,8 @@
     life: 'haunting',
     visitor: { size: 0.1, draw: witchCat, wide: 2.4 },
     hat: witchHat,
-    print: function(c, night) { bat(c, 0, 0, 0.6, night ? '#4b3f6b' : '#f3e6f7', 1); },
     tables: { tangram: ['#d9c6e6', '#2a1f42', '#c2a8d6', '#3d2d5c'], dots: ['#f6d6b0', '#33203c'], write: ['#ee8a35', '#4f2712'], paint: ['#8f6fb3', '#2c1f45'] },
     trim: ['#2f2745', '#ff8a1f'],
-    coil: [['#ff8a1f', 7.5], ['#3a2c50', 6.5, [5, 6]]],
     path: '#ecd9b4',
     float: function(c, r) { pumpkin(c, 0, r * 0.4, r * 1.15, true, true); },
     charm: function(c, x, y, r, i) { if (i % 2) A.dot(c, x, y, r * 0.75, '#b06be8'); else pumpkin(c, x, y + r, r * 2, false, false); },
@@ -1390,6 +1409,12 @@
   }
 
   SEASON_LOOKS.thanksgiving = dress({
+    panorama: {
+      sky: ['#19182b', '#383049', '#4a344d', '#83544a'],
+      ground: ['#9f5e32', '#935032', '#613444', '#372133'],
+      metal: '#d7a454',
+      lights: [[0.554, 0.762, 0.046, '#ffee91'], [0.19, 0.82, 0.018], [0.129, 0.669, 0.016]]
+    },
     confetti: ['#d9542b', '#f0a030', '#c43a2a', '#ffd23f', '#8fae4a'],
     confettiPicture: function(c) { maple(c, 0, 0, 0.95, '#e0662b'); },
     bulbs: LEAVES,
@@ -1424,10 +1449,8 @@
     heapDeep: 1.2,
     visitor: { size: 0.09, draw: geese, wide: 2.8 },
     hat: leafCrown,
-    print: function(c, night) { maple(c, 0, 0, 0.54, night ? '#5b4038' : '#fff1d6', 0.3); },
     tables: { tangram: ['#f1d9ae', '#3a2820', '#e4c288', '#52392c'], dots: ['#f4dcc0', '#38261f'], write: ['#c25a30', '#45200f'], paint: ['#cf8a45', '#432a18'] },
     trim: ['#fff3dc', '#c43a2a'],
-    coil: [['#ffd98a', 7.5], ['#9a4a2e', 6.5, [5, 6]]],
     path: '#f3dfb8',
     float: function(c, r, i) { c.scale(1, 0.55); maple(c, 0, 0, r * 0.75, LEAVES[i], 0.8 + i); },
     charm: function(c, x, y, r, i) { maple(c, x, y, r * 1.1, ['#ffb347', '#e0502b', '#ffd23f'][i % 3], i); },
@@ -1440,8 +1463,9 @@
 
   // Christmas isn't over yet, so it is Christmas with fireworks.
   SEASON_LOOKS['new-year'] = Object.assign({}, SEASON_LOOKS.christmas, {
+    willows: true,
     confetti: ['#ffd54f', '#ffffff', '#ff4b55', '#4aa8ff', '#c18bff'],
-    fireworks: [['#ff4b55', '#ffd54f', '#3ddc84', '#4aa8ff', '#ff8adf'], ['#d8263a', '#e08a00', '#1f9a52', '#1f6fd1', '#c2318f']]
+    fireworks: [['#ffd782', '#d3edff', '#ffbd72'], ['#c77216', '#347ed7', '#b75a43']]
   });
   // ---- The blue day ----------------------------------------------------------------------------------------------------
 
@@ -1491,6 +1515,12 @@
   }
 
   SEASON_LOOKS['blue-fifteen-day'] = dress({
+    panorama: {
+      sky: ['#06155a', '#071f72', '#0b3fa5', '#2389cd'],
+      ground: ['#97c9ff', '#2a79d6', '#0549b2', '#071955'],
+      metal: '#76bdff',
+      lights: [[0.11, 0.76, 0.05, '#fef3cd'], [0.107, 0.55, 0.033, '#fff9ed'], [0.877, 0.198, 0.023, '#b9eeff'], [0.849, 0.28, 0.02, '#b9eeff']]
+    },
     confetti: ['#1e78ff', '#57b0ff', '#ffffff', '#0f4fd0', '#9ad4ff'],
     confettiPicture: function(c) { A.ball(c, 0, 0, 0.92, '#1e78ff'); A.fifteen(c, 0, 0, 0.95, '#ffffff'); },
     bulbs: DEEP_BLUES,
@@ -1527,10 +1557,8 @@
     life: 'party',
     visitor: { size: 0.13, wide: 1.4, draw: balloon(['#1e78ff', '#57b0ff', '#0f4fd0'], function(c) { A.fifteen(c, 0, -106, 46, '#ffffff', '#0b3f99'); }, bearAboard) },
     hat: partyHat,
-    print: function(c, night) { A.fifteen(c, 0, 0, 0.95, night ? 'rgba(255, 255, 255, 0.13)' : 'rgba(255, 255, 255, 0.75)'); },
     tables: { tangram: ['#a9d0ff', '#12235c', '#7db4ff', '#1c3480'], dots: ['#bcdcff', '#132660'], write: ['#2f6fe0', '#0f2257'], paint: ['#3f85f0', '#112a66'] },
     trim: ['#ffffff', '#1e78ff'],
-    coil: [['#ffffff', 7.5], ['#1e78ff', 6.5, [5, 6]]],
     path: '#d6e9ff',
     // A ball as big as a boat.
     float: function(c, r, i, t) {
