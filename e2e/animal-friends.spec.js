@@ -103,6 +103,44 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return settled.length; })).toBe(1);
   });
 
+  test('Food: in the last step she says when it has had enough', async ({ page, open, press, proof }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 4, hits: 0, misses: 0 })); });
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="food"]'));
+    await playUntil(page, asked, 5000);
+    await page.evaluate(function () { round.wants = 2; });
+    const enough = page.getByRole('button', { name: 'All done' });
+    const eaten = function () { return page.evaluate(function () { return round.eaten; }); };
+    const feed = async function () {
+      const spot = await place(page, 'answer', true);
+      await page.mouse.click(spot[0], spot[1]);
+      await page.clock.runFor(1700);
+    };
+    await expect(enough).toHaveCount(0);
+    await feed();
+    await expect(enough).toHaveCSS('opacity', '1');
+    await proof('one-so-far');
+    await press(enough);
+    await page.clock.runFor(300);
+    await expect(page.locator('.celebration-emoji')).toHaveCount(0);
+    expect(await eaten(), 'still hungry').toBe(1);
+    await feed();
+    await feed();
+    expect(await eaten(), 'it takes one too many').toBe(3);
+    await press(enough);
+    await page.clock.runFor(1450);
+    await proof('one-too-many');
+    await playUntil(page, asked, 5000);
+    expect(await eaten()).toBe(2);
+    await expect(page.locator('.celebration-emoji')).toHaveCount(0);
+    await press(enough);
+    await page.clock.runFor(1200);
+    await proof('counting-over');
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 9000);
+    await expect(enough).toHaveCount(0);
+  });
+
   test('Babies: the baby she carries to its mother stays with her', async ({ page, open, press, proof }) => {
     await page.evaluate(function () { localStorage.setItem('ariaFriends_babies', JSON.stringify({ rung: 3, hits: 0, misses: 0 })); });
     await drawLess(page);

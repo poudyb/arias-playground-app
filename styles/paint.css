@@ -158,6 +158,19 @@ body {
     transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
     pointer-events: none;
   }
+.paint-sum__drop {
+    display: inline-block;
+    width: 0.78em;
+    height: 0.78em;
+    margin-right: 0.12em;
+    border-radius: 50%;
+    background: var(--drop);
+    border: 2px solid rgba(55, 71, 79, 0.45);
+    vertical-align: -0.1em;
+  }
+.paint-sum__drop.is-first:not(:first-child) { margin-left: 0.95em; position: relative; }
+.paint-sum__drop.is-first:not(:first-child)::before { content: '+'; position: absolute; right: calc(100% + 0.2em); top: 50%; line-height: 1; transform: translateY(-54%); }
+.paint-sum::after { content: '='; margin: 0 0.3em 0 0.15em; }
 .paint-name.is-shown { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .paint-spoon {
     position: absolute;

@@ -57,6 +57,7 @@ atEverySize(function (test) {
     await proof('stirring');
     await page.clock.runFor(1900);
     await expect(page.locator('#paint-name')).toHaveText('green');
+    await expect(page.locator('.paint-sum__drop')).toHaveCount(2);
     await page.clock.runFor(1000);
     await expect(green).toHaveClass(/is-full/);
     const [r, g, b] = await paintOnScreen(page);

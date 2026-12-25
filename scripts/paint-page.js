@@ -32,6 +32,7 @@ const MAX_WAITING_POURS = 4;
 // she has walked away from still turns into its colour.
 const SPOON_WAITS_SECONDS = { freeplay: 2.6, make: 1.8 };
 const MIXED_AT = 0.1;
+const SUM_DROPS = 6;
 const SLOW_FRAME_MS = 26;
 
 // Where things are on the bowl's 1000 by 800 drawing.
@@ -45,6 +46,7 @@ let unmixed = 0;
 let settling = false;
 let stillFor = 0;
 let sources = [];
+let poured = [];
 let pour = null;
 let waiting = [];
 let washing = 0;
@@ -471,9 +473,11 @@ function addScoop() {
   if (before.total === 0) {
     fluid.flood(toShader(pour.paint.parts));
     sources = [];
+    poured = [];
   }
   bowl = pourInto(bowl, pour.paint.parts, 1);
   if (sources.indexOf(pour.paint.key) < 0) sources.push(pour.paint.key);
+  poured.push(pour.paint.key);
   if (before.total > 0 && mixDistance(before.parts, bowl.parts) > 1.5) {
     unmixed = 1;
     settling = false;
@@ -658,8 +662,27 @@ function updateMixing(dt) {
   return 1 - Math.exp(-dt * rate * 0.5);
 }
 
+// What went in, as a sum of drops: two yellow and a blue make yellow green. Past
+// SUM_DROPS it is only which paints, not how much of each.
+function drawSum() {
+  const sum = document.createElement('span');
+  sum.className = 'paint-sum';
+  sources.forEach(function(key) {
+    const many = poured.length > SUM_DROPS ? 1 : poured.filter(function(one) { return one === key; }).length;
+    for (let i = 0; i < many; i++) {
+      const dot = document.createElement('span');
+      dot.className = 'paint-sum__drop' + (i === 0 ? ' is-first' : '');
+      dot.style.setProperty('--drop', mixHex(paintByKey(key).parts));
+      sum.appendChild(dot);
+    }
+  });
+  return sum;
+}
+
 function showName(paint) {
-  nameEl.textContent = paint.name;
+  nameEl.textContent = '';
+  if (sources.length > 1) nameEl.appendChild(drawSum());
+  nameEl.appendChild(document.createTextNode(paint.name));
   nameEl.style.setProperty('--ink', mixHex(paint.parts));
   nameEl.classList.add('is-shown');
 }
@@ -771,6 +794,7 @@ function updateWash(dt) {
   if (washing > 0) return;
   bowl = emptyBowl();
   sources = [];
+  poured = [];
   shownTotal = 0;
   spoonEl.style.removeProperty('--tip');
   for (let i = 0; i < 14; i++) {
@@ -1034,6 +1058,7 @@ function emptyNow() {
   settling = false;
   washing = 0;
   sources = [];
+  poured = [];
   drops = [];
   splats = [];
   spoonEl.style.removeProperty('--tip');

@@ -239,3 +239,29 @@ body {
     color: var(--accent-ink);
   }
 .session-end-home { background: var(--accent); box-shadow: 0 3px 0 var(--accent-dark); }
+/* Animal Friends: she says the animal has had enough. */
+.friends-enough {
+    position: absolute;
+    width: clamp(62px, 10vmin, 92px);
+    height: clamp(62px, 10vmin, 92px);
+    margin: calc(clamp(62px, 10vmin, 92px) / -2) 0 0 calc(clamp(62px, 10vmin, 92px) / -2);
+    border-radius: 50%;
+    border: 5px solid #43a047;
+    background: #fff;
+    box-shadow: 0 5px 0 #2e7d32, 0 10px 16px rgba(20, 60, 20, 0.25);
+    color: #2e7d32;
+    font-family: var(--font-ui);
+    font-size: clamp(32px, 5.6vmin, 52px);
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.4);
+    transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1), visibility 0s linear 0.2s;
+  }
+.friends-enough.is-shown { opacity: 1; visibility: visible; transform: scale(1); transition-delay: 0s; }
+.friends-enough:active { transform: scale(0.94); }
+.friends-enough.is-calling { animation: friends-enough-call 0.5s ease-in-out 3; }
+@keyframes friends-enough-call { 50% { transform: scale(1.18); box-shadow: 0 5px 0 #2e7d32, 0 0 0 12px rgba(255, 235, 59, 0.7); } }

@@ -197,6 +197,54 @@ const ACTIVITIES = [
     defaultStats: function() { return createWritingStats(); }
   },
   {
+    id: 'fishing',
+    below: true,
+    href: 'fishing.html',
+    title: 'Go Fishing',
+    hint: 'What will you catch?',
+    tileClass: 'game-tile--fishing',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="0 0 120 92" stroke="#263238" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+      '<path d="M44 8 C62 2 80 4 84 14 L84 40" fill="none" stroke="#fff" stroke-width="3"/>' +
+      '<path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#263238" stroke-width="5.5"/><path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#eceff1" stroke-width="2.6"/>' +
+      '<circle cx="84" cy="28" r="6.5" fill="#fff"/><path d="M77.5 28 A6.5 6.5 0 0 1 90.5 28 Z" fill="#e53935"/>' +
+      '<path d="M22 58 C14 48 6 46 3 42 C5 54 5 66 3 78 C8 74 16 70 22 64 Z" fill="#d9730a"/>' +
+      '<path d="M34 46 C38 34 54 34 58 42 Z" fill="#d9730a"/>' +
+      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="#fb8c00"/>' +
+      '<path d="M34 47 C30 56 30 66 35 75 L41 77 C36 66 36 54 40 44 Z M49 41.5 C46 54 46 68 49 78.5 L55 77 C52 66 52 54 55 42 Z" fill="#fff3e0" stroke="none"/>' +
+      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="none"/>' +
+      '<circle cx="62" cy="55" r="4.6" fill="#fff" stroke-width="2"/><circle cx="63.5" cy="55" r="2.3" fill="#263238" stroke="none"/><path d="M69 64 C67 68 63 68 61 66" fill="none"/>' +
+      '<g fill="none" stroke="#fff" stroke-width="2"><circle cx="100" cy="66" r="5"/><circle cx="108" cy="52" r="3.5"/><circle cx="96" cy="80" r="3"/></g></svg>',
+    sessionKey: 'ariaFishingSession',
+    statsKey: 'ariaFishingStats',
+    defaultStats: function() { return createFishingStats(); }
+  },
+  {
+    id: 'animal-friends',
+    below: true,
+    href: 'animal-friends.html',
+    title: 'Animal Friends',
+    hint: 'Homes, food and babies!',
+    tileClass: 'game-tile--friends',
+    artClasses: 'game-tile__art game-tile__art--puzzle',
+    artHtml:
+      '<svg viewBox="0 0 132 92" stroke="#5d4037" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
+      '<path d="M22 34 C10 24 2 28 0 38 C8 46 18 46 24 42 Z M78 34 C90 24 98 28 100 38 C92 46 82 46 76 42 Z" fill="#fffaf0"/>' +
+      '<path d="M30 20 C28 8 24 6 21 4 C36 2 40 10 41 18 Z M70 20 C72 8 76 6 79 4 C64 2 60 10 59 18 Z" fill="#ffe082"/>' +
+      '<ellipse cx="50" cy="46" rx="33" ry="31" fill="#fffaf0"/>' +
+      '<path d="M25 26 C36 14 48 18 46 32 C44 46 30 54 18.5 50 C16 40 19 32 25 26 Z" fill="#4e342e" stroke="none"/><ellipse cx="50" cy="46" rx="33" ry="31" fill="none"/>' +
+      '<ellipse cx="50" cy="61" rx="23" ry="14" fill="#f8a9b8"/><path d="M41 57 L41 60 M59 57 L59 60" stroke-width="4.5"/><path d="M43 67 C46 71 54 71 57 67" fill="none"/>' +
+      '<g fill="#2b1d16" stroke="none"><ellipse cx="37" cy="40" rx="4.6" ry="5.6"/><ellipse cx="63" cy="40" rx="4.6" ry="5.6"/></g><g fill="#fff" stroke="none"><circle cx="35.4" cy="37.6" r="2"/><circle cx="61.4" cy="37.6" r="2"/></g>' +
+      '<path d="M89 62 C82 56 77 58 76 64 C81 69 87 69 90 67 Z M119 62 C126 56 131 58 132 64 C127 69 121 69 118 67 Z" fill="#fff3e0"/>' +
+      '<ellipse cx="104" cy="70" rx="20" ry="19" fill="#fff3e0"/><path d="M90 57 C96 51 103 53 102 62 C101 70 92 74 84.6 71 C84 66 86 61 90 57 Z" fill="#a1674a" stroke="none"/><ellipse cx="104" cy="70" rx="20" ry="19" fill="none"/>' +
+      '<ellipse cx="104" cy="79" rx="13.5" ry="8.5" fill="#f8a9b8"/><path d="M99 77 L99 78.5 M109 77 L109 78.5" stroke-width="3.4"/>' +
+      '<g fill="#2b1d16" stroke="none"><ellipse cx="96" cy="66" rx="3.6" ry="4.4"/><ellipse cx="112" cy="66" rx="3.6" ry="4.4"/></g><g fill="#fff" stroke="none"><circle cx="94.8" cy="64.2" r="1.6"/><circle cx="110.8" cy="64.2" r="1.6"/></g></svg>',
+    sessionKey: 'ariaFriendsSession',
+    statsKey: 'ariaFriendsStats',
+    defaultStats: function() { return createFriendsStats(); }
+  },
+  {
     id: 'paint',
     below: true,
     href: 'paint.html',
@@ -255,53 +303,5 @@ const ACTIVITIES = [
     sessionKey: 'ariaDotsSession',
     statsKey: 'ariaDotsStats',
     defaultStats: function() { return createDotsStats(); }
-  },
-  {
-    id: 'fishing',
-    below: true,
-    href: 'fishing.html',
-    title: 'Go Fishing',
-    hint: 'What will you catch?',
-    tileClass: 'game-tile--fishing',
-    artClasses: 'game-tile__art game-tile__art--puzzle',
-    artHtml:
-      '<svg viewBox="0 0 120 92" stroke="#263238" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
-      '<path d="M44 8 C62 2 80 4 84 14 L84 40" fill="none" stroke="#fff" stroke-width="3"/>' +
-      '<path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#263238" stroke-width="5.5"/><path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#eceff1" stroke-width="2.6"/>' +
-      '<circle cx="84" cy="28" r="6.5" fill="#fff"/><path d="M77.5 28 A6.5 6.5 0 0 1 90.5 28 Z" fill="#e53935"/>' +
-      '<path d="M22 58 C14 48 6 46 3 42 C5 54 5 66 3 78 C8 74 16 70 22 64 Z" fill="#d9730a"/>' +
-      '<path d="M34 46 C38 34 54 34 58 42 Z" fill="#d9730a"/>' +
-      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="#fb8c00"/>' +
-      '<path d="M34 47 C30 56 30 66 35 75 L41 77 C36 66 36 54 40 44 Z M49 41.5 C46 54 46 68 49 78.5 L55 77 C52 66 52 54 55 42 Z" fill="#fff3e0" stroke="none"/>' +
-      '<path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="none"/>' +
-      '<circle cx="62" cy="55" r="4.6" fill="#fff" stroke-width="2"/><circle cx="63.5" cy="55" r="2.3" fill="#263238" stroke="none"/><path d="M69 64 C67 68 63 68 61 66" fill="none"/>' +
-      '<g fill="none" stroke="#fff" stroke-width="2"><circle cx="100" cy="66" r="5"/><circle cx="108" cy="52" r="3.5"/><circle cx="96" cy="80" r="3"/></g></svg>',
-    sessionKey: 'ariaFishingSession',
-    statsKey: 'ariaFishingStats',
-    defaultStats: function() { return createFishingStats(); }
-  },
-  {
-    id: 'animal-friends',
-    below: true,
-    href: 'animal-friends.html',
-    title: 'Animal Friends',
-    hint: 'Homes, food and babies!',
-    tileClass: 'game-tile--friends',
-    artClasses: 'game-tile__art game-tile__art--puzzle',
-    artHtml:
-      '<svg viewBox="0 0 132 92" stroke="#5d4037" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">' +
-      '<path d="M22 34 C10 24 2 28 0 38 C8 46 18 46 24 42 Z M78 34 C90 24 98 28 100 38 C92 46 82 46 76 42 Z" fill="#fffaf0"/>' +
-      '<path d="M30 20 C28 8 24 6 21 4 C36 2 40 10 41 18 Z M70 20 C72 8 76 6 79 4 C64 2 60 10 59 18 Z" fill="#ffe082"/>' +
-      '<ellipse cx="50" cy="46" rx="33" ry="31" fill="#fffaf0"/>' +
-      '<path d="M25 26 C36 14 48 18 46 32 C44 46 30 54 18.5 50 C16 40 19 32 25 26 Z" fill="#4e342e" stroke="none"/><ellipse cx="50" cy="46" rx="33" ry="31" fill="none"/>' +
-      '<ellipse cx="50" cy="61" rx="23" ry="14" fill="#f8a9b8"/><path d="M41 57 L41 60 M59 57 L59 60" stroke-width="4.5"/><path d="M43 67 C46 71 54 71 57 67" fill="none"/>' +
-      '<g fill="#2b1d16" stroke="none"><ellipse cx="37" cy="40" rx="4.6" ry="5.6"/><ellipse cx="63" cy="40" rx="4.6" ry="5.6"/></g><g fill="#fff" stroke="none"><circle cx="35.4" cy="37.6" r="2"/><circle cx="61.4" cy="37.6" r="2"/></g>' +
-      '<path d="M89 62 C82 56 77 58 76 64 C81 69 87 69 90 67 Z M119 62 C126 56 131 58 132 64 C127 69 121 69 118 67 Z" fill="#fff3e0"/>' +
-      '<ellipse cx="104" cy="70" rx="20" ry="19" fill="#fff3e0"/><path d="M90 57 C96 51 103 53 102 62 C101 70 92 74 84.6 71 C84 66 86 61 90 57 Z" fill="#a1674a" stroke="none"/><ellipse cx="104" cy="70" rx="20" ry="19" fill="none"/>' +
-      '<ellipse cx="104" cy="79" rx="13.5" ry="8.5" fill="#f8a9b8"/><path d="M99 77 L99 78.5 M109 77 L109 78.5" stroke-width="3.4"/>' +
-      '<g fill="#2b1d16" stroke="none"><ellipse cx="96" cy="66" rx="3.6" ry="4.4"/><ellipse cx="112" cy="66" rx="3.6" ry="4.4"/></g><g fill="#fff" stroke="none"><circle cx="94.8" cy="64.2" r="1.6"/><circle cx="110.8" cy="64.2" r="1.6"/></g></svg>',
-    sessionKey: 'ariaFriendsSession',
-    statsKey: 'ariaFriendsStats',
-    defaultStats: function() { return createFriendsStats(); }
   }
 ];

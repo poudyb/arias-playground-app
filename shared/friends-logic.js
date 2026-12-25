@@ -16,7 +16,8 @@ const FRIEND_LEVELS = {
     { about: 'animals with one well-known food', steps: [0], fresh: 5, many: 5, counts: [1] },
     { about: 'more animals', steps: [0, 1], fresh: 4, many: 6, counts: [1] },
     { about: 'counting out 2 or 3 of the right food', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3] },
-    { about: 'counting out 3 to 5 of the right food', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] }
+    { about: 'counting out 3 to 5 of the right food', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] },
+    { about: 'counting out 2 to 5 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], decides: true }
   ],
   babies: [
     { about: '3 babies that look a lot like their mothers', steps: [0], fresh: 3, many: 3 },
