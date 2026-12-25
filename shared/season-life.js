@@ -1082,5 +1082,172 @@ const SEASON_LIFE = (function() {
     };
   }
 
-  return { drift: drift, harvest: harvest, hearts: hearts, gold: gold, spring: spring, rockets: rockets, haunting: haunting };
+  // ---- The blue day: icing with balls on it, balloons to pop, streamers from both sides ----------------
+
+  function party(kit, look) {
+    const flying = bits(kit);
+    const growIn = growing(2.5);
+    const blues = look.confetti.filter(function(color) { return color !== '#ffffff'; });
+    let balloons = [];
+    let waitBalloon = 0.5;
+    let waitStreamers = 2.5;
+
+    function ribbon(c, p) {
+      c.save();
+      c.translate(p.x, p.y);
+      c.rotate(p.turn * 0.5);
+      c.strokeStyle = p.color;
+      c.lineWidth = p.r * 0.5;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(-p.r * 2, 0);
+      for (let i = 1; i <= 8; i++) c.lineTo(-p.r * 2 + i * p.r * 0.5, Math.sin(i * 1.5 + p.turn * 2) * p.r * 0.6);
+      c.stroke();
+      c.restore();
+    }
+
+    function rolling(c, p) {
+      A.ball(c, p.x, p.y, p.r, p.color);
+    }
+
+    function streamers(side, many) {
+      const view = kit.view();
+      const fast = Math.sqrt(view.h) * 34;
+      for (let i = 0; i < many; i++) {
+        const a = between(0.95, 1.4);
+        const v = fast * between(0.6, 1);
+        flying.add({
+          x: side > 0 ? -6 : view.w + 6, y: view.h * between(0.8, 0.98), vx: Math.cos(a) * v * side, vy: -Math.sin(a) * v, r: between(6, 11),
+          color: pick(look.confetti), life: between(1.8, 3), pull: 420, drag: 0.9, bounce: 0.3, draw: i % 4 ? ribbon : rolling
+        });
+      }
+    }
+
+    // They go up behind the cards. Where a game covers the page they go up its two
+    // edges instead, smaller and only a couple at a time.
+    function newBalloon(label, front) {
+      const view = kit.view();
+      const edge = !front && !kit.hasBack;
+      const r = Math.min(view.w, view.h) * (edge ? 0.028 : between(0.034, 0.056));
+      const x = edge ? (Math.random() < 0.5 ? 0.02 : 0.98) : between(0.04, 0.96);
+      return { x: view.w * x, y: view.h + r * between(1.5, front ? 8 : 2), r: r, label: label, color: pick(blues), vy: view.h * between(0.09, 0.15) * (front ? 2.6 : 1), wave: Math.random() * 6, front: front || edge };
+    }
+
+    function drawBalloon(c, b) {
+      c.save();
+      c.translate(b.x + Math.sin(b.wave) * b.r * 0.4, b.y);
+      c.rotate(Math.sin(b.wave * 1.2) * 0.1);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(0, b.r * 1.2);
+      c.quadraticCurveTo(Math.sin(b.wave * 2) * b.r * 0.5, b.r * 2, Math.sin(b.wave * 1.4) * b.r * 0.3, b.r * 2.9);
+      c.stroke();
+      A.shape(c, [[-b.r * 0.17, b.r * 1.34], [b.r * 0.17, b.r * 1.34], [0, b.r * 1.1]], b.color);
+      A.dot(c, 0, 0, b.r, b.color, b.r * 1.18);
+      A.dot(c, -b.r * 0.4, -b.r * 0.55, b.r * 0.15, 'rgba(255, 255, 255, 0.75)', b.r * 0.26);
+      A.count(c, b.label, 0, b.r * 0.06, b.r * 1.02, '#ffffff');
+      c.restore();
+    }
+
+    function burst(b) {
+      for (let i = 0; i < 18; i++) {
+        const a = i / 18 * TAU;
+        const v = between(120, 280);
+        flying.add({ x: b.x, y: b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: between(3, 7), color: i % 4 ? b.color : '#ffffff', life: between(0.5, 1.1), pull: 420, bounce: 0.5, draw: i % 2 ? rolling : ribbon });
+      }
+    }
+
+    return {
+      fill: function() {
+        balloons = [];
+        for (let i = 0; i < (kit.hasBack ? 7 * kit.many() : 1); i++) {
+          const b = newBalloon(15);
+          b.y = kit.view().h * Math.random();
+          balloons.push(b);
+        }
+      },
+      step: function(dt) {
+        flying.step(dt);
+        waitBalloon -= dt;
+        if (waitBalloon < 0) {
+          waitBalloon = kit.hasBack ? between(0.9, 2) / kit.many() : between(5, 9);
+          balloons.push(newBalloon(15));
+        }
+        waitStreamers -= dt;
+        if (waitStreamers < 0) {
+          waitStreamers = between(6, 10);
+          streamers(Math.random() < 0.5 ? 1 : -1, 16 * kit.many());
+        }
+        balloons = balloons.filter(function(b) {
+          b.y -= b.vy * dt;
+          b.wave += dt * 1.5;
+          return b.y > -b.r * 3;
+        });
+      },
+      behind: function(c) { balloons.forEach(function(b) { if (!b.front) drawBalloon(c, b); }); },
+      front: function(c) {
+        balloons.forEach(function(b) { if (b.front) drawBalloon(c, b); });
+        flying.draw(c);
+      },
+      touch: function(x, y) {
+        balloons = balloons.filter(function(b) {
+          if (Math.hypot(b.x - x, b.y - y) > b.r * 1.5) return true;
+          burst(b);
+          return false;
+        });
+      },
+      // The balls on it jump, and a few get away.
+      tapped: function(pile) {
+        const at = kit.where(pile);
+        pile.hop = 0.7;
+        for (let i = 0; i < 5; i++) flying.add({ x: at.x + at.w * between(0.1, 0.9), y: at.y - 4, vx: between(-130, 130), vy: between(-420, -240), r: between(5, 8), color: pick(blues), life: 2, pull: 900, bounce: 0.6, draw: rolling });
+      },
+      // Something went right. When it is all fifteen, fifteen balloons go up as well.
+      cheer: function(all) {
+        [1, -1].forEach(function(side) { streamers(side, (all ? 46 : 14) * kit.many()); });
+        if (all) for (let n = 1; n <= 15; n++) balloons.push(newBalloon(n, true));
+      },
+      edge: {
+        deep: 1.15, up: 1.05, down: 1.6,
+        grow: function(pile, dt) {
+          const drips = growIn(pile, dt);
+          if (!pile.hop) return drips;
+          pile.hop = Math.max(0, pile.hop - dt);
+          return true;
+        },
+        draw: function(c, pile, night) {
+          const d = pile.deep;
+          const many = Math.max(2, Math.round(pile.along / (d * 1.25)));
+          const wide = pile.along / many;
+          const rand = A.dice(Math.floor(pile.seed * 97) + 3);
+          const icing = night ? '#5f9df2' : '#9fd2ff';
+          c.fillStyle = icing;
+          c.beginPath();
+          c.moveTo(0, pile.arc(0));
+          for (let x = 0; x <= pile.along; x += 4) c.lineTo(x, pile.arc(x) - d * 0.18);
+          c.lineTo(pile.along, pile.arc(pile.along));
+          for (let i = many - 1; i >= 0; i--) {
+            const x = (i + 0.5) * wide;
+            const low = pile.arc(x) + d * (0.35 + rand() * 1.05) * pop(pile.grown);
+            const top = pile.arc(Math.max(1, i * wide)) + d * 0.16;
+            c.lineTo(x + wide * 0.36, low - d * 0.1);
+            c.quadraticCurveTo(x + wide * 0.3, low + d * 0.2, x, low + d * 0.2);
+            c.quadraticCurveTo(x - wide * 0.3, low + d * 0.2, x - wide * 0.36, low - d * 0.1);
+            c.quadraticCurveTo(x - wide * 0.42, top, i * wide, top);
+          }
+          c.closePath();
+          c.fill();
+          A.line(c, Array.from({ length: 12 }, function(_, i) { const x = pile.along * (0.03 + i / 11 * 0.94); return [x, pile.arc(x) + d * 0.04]; }), 'rgba(255, 255, 255, 0.6)', d * 0.12);
+          const r = d * 0.42 * Math.max(0.55, pile.short);
+          spots(pile, d * 3, function(x, y, size, _, i) {
+            const hop = pile.hop ? Math.abs(Math.sin((0.7 - pile.hop) * 9 + i)) * pile.hop * d * 0.8 : 0;
+            if (size > 0) A.ball(c, x, y - d * 0.1 - r * size - Math.min(hop, d * 0.3), r * size, blues[i % blues.length]);
+          });
+        }
+      }
+    };
+  }
+
+  return { drift: drift, harvest: harvest, hearts: hearts, gold: gold, spring: spring, rockets: rockets, haunting: haunting, party: party };
 })();

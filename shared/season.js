@@ -50,7 +50,7 @@ const SEASON = (function() {
   const PILE_STEP = 5;
 
   if (!look) {
-    return { on: false, passBy: nothing, wear: nothing, wearing: nothing, wearOn: function(img) { return img; } };
+    return { on: false, passBy: nothing, wear: nothing, wearing: nothing, cheer: nothing, wearOn: function(img) { return img; } };
   }
 
   // ---- Small pictures other things use ------------------------------------------------
@@ -753,6 +753,8 @@ const SEASON = (function() {
     key: key,
     confettiPicture: look.confettiPicture ? 'url(' + picture(64, centered(look.confettiPicture)).toDataURL() + ')' : null,
     passBy: passBy,
+    // Something went right. `all`: as much of it as there is.
+    cheer: function(all) { if (life.cheer && !still) life.cheer(all); },
     table: table || null,
     tableColor: tableColor,
     cover: cover,

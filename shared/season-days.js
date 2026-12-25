@@ -2,7 +2,8 @@
 //
 // Every page loads this in its <head>, before anything is drawn. It puts the
 // season's name on <html data-season="..." data-holiday="...">, which is all that styles/season.css
-// and shared/season.js go by. Nothing about how a game plays may depend on it.
+// and shared/season.js go by. Nothing about how a game plays may depend on it, except on
+// BLUE_FIFTEEN_DAY (shared/blue-fifteen.js).
 //
 // For a grown-up: index.html?season=christmas tries a season on, for as long as
 // this tab is open, and ?season=today goes back to the calendar.
@@ -48,7 +49,12 @@ function eachYear(fromMonth, fromDay, toMonth, toDay) {
 
 // `days(year)` is the first and the last day, as day numbers. The first season
 // in the list that has today in it is the one.
+// One day a year everything is blue and about the number 15, the games as well.
+const BLUE_FIFTEEN_DAY = { key: 'blue-fifteen-day', days: eachYear(4, 10, 4, 10) };
+
 const SEASONS = [
+  // Before Easter, which it often falls in.
+  BLUE_FIFTEEN_DAY,
   // Christmas with fireworks over it, on New Year's Eve and New Year's Day.
   { key: 'new-year', wears: 'christmas', days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
   // The twelfth day of Christmas is January 5, counting Christmas Day as one.
@@ -101,5 +107,5 @@ if (typeof document !== 'undefined') {
 
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SEASONS, dayNumber, firstOfAdvent, easterOf, thanksgivingOf, seasonOn, seasonToShow };
+  module.exports = { BLUE_FIFTEEN_DAY, SEASONS, dayNumber, firstOfAdvent, easterOf, thanksgivingOf, seasonOn, seasonToShow };
 }

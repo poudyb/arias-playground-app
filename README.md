@@ -48,6 +48,7 @@ The whole app dresses up for a holiday by itself and goes back to normal after i
 | Christmas | the first day of Advent | January 5, the twelfth day | snow that piles up on things |
 | Valentine's Day | February 7 | February 14 | roses climb along things, hearts float up and pop |
 | St. Patrick's Day | March 11 | March 17 | clovers sprout, coins bounce, someone is hiding |
+| Blue Fifteen Day | April 10 | April 10 | everything is blue and about 15, the games too |
 | Easter | Palm Sunday | the Sunday after | butterflies sit on things, a bunny leaves eggs that hatch |
 | Fourth of July | June 28 | July 4 | bunting, and a fuse that sets off rockets |
 | Halloween | October 15 | October 31 | cobwebs, spiders, ghosts, bats |
@@ -55,7 +56,8 @@ The whole app dresses up for a holiday by itself and goes back to normal after i
 
 - `shared/season-days.js` has the dates. What each one looks like is in `shared/season-looks.js` (Christmas) and `shared/season-holidays.js` (the others), with drawings from `shared/season-art.js`; what moves and grows is in `shared/season-life.js`; and `shared/season.js` puts it all on the page. Styles are in `styles/season.css`.
 - To see one early, open `index.html?season=christmas`. It lasts until the tab is closed, or until `?season=today`. `?season=none` shows the app undressed.
-- It never takes a tap or changes how a game plays. A new page needs the same `season` lines the other pages have; a new holiday is a row in the dates, a look, and a life of its own rather than another's in new colors.
+- Blue Fifteen Day is the one that changes how the games play: each right answer anywhere adds a ball to a pyramid of 15, a count that puts 15 on a blue ball in the Calculator sets everything off, and 15 and blue turn up more in the rest. What the games ask for is in `shared/blue-fifteen.js`.
+- Otherwise a holiday never takes a tap or changes how a game plays. A new page needs the same `season` lines the other pages have; a new holiday is a row in the dates, a look, and a life of its own rather than another's in new colors.
 - The other checks run on an ordinary day. `E2E_DAY=2026-12-20 npm run check` plays them on a holiday.
 
 ## Repository

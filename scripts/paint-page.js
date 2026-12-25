@@ -1029,6 +1029,8 @@ function dealWish() {
   wrongPots = 0;
   hinted = false;
   goal = pickPaintGoal(ladder.getRung(), lastGoalKey);
+  // On the blue day it is something with blue in it.
+  for (let tries = 0; BLUE_FIFTEEN.on && !isPaintInRecipe(goal, 'blue') && tries < 20; tries++) goal = pickPaintGoal(ladder.getRung(), lastGoalKey);
   lastGoalKey = goal.key;
   const others = PAINT_THINGS.filter(function(t) { return t.key !== lastThingKey; });
   thing = others[Math.floor(Math.random() * others.length)];

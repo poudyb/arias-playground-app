@@ -52,6 +52,15 @@ test('the other holidays come in their time, and an ordinary day has none', func
   Object.keys(days).forEach(function(day) { assert.strictEqual(on(day), days[day], day); });
 });
 
+test('the blue day is one day, and Easter gives way to it', function() {
+  for (let year = 2024; year < 2124; year++) {
+    assert.strictEqual(on(year + '-04-10'), 'blue-fifteen-day', year + '');
+    assert.notStrictEqual(on(year + '-04-09'), 'blue-fifteen-day', year + '');
+    assert.notStrictEqual(on(year + '-04-11'), 'blue-fifteen-day', year + '');
+  }
+  assert.strictEqual(on('2026-04-11'), 'easter');
+});
+
 test('Thanksgiving is over before Advent begins, and St. Patrick keeps his day', function() {
   for (let year = 2024; year < 2124; year++) {
     assert.ok(thanksgivingOf(year) + 2 < firstOfAdvent(year), 'Thanksgiving ' + year);

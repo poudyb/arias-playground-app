@@ -45,8 +45,9 @@ const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme:
 
 // The letters as points, for drawing and for tracing.
 const LETTERS = {};
-Object.keys(LETTER_STROKES).forEach(function(key) {
-  const letter = LETTER_STROKES[key];
+const WRITTEN = Object.assign({}, LETTER_STROKES, DIGIT_STROKES);
+Object.keys(WRITTEN).forEach(function(key) {
+  const letter = WRITTEN[key];
   LETTERS[key] = Object.assign({ lines: letter.strokes.map(function(s) { return pathPoints(s.d, 40)[0].points; }) }, letter);
 });
 
@@ -924,11 +925,13 @@ function dealLetter() {
 function dealWord() {
   newRound();
   const turn = Math.max(0, Math.floor(Number(recall(WORD_TURN_KEY)) || 0));
-  const word = chooseWord(book, WRITING_WORDS, SPELLING_WORDS, turn, recentWords);
+  const word = BLUE_FIFTEEN.on
+    ? FIFTEEN_WORDS.concat(WRITING_WORDS[0])[turn % 3]
+    : chooseWord(book, WRITING_WORDS, SPELLING_WORDS, turn, recentWords);
   recentWords = recentWords.concat(word.word).slice(-8);
   let x = 0;
   const glyphs = word.word.toUpperCase().split('').map(function(key) {
-    const glyph = makeGlyph(key, book[key].step, x);
+    const glyph = makeGlyph(key, book[key] ? book[key].step : 1, x);
     x += glyph.letter.w + WORD_GAP_UNITS;
     return glyph;
   });
@@ -994,6 +997,7 @@ function startParty() {
       : [glyph.key.toLowerCase(), 'is for ' + sheet.picture.word + '!'], { rates: [0.85, 0.9] });
   } else {
     const word = sheet.word;
+    BLUE_FIFTEEN.met(word.word);
     keep(WORD_TURN_KEY, String((Math.floor(Number(recall(WORD_TURN_KEY)) || 0)) + 1));
     session.mutateStats(function(stats) { pushUniqueStruggle(stats.wordsWritten, word.hers ? 'Aria' : word.word); });
     const end = sheet.glyphs[sheet.glyphs.length - 1].key.toLowerCase();
@@ -1243,7 +1247,7 @@ wipeBtnEl.addEventListener('click', function() {
   wipe();
   wipeBtnEl.blur();
 });
-pickMarker(0);
+pickMarker(BLUE_FIFTEEN.on ? 3 : 0);
 
 initGamePage({
   session: session,

@@ -326,6 +326,7 @@ function createCollectionActivity(options) {
         stats.visitedFreeplay = true;
       });
       if (promptItem) promptItem(index);
+      BLUE_FIFTEEN.met(getTargetKey(item));
       if (onFreeplayInteract) onFreeplayInteract(item, index);
       return;
     }
@@ -345,6 +346,7 @@ function createCollectionActivity(options) {
       }
       spawnConfetti({ colors: confetti.colors });
       showCelebrationEmojis();
+      BLUE_FIFTEEN.met(getTargetKey(item));
       audio.playChime();
       setTimeout(startQuizRound, 2000);
     } else {
@@ -384,7 +386,7 @@ function createCollectionActivity(options) {
       return previousKey === null || getTargetKey(items[i]) !== previousKey;
     });
     quizTargetIndex = candidates[pickWeighted(candidates, function(idx) {
-      return quizItemWeight ? quizItemWeight(items[idx]) : 1;
+      return (quizItemWeight ? quizItemWeight(items[idx]) : 1) * BLUE_FIFTEEN.weigh(getTargetKey(items[idx]));
     })];
     if (modeSessionKey) saveRoundState(modeSessionKey + ':quiz', { targetIndex: quizTargetIndex });
     if (stopPrompt) stopPrompt();
@@ -427,7 +429,7 @@ function createCollectionActivity(options) {
       });
       if (filtered.length > 0) targetCandidates = filtered;
     }
-    const targetIndex = targetCandidates[Math.floor(Math.random() * targetCandidates.length)];
+    const targetIndex = targetCandidates[pickWeighted(targetCandidates, function(idx) { return BLUE_FIFTEEN.weigh(getTargetKey(pool[idx])); })];
     chaseTargetItem = pool[targetIndex];
     lastChaseTargetKey = getTargetKey(chaseTargetItem);
     if (modeSessionKey) saveRoundState(modeSessionKey + ':chase', { difficulty: chaseDifficulty, targetKey: lastChaseTargetKey });
@@ -567,6 +569,7 @@ function createCollectionActivity(options) {
       hint.stop();
       spawnConfetti({ colors: confetti.colors });
       showCelebrationEmojis();
+      BLUE_FIFTEEN.met(targetKey);
       audio.playChime();
       chaseDifficulty = Math.min(chaseDifficulty + 1, chaseDifficultyMax);
       if (modeSessionKey) saveRoundState(modeSessionKey + ':chase', { difficulty: chaseDifficulty, targetKey: null });

@@ -1042,7 +1042,7 @@ function enterQuiz() {
     } else {
       const prev = round;
       do {
-        round = quizRound(quizLadder.getRung());
+        round = quizRound(quizLadder.getRung(), Math.random, BLUE_FIFTEEN.on ? 15 : undefined);
       } while (prev && sameClockTime(prev.target, round.target));
       saveRoundState(QUIZ_STATE_KEY, round);
     }
@@ -1155,7 +1155,7 @@ function enterNext() {
     } else {
       const prev = round;
       do {
-        round = nextRound(nextLadder.getRung());
+        round = nextRound(nextLadder.getRung(), Math.random, BLUE_FIFTEEN.on ? 15 : undefined);
       } while (prev && sameClockTime(prev.shown, round.shown));
       saveRoundState(NEXT_STATE_KEY, round);
     }

@@ -230,7 +230,8 @@ activity = createCollectionActivity({
     chaseArena
   },
   onModeEnter: function(mode) {
-    document.body.classList.toggle('grid-shown', isTouch || mode === 'quiz');
+    // No key on a keyboard is 15, so when that is out its button has to be there.
+    document.body.classList.toggle('grid-shown', isTouch || mode === 'quiz' || SYMBOL_ITEMS.indexOf('15') >= 0);
     displayArea.style.display = mode === 'chase' ? 'none' : '';
     if (mode === 'freeplay') {
       letter.style.display = 'none';

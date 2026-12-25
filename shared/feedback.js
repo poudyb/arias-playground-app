@@ -1,4 +1,4 @@
-const RAINBOW_PALETTE = [
+const RAINBOW_PALETTE = typeof BLUE_FIFTEEN !== 'undefined' && BLUE_FIFTEEN.on ? BLUE_FIFTEEN.blues : [
   '#e53935',
   '#ff6d00',
   '#ffab00',
@@ -363,6 +363,8 @@ function spawnConfetti(options = {}) {
   // the colors are what is being celebrated.
   const season = typeof SEASON !== 'undefined' && SEASON.on && !options.ownColors ? SEASON : null;
   const palette = season ? season.confetti : colors;
+  // Whatever a right answer is in a game, this is what it always brings.
+  if (typeof BLUE_FIFTEEN !== 'undefined') BLUE_FIFTEEN.goodOne();
 
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');
@@ -408,7 +410,7 @@ const CENTER_EMOJI_STYLE = {
 };
 
 function showCelebrationEmojis(options = {}) {
-  const { emoji = '🎉', durationMs = 1600 } = options;
+  const { emoji = typeof BLUE_FIFTEEN !== 'undefined' && BLUE_FIFTEEN.on ? '💙' : '🎉', durationMs = 1600 } = options;
   const el = document.createElement('div');
   el.className = 'celebration-emoji';
   el.textContent = emoji;

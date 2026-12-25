@@ -479,6 +479,16 @@
     };
   }
 
+  // A bear in its basket.
+  function bearAboard(c) {
+    A.dot(c, -7, -38, 3.6, '#c98f58');
+    A.dot(c, 7, -38, 3.6, '#c98f58');
+    A.dot(c, 0, -31, 9.5, '#c98f58', 9);
+    A.dot(c, 0, -28, 4.4, '#f1d9bd', 3.4);
+    A.dot(c, 0, -29.4, 1.6, '#4a2c22', 1.2);
+    eyes(c, -33, 4, 1.6);
+  }
+
   function bird(c, x, y, s, t, color, side) {
     A.at(c, x, y, s / 100, 0, function() {
       c.scale(side, 1);
@@ -1225,7 +1235,7 @@
     },
     bits: [pinwheel, smallFlag, function(c, x, y, u) { flower(c, x, y - u * 0.24, u * 0.22, '#e0404d'); flower(c, x + u * 0.42, y - u * 0.12, u * 0.18, '#5f8fe8'); }],
     life: 'rockets',
-    visitor: { size: 0.115, wide: 1.4, draw: balloon(['#ffffff', '#e0404d', '#3f6fd1'], function(c) { A.star(c, 0, -108, 15, '#ffd54f'); }, function(c) { A.dot(c, -7, -38, 3.6, '#c98f58'); A.dot(c, 7, -38, 3.6, '#c98f58'); A.dot(c, 0, -31, 9.5, '#c98f58', 9); A.dot(c, 0, -28, 4.4, '#f1d9bd', 3.4); A.dot(c, 0, -29.4, 1.6, '#4a2c22', 1.2); eyes(c, -33, 4, 1.6); }) },
+    visitor: { size: 0.115, wide: 1.4, draw: balloon(['#ffffff', '#e0404d', '#3f6fd1'], function(c) { A.star(c, 0, -108, 15, '#ffd54f'); }, bearAboard) },
     hat: starHat,
     print: function(c, night) { A.star(c, 0, 0, 0.52, night ? 'rgba(255, 255, 255, 0.13)' : 'rgba(255, 255, 255, 0.85)'); },
     tables: { tangram: ['#c4d8f2', '#1b2a4e', '#a5c2ea', '#293e6c'], dots: ['#d3dcf4', '#1e2850'], write: ['#c9404c', '#4a1a26'], paint: ['#5b82cc', '#1b2c55'] },
@@ -1432,5 +1442,108 @@
   SEASON_LOOKS['new-year'] = Object.assign({}, SEASON_LOOKS.christmas, {
     confetti: ['#ffd54f', '#ffffff', '#ff4b55', '#4aa8ff', '#c18bff'],
     fireworks: [['#ff4b55', '#ffd54f', '#3ddc84', '#4aa8ff', '#ff8adf'], ['#d8263a', '#e08a00', '#1f9a52', '#1f6fd1', '#c2318f']]
+  });
+  // ---- The blue day ----------------------------------------------------------------------------------------------------
+
+  const DEEP_BLUES = ['#1e78ff', '#3f8dff', '#0f5fe0', '#57a4ff', '#2b6bf0'];
+
+  function ballTree(c, x, y, h, color) {
+    A.line(c, [[x, y], [x, y - h * 0.5]], '#4a6fb8', h * 0.08);
+    A.ball(c, x, y - h * 0.68, h * 0.32, color);
+  }
+
+  // Five, four, three, two, one. The top one is the fifteenth.
+  function pyramid(c, x, y, r) {
+    let n = 0;
+    [5, 4, 3, 2, 1].forEach(function(many, row) {
+      for (let i = 0; i < many; i++) {
+        n += 1;
+        const at = [x + (i - (many - 1) / 2) * r * 2, y - r - row * r * 1.74];
+        A.ball(c, at[0], at[1], r * 0.98, n === 15 ? '#0a5cff' : DEEP_BLUES[(n * 2) % 5]);
+        if (n === 15) A.fifteen(c, at[0], at[1], r * 1.05, '#ffffff');
+      }
+    });
+  }
+
+  function partyHat(c) {
+    c.save();
+    c.beginPath();
+    c.moveTo(-0.44, 0.02);
+    c.lineTo(0, -1.05);
+    c.lineTo(0.44, 0.02);
+    c.quadraticCurveTo(0, 0.16, -0.44, 0.02);
+    c.closePath();
+    outlined(c, '#2f8bff', '#0b3f99');
+    c.clip();
+    c.fillStyle = '#bfe0ff';
+    [-0.2, -0.62].forEach(function(y) { A.shape(c, [[-0.6, y], [0.6, y - 0.2], [0.6, y - 0.05], [-0.6, y + 0.15]], '#bfe0ff'); });
+    c.restore();
+    A.fifteen(c, 0, -0.2, 0.3, '#ffffff', '#0b3f99');
+    A.dot(c, 0, -1.05, 0.16, '#ffffff');
+    A.dot(c, 0.03, -1.02, 0.11, '#d5eaff');
+  }
+
+  // Two number balloons on strings: a big 1 and a big 5.
+  function bigFifteen(c, x, y, h) {
+    A.line(c, [[x, y], [x - h * 0.2, y - h * 1.15]], '#ffffff', h * 0.014);
+    A.line(c, [[x, y], [x + h * 0.16, y - h * 1.15]], '#ffffff', h * 0.014);
+    A.fifteen(c, x, y - h * 1.5, h * 0.8, '#1e78ff', '#ffffff');
+  }
+
+  SEASON_LOOKS['blue-fifteen-day'] = dress({
+    confetti: ['#1e78ff', '#57b0ff', '#ffffff', '#0f4fd0', '#9ad4ff'],
+    confettiPicture: function(c) { A.ball(c, 0, 0, 0.92, '#1e78ff'); A.fifteen(c, 0, 0, 0.95, '#ffffff'); },
+    bulbs: DEEP_BLUES,
+    wire: '#0b3f99',
+    // Balls that count to fifteen, over and over.
+    bulb: hung(function(c, color, on, i) {
+      const n = i % 15 + 1;
+      A.ball(c, 0, 12, n === 15 ? 11 : 9, n === 15 ? '#ffffff' : color);
+      A.count(c, n, 0, 12.5, n === 15 ? 14 : 11.5, n === 15 ? '#0a4fd8' : '#ffffff');
+    }),
+    moods: {
+      day: { sky: ['#6fb1ff', '#a6d0ff', '#e3f1ff'], cloud: 'rgba(255, 255, 255, 0.92)', hills: ['#8fc0ff', '#78b0ff', '#5f9dfb', '#4788f0'] },
+      dusk: { sky: ['#071a63', '#1746c4', '#4f93ff', '#b5dbff'], cloud: 'rgba(190, 220, 255, 0.35)', hills: ['#4a83ea', '#3b73de', '#2f63cb', '#2553b4'] },
+      night: { sky: ['#040b30', '#0c2064', '#2147a6'], cloud: 'rgba(140, 180, 255, 0.2)', hills: ['#1f3f92', '#1a3681', '#162e70', '#122660'] }
+    },
+    heaven: ['#5aa5ff', '#e0f0ff'],
+    fireworks: [['#4d9dff', '#9ad0ff', '#ffffff', '#2f6bff'], ['#1f55c9', '#2f7dff', '#0d3fa8', '#5a9bff']],
+    tree: function(c, x, y, h, i, far, land) { ballTree(c, x, y, h, A.mix(DEEP_BLUES[i % 5], land, far)); },
+    house: house('#dcecff', '#1557d6', '#0b3f99', '#ffffff', function(c) { A.fifteen(c, 0, -62, 13, '#1557d6'); }),
+    big: function(c, x, y, h, dim, ground) {
+      pyramid(c, x - h * 0.16, ground(x) + h * 0.04, h * 0.086);
+      [[-0.68, 0.17, '#57b0ff', '#ffffff'], [-0.5, 0.12, '#0f4fd0', '#9ad4ff']].forEach(function(p) { A.present(c, x + p[0] * h, ground(x + p[0] * h) + h * 0.05, p[1] * h, p[2], p[3]); });
+    },
+    buddy: function(c, x, y, h) {
+      bear(c, x, y, h, '#5f9df2', function() {
+        A.ball(c, 0, -26, 17, '#0a5cff');
+        A.fifteen(c, 0, -26, 17, '#ffffff');
+      }, partyHat);
+    },
+    post: bigFifteen,
+    bits: [function(c, x, y, u) { A.ball(c, x, y - u * 0.3, u * 0.3, '#1e78ff'); A.fifteen(c, x, y - u * 0.3, u * 0.3, '#ffffff'); },
+      function(c, x, y, u) { flower(c, x, y - u * 0.24, u * 0.22, '#1e78ff', '#ffffff'); flower(c, x + u * 0.42, y - u * 0.12, u * 0.18, '#a6d4ff', '#0f4fd0'); },
+      function(c, x, y, u) { A.present(c, x, y, u * 0.5, '#2f8bff', '#ffffff'); }],
+    life: 'party',
+    visitor: { size: 0.13, wide: 1.4, draw: balloon(['#1e78ff', '#57b0ff', '#0f4fd0'], function(c) { A.fifteen(c, 0, -106, 46, '#ffffff', '#0b3f99'); }, bearAboard) },
+    hat: partyHat,
+    print: function(c, night) { A.fifteen(c, 0, 0, 0.95, night ? 'rgba(255, 255, 255, 0.13)' : 'rgba(255, 255, 255, 0.75)'); },
+    tables: { tangram: ['#a9d0ff', '#12235c', '#7db4ff', '#1c3480'], dots: ['#bcdcff', '#132660'], write: ['#2f6fe0', '#0f2257'], paint: ['#3f85f0', '#112a66'] },
+    trim: ['#ffffff', '#1e78ff'],
+    coil: [['#ffffff', 7.5], ['#1e78ff', 6.5, [5, 6]]],
+    path: '#d6e9ff',
+    // A ball as big as a boat.
+    float: function(c, r, i, t) {
+      A.ball(c, 0, -r * 0.5, r * 0.82, DEEP_BLUES[i % 5]);
+      c.save();
+      c.translate(0, -r * 0.5);
+      c.rotate(Math.sin(t * 0.7 + i) * 0.3);
+      A.fifteen(c, 0, 0, r * 0.8, '#ffffff');
+      c.restore();
+    },
+    charm: function(c, x, y, r, i) { A.ball(c, x, y, r * 1.1, i % 2 ? '#ffffff' : '#57b0ff'); },
+    sea: [[0.245, function(c, x, y, u) { pyramid(c, x, y, u * 0.12); }, 1], [0.62, bigFifteen, 0.62], [0.665, function(c, x, y, u) { A.present(c, x, y, u, '#2f8bff', '#ffffff'); }, 0.3], [0.58, function(c, x, y, u) { A.ball(c, x, y - u * 0.5, u * 0.5, '#57b0ff'); }, 0.34]],
+    tint: { stone: ['#ffffff', '#4f8fe6'], berry: '#bfe0ff', flowers: ['#0f5fe0', '#e3f1ff'], card: ['#3d8bff', '#1557d6', '#0b3f99'], shelf: ['#1e78ff', '#1149b5'] },
+    emblem: function(c) { A.ball(c, 0, 0, 0.92, '#ffffff'); A.fifteen(c, 0, 0, 0.98, '#1557d6'); }
   });
 })();

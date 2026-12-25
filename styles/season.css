@@ -176,3 +176,60 @@
 .season-tint .paint-shelf { background: linear-gradient(180deg, transparent 0 56%, #ffffff 56% 61%, var(--season-shelf-a) 61% 64%, var(--season-shelf-b) 64% 100%); }
 .season-tint .paint-bowl__back path:nth-of-type(2) { stroke: var(--season-shelf-a); }
 .season-tint .friends { background: var(--season-strip); }
+
+/* ---- The blue day ------------------------------------------------------------------- */
+
+/* The pyramid of fifteen, over everything but the end of a session. */
+.blue-fifteen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 200; }
+
+[data-holiday="blue-fifteen-day"] .portal-title { text-shadow: 0 3px 0 #0b3f99, 0 6px 0 rgba(0, 0, 0, 0.12); }
+[data-holiday="blue-fifteen-day"] .portal-sub { font-weight: 700; color: #ffffff; }
+[data-holiday="blue-fifteen-day"] .game-tile {
+  background: linear-gradient(145deg, #e3f1ff 0%, #9ccfff 45%, #4a9bff 100%);
+  box-shadow: 0 8px 0 #0f4fb8, 0 14px 28px rgba(0, 0, 0, 0.2);
+}
+[data-holiday="blue-fifteen-day"] .game-tile:nth-child(3n + 2) { background: linear-gradient(145deg, #d3e9ff 0%, #7dbcff 45%, #2f7dff 100%); }
+[data-holiday="blue-fifteen-day"] .game-tile:nth-child(3n) { background: linear-gradient(145deg, #eef7ff 0%, #b6dcff 45%, #6cb2ff 100%); }
+[data-holiday="blue-fifteen-day"] .game-tile .game-tile__label { color: #062a75; }
+[data-holiday="blue-fifteen-day"] .game-tile .game-tile__hint { color: #0b3f99; }
+[data-holiday="blue-fifteen-day"] #tile-numbers .game-tile__art { color: #0a4fd8; font-family: var(--font-letters); font-weight: 700; }
+
+[data-holiday="blue-fifteen-day"] .mode-btn { background: #dcedff; color: #0b3f99; }
+[data-holiday="blue-fifteen-day"] .mode-btn.active { background: #1565e0; color: #ffffff; }
+[data-holiday="blue-fifteen-day"] body.grid-shown .grid-btn { background: #d6eaff; color: #0b3f99; }
+[data-holiday="blue-fifteen-day"] #hint,
+[data-holiday="blue-fifteen-day"] #mode-hint,
+[data-holiday="blue-fifteen-day"] .spell-hint,
+[data-holiday="blue-fifteen-day"] .who-picker__title { color: #062a75; }
+[data-holiday="blue-fifteen-day"] .animal-tile,
+[data-holiday="blue-fifteen-day"] .shape-tile,
+[data-holiday="blue-fifteen-day"] .color-tile { background: linear-gradient(165deg, #ffffff 0%, #d8ebff 55%, #a3d0ff 100%); }
+[data-holiday="blue-fifteen-day"] .calc { background: linear-gradient(170deg, #2f7dff 0%, #0b3f99 75%); }
+[data-holiday="blue-fifteen-day"] .maze-hedge {
+  background:
+    radial-gradient(circle at 50% 50%, var(--season-berry) 0 15%, transparent 19%) calc(var(--leaf) * 0.3) calc(var(--leaf) * 0.2) / calc(var(--leaf) * 1.9) calc(var(--leaf) * 1.3),
+    radial-gradient(circle at 50% 30%, #1f63d8 0 32%, transparent 36%) 0 0 / var(--leaf) calc(var(--leaf) * 0.8),
+    #174bb0;
+}
+
+/* 15 stands at the end of the row, as tall as both. */
+[data-holiday="blue-fifteen-day"] .numbers-page.grid-shown #touch-grid { grid-template-columns: repeat(5, 1fr) 1.6fr; }
+[data-holiday="blue-fifteen-day"] body.numbers-page.grid-shown .grid-btn[data-key="15"] {
+  grid-column: 6;
+  grid-row: 1 / span 2;
+  background: linear-gradient(165deg, #57a4ff 0%, #1565e0 100%);
+  color: #ffffff;
+  font-size: 9vw;
+}
+@media (pointer: fine) {
+  [data-holiday="blue-fifteen-day"] body.numbers-page.grid-shown .grid-btn[data-key="15"] { font-size: clamp(3rem, 5.6vw, 5rem); }
+}
+@media (prefers-color-scheme: dark) {
+  [data-holiday="blue-fifteen-day"] #hint,
+  [data-holiday="blue-fifteen-day"] #mode-hint,
+  [data-holiday="blue-fifteen-day"] .spell-hint,
+  [data-holiday="blue-fifteen-day"] .who-picker__title { color: #d6eaff; }
+  [data-holiday="blue-fifteen-day"] .animal-tile,
+  [data-holiday="blue-fifteen-day"] .shape-tile,
+  [data-holiday="blue-fifteen-day"] .color-tile { background: linear-gradient(165deg, #2f66cf 0%, #1b459f 55%, #12307a 100%); }
+}

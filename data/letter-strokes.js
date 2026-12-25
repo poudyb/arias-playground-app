@@ -60,6 +60,15 @@ const LETTER_STROKES = {
     { d: 'M0 0 L72 0 L0 100 L72 100', say: 'Across, slide down, across' }] }
 };
 
+// For writing 15, on its day (shared/blue-fifteen.js).
+const DIGIT_STROKES = {
+  1: { w: 26, face: [22, 1], strokes: [
+    { d: 'M0 20 L24 0 L24 100', say: 'Little slide up, then a big line down' }] },
+  5: { w: 64, face: [32, 1], strokes: [
+    { d: 'M8 0 L4 44 C24 30 64 34 64 67 C64 104 18 108 0 86', say: 'Down, then a big curve' }, { d: 'M8 0 L58 0', say: 'Little line at the top' }] }
+};
+const FIFTEEN_WORDS = [{ word: '15', emoji: '💙' }, { word: 'blue', emoji: '💙' }];
+
 // Words that aren't in the spelling list. The first is hers.
 const WRITING_WORDS = [
   { word: 'aria', emoji: '💖', hers: true },
@@ -68,5 +77,5 @@ const WRITING_WORDS = [
 
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { LETTER_STROKES, WRITING_WORDS };
+  module.exports = { LETTER_STROKES, DIGIT_STROKES, FIFTEEN_WORDS, WRITING_WORDS };
 }

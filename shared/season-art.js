@@ -566,8 +566,51 @@ const SEASON_ART = (function() {
     return to;
   }
 
+  // A shiny ball.
+  function ball(c, x, y, r, color) {
+    dot(c, x, y, r, mix(color, '#081a4a', 0.28));
+    dot(c, x - r * 0.05, y - r * 0.07, r * 0.91, color);
+    dot(c, x - r * 0.36, y - r * 0.42, r * 0.2, 'rgba(255, 255, 255, 0.7)', r * 0.14);
+  }
+
+  // Any number, for what moves; the page's letters are there by the time it does.
+  let letters = null;
+
+  function count(c, n, x, y, size, color) {
+    letters = letters || getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
+    c.font = 'bold ' + size + 'px ' + letters;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(String(n), x, y);
+  }
+
+  // A fat 15, `h` tall, its middle at (x, y).
+  function fifteen(c, x, y, h, color, line) {
+    c.save();
+    c.translate(x, y);
+    c.scale(h / 100, h / 100);
+    c.lineCap = c.lineJoin = 'round';
+    [[line, 34], [color, 19]].forEach(function(pen) {
+      if (!pen[0]) return;
+      c.strokeStyle = pen[0];
+      c.lineWidth = pen[1];
+      c.beginPath();
+      c.moveTo(-50, -26);
+      c.lineTo(-30, -41);
+      c.lineTo(-30, 41);
+      c.moveTo(42, -41);
+      c.lineTo(8, -41);
+      c.lineTo(4, -7);
+      c.bezierCurveTo(16, -17, 46, -14, 46, 14);
+      c.bezierCurveTo(46, 45, 10, 50, -2, 30);
+      c.stroke();
+    });
+    c.restore();
+  }
+
   return {
-    TAU: TAU, mix: mix, dice: dice, dot: dot, line: line, shape: shape, box: box, at: at, star: star, snowflake: snowflake, pine: pine, snowman: snowman,
+    TAU: TAU, mix: mix, dice: dice, ball: ball, count: count, fifteen: fifteen, dot: dot, line: line, shape: shape, box: box, at: at, star: star, snowflake: snowflake, pine: pine, snowman: snowman,
     present: present, candyCane: candyCane, holly: holly, wreath: wreath, cabin: cabin, lampPost: lampPost, reindeer: reindeer, sleigh: sleigh, santaHat: santaHat,
     penguin: penguin, hillAt: hillAt, hill: hill, mountains: mountains, frost: frost, sky: sky, stars: stars, moon: moon
   };

@@ -645,6 +645,8 @@ function buildDotsBoard(options) {
     // Her touch has seen the pop-in; counting mustn't replay it.
     if (item.classList.contains('dot')) item.classList.add('dot--settled');
     markCounted(item, n);
+    // What she counts them for: fifteen, on a blue one.
+    if (n === 15 && item.classList.contains('dot--b')) BLUE_FIFTEEN.finale(item);
     const finished = n === group.length;
     if (allCounted()) finishedAt = Date.now();
     if (finished && !reduceMotion) {
@@ -676,8 +678,9 @@ function buildDotsBoard(options) {
     const words = [];
     countGroups().forEach(function(group) {
       let n = countedSoFar(group);
-      group.forEach(function(it) {
-        if (it.classList.contains('is-counted')) return;
+      const left = group.filter(function(it) { return !it.classList.contains('is-counted'); });
+      BLUE_FIFTEEN.blueFifteenth(left, n + 1, function(it) { return it.classList.contains('dot--b'); });
+      left.forEach(function(it) {
         n += 1;
         todo.push(it);
         words.push(CALC_NUMBER_WORDS[n]);
@@ -876,6 +879,7 @@ function enterFreeplay() {
       }, ANSWER_HOLD_MAX_MS);
       whenSpoken(spoken, function() { said = true; unlockWhenDone(); });
       board.resolve(function() {
+        BLUE_FIFTEEN.met(String(next.result));
         audio.playChime();
         landed = true;
         unlockWhenDone();
@@ -996,7 +1000,9 @@ function enterQuiz() {
     if (isSavedRound(saved, level)) {
       round = { rung: level, target: saved.target };
     } else {
-      round = { rung: level, target: makeTarget(rung, Math.random, round ? round.target : null) };
+      const last = round ? round.target : null;
+      const wantsFifteen = BLUE_FIFTEEN.on && rung.max >= 15 && last !== 15;
+      round = { rung: level, target: wantsFifteen ? 15 : makeTarget(rung, Math.random, last) };
       saveRoundState(MAKE_STATE_KEY, round);
     }
     rules = makeRules(rung, round.target);
@@ -1028,6 +1034,7 @@ function enterQuiz() {
     speakText('equals ' + CALC_NUMBER_WORDS[next.result], { rate: 0.9, queue: true });
     board.resolve(function() {
       if (session.isSessionEnded()) return;
+      BLUE_FIFTEEN.met(String(next.result));
       if (next.result === round.target) onRight();
       else onOnTheWay();
     });

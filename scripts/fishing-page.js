@@ -232,8 +232,14 @@ function lanes(count) {
   return list;
 }
 
+// On the blue day most of what swims is blue, and most wishes are for blue.
+function oftenBlue(look) {
+  if (BLUE_FIFTEEN.on && look.color !== 'gold' && Math.random() < 0.65) look.color = 'blue';
+  return look;
+}
+
 function stockFree() {
-  swimmers = lanes(POND_FISH).map(function(lane, i) { return makeSwimmer(randomFish(), lane, { here: i < 4, wait: i * 0.8 }); });
+  swimmers = lanes(POND_FISH).map(function(lane, i) { return makeSwimmer(oftenBlue(randomFish()), lane, { here: i < 4, wait: i * 0.8 }); });
   addFind();
   addFind();
 }
@@ -252,7 +258,7 @@ function addFind() {
 
 function replaceCaught(was) {
   if (was.find) addFind();
-  else swimmers.push(makeSwimmer(randomFish(), was.lane));
+  else swimmers.push(makeSwimmer(oftenBlue(randomFish()), was.lane));
 }
 
 // ---- Catch It ---------------------------------------------------------------------------------
@@ -260,7 +266,7 @@ function replaceCaught(was) {
 function nextWish() {
   roundSerial += 1;
   const rung = ladder.getRung();
-  wish = makeWish(rung, lastWish);
+  wish = oftenBlue(makeWish(rung, lastWish));
   lastWish = wish;
   wish.rung = rung;
   wish.level = FISHING_LEVELS[rung];

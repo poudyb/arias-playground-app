@@ -239,6 +239,17 @@ test('every Quiz round has one answer, the one it says, and decoys that fit the 
   });
 });
 
+test('a round can be asked for a quarter past', () => {
+  eachRound(clock.QUIZ_RUNGS, (rung, random) => clock.quizRound(rung, random, 15), (round, rung) => {
+    assert.strictEqual(round.target.m, rung.times === 'oclock' ? 0 : 15);
+    assertThreeDistinctWithOneAnswer(round.opts, 'quiz ' + JSON.stringify(round));
+  });
+  eachRound(clock.NEXT_RUNGS, (rung, random) => clock.nextRound(rung, random, 15), (round, rung) => {
+    if (rung.carry === 'none') assert.strictEqual(round.shown.m, 14);
+    assertThreeDistinctWithOneAnswer(round.opts, 'next ' + JSON.stringify(round));
+  });
+});
+
 test('every Next round answers with the minute after the clock it shows', () => {
   eachRound(clock.NEXT_RUNGS, clock.nextRound, (round, rung, i) => {
     const where = 'next rung ' + i + ' ' + JSON.stringify(round);

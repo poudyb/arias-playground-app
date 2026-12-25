@@ -134,7 +134,8 @@ function sparkle(at, n, color, reach) {
 }
 
 function lineColor(i) {
-  return LINE_COLORS[i % LINE_COLORS.length];
+  const colors = BLUE_FIFTEEN.on ? BLUE_FIFTEEN.blues : LINE_COLORS;
+  return colors[i % colors.length];
 }
 
 // ---- Drawing ------------------------------------------------------------------------------
@@ -435,13 +436,17 @@ function dealPicture() {
   roundSerial += 1;
   const rung = ladders[mode].getRung();
   const level = DOT_LEVELS[rung];
-  let choices = picturesFor(rung, mode, DOT_PICTURES);
+  // On the blue day every picture is blue and has fifteen dots. One that still looks
+  // like itself on the fourth level's dots has room for those too.
+  const count = BLUE_FIFTEEN.on ? 15 : level.dots[mode];
+  let choices = picturesFor(BLUE_FIFTEEN.on ? 3 : rung, mode, DOT_PICTURES);
   const fresh = choices.filter(function(p) { return recent.indexOf(p.key) < 0; });
   if (fresh.length) choices = fresh;
-  const figure = choices[Math.floor(Math.random() * choices.length)];
+  const chosen = choices[Math.floor(Math.random() * choices.length)];
+  const figure = BLUE_FIFTEEN.on ? Object.assign({}, chosen, { color: BLUE_FIFTEEN.blues[roundSerial % 4] }) : chosen;
   // The last few don't come round again straight away.
   recent = recent.concat(figure.key).slice(-5);
-  const dots = chooseDots(figure.points, level.dots[mode]);
+  const dots = chooseDots(figure.points, count);
   picture = {
     figure: figure, level: level, points: figure.points, dots: dots,
     stretches: lineStretches(figure.points, dots).map(measureStretch),

@@ -276,6 +276,8 @@ function buildMemoryBoard() {
   memoryHinted = false;
   const rung = MEMORY_LADDER[memoryLevelIdx];
   const picks = pickMemoryItems(rung.pairs, memoryLastKeys);
+  // On its own day one of the pairs is always 15.
+  if (BLUE_FIFTEEN.on) picks[0] = { key: '15', name: 'fifteen', img: BLUE_FIFTEEN.picture() };
   memoryLastKeys = picks.map(function(p) { return p.key; });
   // Remembered with the level so a board dealt after a reload also avoids the
   // one that was on screen when the page went away.
@@ -396,6 +398,7 @@ function celebratePair(a, b, spoken, then) {
   a.matched = true;
   b.matched = true;
   memoryMatchedPairs += 1;
+  BLUE_FIFTEEN.met(a.key);
 
   popMemoryArt(a);
   popMemoryArt(b);

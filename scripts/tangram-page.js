@@ -16,8 +16,12 @@ const TOUCH_LIFT_PX = 34;
 const MOST_FREE_PIECES = 24;
 const CURTAIN_SECONDS = 0.7;
 
-const PIECE_COLORS = { L: ['#ef5350', '#42a5f5'], M: ['#ab47bc'], S: ['#ffca28', '#66bb6a'], Q: ['#ff7043'], P: ['#26c6da'] };
-const FREE_COLORS = ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#26c6da', '#42a5f5', '#ab47bc', '#ec407a'];
+const PIECE_COLORS = BLUE_FIFTEEN.on
+  ? { L: ['#1565e0', '#64b5ff'], M: ['#0b3f99'], S: ['#2f8bff', '#8ccaff'], Q: ['#1b8fc9'], P: ['#4a5cff'] }
+  : { L: ['#ef5350', '#42a5f5'], M: ['#ab47bc'], S: ['#ffca28', '#66bb6a'], Q: ['#ff7043'], P: ['#26c6da'] };
+const FREE_COLORS = BLUE_FIFTEEN.on
+  ? ['#1565e0', '#64b5ff', '#0b3f99', '#2f8bff', '#8ccaff', '#1b8fc9', '#4a5cff', '#0f4fb8']
+  : ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#26c6da', '#42a5f5', '#ab47bc', '#ec407a'];
 const FREE_SHAPES = [['L', 1], ['M', 1], ['S', 1], ['Q', 0], ['P', 0]];
 const FREE_ACTS = {
   wide: [['swim', 'sea'], ['hop', 'meadow'], ['walk', 'meadow'], ['fly', 'sky'], ['sail', 'water']],

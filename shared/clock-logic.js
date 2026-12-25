@@ -254,11 +254,14 @@ function quizRung(level) {
   return clampRungOf(QUIZ_RUNGS, level);
 }
 
-function quizRound(rung, random) {
+// `minute`, when given, is what every time asked for ends in, on the rungs where the
+// minutes differ.
+function quizRound(rung, random, minute) {
   random = random || Math.random;
   const r = typeof rung === 'object' && rung ? rung : quizRung(rung);
   const hour = function() { return randomInt(random, 1, 12); };
-  const minute = function() { return randomInt(random, 0, 59); };
+  const anyMinute = function() { return randomInt(random, 0, 59); };
+  const asked = function() { return typeof minute === 'number' ? minute : anyMinute(); };
   let target;
   let decoys;
   if (r.times === 'oclock') {
@@ -269,13 +272,13 @@ function quizRound(rung, random) {
       return !shareDigit(d.h, target.h);
     });
   } else if (r.times === 'minute') {
-    target = { h: hour(), m: minute() };
-    decoys = pickDistinct(2, function() { return { h: target.h, m: minute() }; }, function(d) {
+    target = { h: hour(), m: asked() };
+    decoys = pickDistinct(2, function() { return { h: target.h, m: anyMinute() }; }, function(d) {
       return !minutesShareDigit(d.m, target.m);
     });
   } else {
-    target = { h: hour(), m: minute() };
-    decoys = pickDistinct(2, function() { return { h: hour(), m: minute() }; }, function(d) {
+    target = { h: hour(), m: asked() };
+    decoys = pickDistinct(2, function() { return { h: hour(), m: anyMinute() }; }, function(d) {
       return d.h !== target.h && !minutesShareDigit(d.m, target.m);
     });
   }
@@ -322,7 +325,8 @@ function nextRung(level) {
   return clampRungOf(NEXT_RUNGS, level);
 }
 
-function nextRound(rung, random) {
+// `minute`, when given, is what comes next on the rungs that carry nothing.
+function nextRound(rung, random, minute) {
   random = random || Math.random;
   const r = typeof rung === 'object' && rung ? rung : nextRung(rung);
   const h = randomInt(random, 1, 12);
@@ -337,11 +341,11 @@ function nextRound(rung, random) {
     decoys = [{ h: h, m: tens * 10 }, { h: h, m: (tens + 1) * 10 + 9 }];
   } else if (r.near) {
     // Ones digit 1-8: there's a minute before it and the next one carries nothing.
-    shown = { h: h, m: randomInt(random, 0, 5) * 10 + randomInt(random, 1, 8) };
+    shown = { h: h, m: typeof minute === 'number' ? minute - 1 : randomInt(random, 0, 5) * 10 + randomInt(random, 1, 8) };
     decoys = [{ h: h, m: shown.m }, { h: h, m: shown.m - 1 }];
   } else {
-    const tens = randomInt(random, 0, 5);
-    const ones = randomInt(random, 0, 8);
+    const tens = typeof minute === 'number' ? Math.floor((minute - 1) / 10) : randomInt(random, 0, 5);
+    const ones = typeof minute === 'number' ? (minute - 1) % 10 : randomInt(random, 0, 8);
     shown = { h: h, m: tens * 10 + ones };
     decoys = pickDistinct(2, function() { return { h: h, m: tens * 10 + randomInt(random, 0, 9) }; }, function(d) {
       // Not the minute before, the same one, or the answer: those are the

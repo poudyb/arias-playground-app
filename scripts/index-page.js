@@ -16,7 +16,7 @@ function renderTiles() {
     const art = document.createElement('span');
     art.className = activity.artClasses;
     art.setAttribute('aria-hidden', 'true');
-    art.innerHTML = activity.artHtml;
+    art.innerHTML = BLUE_FIFTEEN.on && activity.id === 'numbers' ? '15' : activity.artHtml;
 
     const label = document.createElement('span');
     label.className = 'game-tile__label';
@@ -166,6 +166,20 @@ function tickClockTile() {
   setTimeout(tickClockTile, msUntilNextMinute);
 }
 
+// The blue day says so, and starts with a bang the first time the page is opened.
+// Tapping the title does it again.
+function greetBlueFifteen() {
+  if (!BLUE_FIFTEEN.on) return;
+  document.querySelector('.portal-sub').textContent = 'Happy Blue Fifteen Day, Aria!';
+  document.querySelector('.portal-header').addEventListener('click', function() { BLUE_FIFTEEN.finale(); });
+  try {
+    if (sessionStorage.getItem('ariaBlueFifteenGreeted')) return;
+    sessionStorage.setItem('ariaBlueFifteenGreeted', '1');
+  } catch (_) {}
+  window.setTimeout(function() { BLUE_FIFTEEN.finale(); }, 900);
+}
+
 renderTiles();
 tickClockTile();
 restorePlayLimitUiFromStorage();
+greetBlueFifteen();

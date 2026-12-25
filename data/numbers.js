@@ -46,8 +46,11 @@ function numbersChaseItemWeight(item) {
   return Number(item) < 10 ? 2 : 1;
 }
 
+const IS_FIFTEEN_OUT = typeof BLUE_FIFTEEN !== 'undefined' && BLUE_FIFTEEN.on;
+
 const LEARNING_SYMBOLS_CONFIG = {
-  items: '0123456789'.split(''),
+  // On its own day 15 has a button too, and turns up in Chase from the start.
+  items: '0123456789'.split('').concat(IS_FIFTEEN_OUT ? ['15'] : []),
   sessionKey: 'ariaNumbersSession',
   statsKey: 'ariaNumbersStats',
   freeplayStatField: 'freeNumbers',
@@ -75,6 +78,7 @@ const LEARNING_SYMBOLS_CONFIG = {
     const highest = numbersChaseHighest(difficulty);
     const pool = [];
     for (let n = 0; n <= highest; n++) pool.push(String(n));
+    if (IS_FIFTEEN_OUT && highest < 15) pool.push('15');
     return pool;
   },
   chaseItemWeight: numbersChaseItemWeight,
