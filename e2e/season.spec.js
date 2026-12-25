@@ -28,6 +28,11 @@ function places(page) {
 function paintedIn(page, selector) {
   return page.evaluate(function (selector) {
     const at = document.querySelector(selector).getBoundingClientRect();
+    if (selector === '#puzzle-canvas') {
+      at.x += paper.x;
+      at.y += paper.y;
+      at.width = paper.w;
+    }
     const pile = Array.from(document.querySelectorAll('.season-pile.is-there')).find(function (el) {
       const r = el.getBoundingClientRect();
       return r.left >= at.left - 2 && r.right <= at.right + 2 && r.top < at.top && r.bottom > at.top;
@@ -99,6 +104,36 @@ atEverySize(function (test) {
       expect(await paintedIn(page, '.calc')).toBeGreaterThan(0);
       await proof('goes-on');
     });
+  });
+
+  test('Christmas snow lands on the notebook, leaving the letter clear', async ({ page, open, press, proof }) => {
+    await drawLess(page);
+    await wear(page, 'index', 'christmas');
+    await proof('christmas-eve');
+    await open('write.html');
+    await page.clock.runFor(900);
+    await proof('first-flakes');
+    const early = await paintedIn(page, '#puzzle-canvas');
+    expect(early).toBeGreaterThan(0);
+    await page.clock.runFor(10500);
+    const later = await paintedIn(page, '#puzzle-canvas');
+    expect(later).toBeGreaterThan(early * 1.3);
+    const layers = await page.evaluate(function () {
+      const snow = document.querySelector('.season-front');
+      const paperLayer = document.getElementById('puzzle-canvas');
+      return [getComputedStyle(snow).zIndex, getComputedStyle(paperLayer).zIndex, getComputedStyle(document.body).backgroundImage];
+    });
+    expect(Number(layers[0])).toBeLessThan(Number(layers[1]) || 0);
+    expect(layers[2]).not.toContain('url(');
+    await proof('snow-on-the-binding');
+    const binding = await page.evaluate(function () { return { x: paper.x + paper.w / 2, y: paper.y - 4 }; });
+    await press(page.locator('#puzzle-canvas'), { position: binding });
+    await page.clock.runFor(220);
+    expect(await paintedIn(page, '#puzzle-canvas')).toBeLessThan(later * 0.6);
+    expect(await page.evaluate(function () { return sheet.ink.length; })).toBe(0);
+    await proof('snow-in-the-air');
+    await press(page.locator('.marker--green'));
+    await expect(page.locator('.marker--green')).toHaveClass(/active/);
   });
 
   test('snow piles up on the calculator, and tumbles off when she presses a key', async ({ page, press, proof }) => {

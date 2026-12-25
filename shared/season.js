@@ -53,6 +53,13 @@ const SEASON = (function() {
     return { on: false, passBy: nothing, wear: nothing, wearing: nothing, cheer: nothing, wearOn: function(img) { return img; } };
   }
 
+  const panorama = look.panorama && ['index', 'write', 'memory', 'calculator', 'clock'].includes(page) ? new Image() : null;
+  if (panorama) {
+    spot.page = page;
+    spot.panorama = panorama;
+    spot.behind = true;
+  }
+
   // ---- Small pictures other things use ------------------------------------------------
 
   function picture(size, draw) {
@@ -137,6 +144,7 @@ const SEASON = (function() {
 
   // The table or the desk a game lies on.
   function cover(c, w, h) {
+    if (!look.pattern) return;
     c.fillStyle = tableColor();
     c.fillRect(0, 0, w, h);
     if (!printed || printed.w !== w || printed.h !== h || printed.night !== dark.matches) {
@@ -150,12 +158,12 @@ const SEASON = (function() {
   // Goes over the edge the game has just traced, in two colors like a candy cane.
   function trim(c) {
     c.save();
-    c.lineWidth = 9;
+    c.lineWidth = look.snow ? 3 : 9;
     c.strokeStyle = look.trim[0];
     c.stroke();
-    c.lineWidth = 8;
+    c.lineWidth = look.snow ? 1.5 : 8;
     c.strokeStyle = look.trim[1];
-    c.setLineDash([11, 13]);
+    if (!look.snow) c.setLineDash([11, 13]);
     c.stroke();
     c.restore();
   }
@@ -244,6 +252,8 @@ const SEASON = (function() {
   }
 
   function setPictures() {
+    if (table) root.style.setProperty('--season-table', tableColor());
+    if (!look.pattern) return;
     const gap = look.patternGap;
     const tile = document.createElement('canvas');
     tile.width = gap * 2;
@@ -254,7 +264,6 @@ const SEASON = (function() {
     print(c, gap / 2, gap * 1.6 - gap * 0.8);
     root.style.setProperty('--season-print', 'url(' + tile.toDataURL() + ')');
     root.style.setProperty('--season-print-size', gap + 'px ' + gap * 1.6 + 'px');
-    if (table) root.style.setProperty('--season-table', tableColor());
     if (look.tint) setTint();
   }
 
@@ -320,9 +329,19 @@ const SEASON = (function() {
 
   const piles = new Map();
   let ledgeBox = null;
+  let shelf = null;
+
+  function restOn(canvas, box, radius) {
+    shelf = { canvas: canvas, box: box, radius: radius };
+  }
 
   function inPageAt(el) {
     const r = el.getBoundingClientRect();
+    if (shelf && shelf.canvas === el) {
+      const left = r.left + shelf.box.x;
+      const top = r.top + shelf.box.y;
+      return { left: left, top: top, x: left + window.scrollX, y: top + window.scrollY, w: shelf.box.w, h: shelf.box.h };
+    }
     return { x: r.left + window.pageXOffset, y: r.top + window.pageYOffset, w: r.width, h: r.height, top: r.top, left: r.left };
   }
 
@@ -331,7 +350,7 @@ const SEASON = (function() {
     canvas.className = 'season-pile';
     canvas.style.zIndex = z;
     ledgeBox.appendChild(canvas);
-    return { el: el, z: z, canvas: canvas, at: null, heap: [], full: still ? 1 : 0.4 + Math.random() * 0.2, grown: still ? 1 : 0.3 + Math.random() * 0.25, shown: false, stale: true, seed: Math.random() * 60 };
+    return { el: el, z: z, canvas: canvas, at: null, heap: [], full: still ? 1 : look.snow ? 0.2 : 0.4 + Math.random() * 0.2, grown: still ? 1 : 0.3 + Math.random() * 0.25, shown: false, stale: true, seed: Math.random() * 60 };
   }
 
   function sizePile(pile, at) {
@@ -339,12 +358,16 @@ const SEASON = (function() {
     const w = at.w;
     pile.round = Math.min(parseFloat(style.borderTopLeftRadius) || 0, at.h / 2, w / 2);
     if (/%/.test(style.borderTopLeftRadius)) pile.round = Math.min(at.h, w) / 2;
+    if (shelf && shelf.canvas === pile.el) pile.round = shelf.radius;
     pile.deep = Math.max(4, Math.min(19, at.h * 0.13, w * 0.12)) * life.edge.deep;
     pile.inset = pile.round * 0.3;
     const n = Math.max(4, Math.ceil((w - pile.inset * 2) / PILE_STEP) + 1);
     if (pile.heap.length !== n) {
       pile.heap = [];
-      for (let i = 0; i < n; i++) pile.heap.push(pile.full * (0.75 + 0.25 * Math.sin(i * 0.7 + pile.seed)));
+      for (let i = 0; i < n; i++) {
+        const roll = look.snow ? 0.7 + 0.28 * Math.sin(i * 0.21 + pile.seed) + 0.18 * Math.cos(i * 0.57) : 0.75 + 0.25 * Math.sin(i * 0.7 + pile.seed);
+        pile.heap.push(pile.full * roll);
+      }
     }
     pile.step = (w - pile.inset * 2) / (n - 1);
     pile.along = w - pile.inset * 2;
@@ -369,6 +392,10 @@ const SEASON = (function() {
       clear = Math.max(0, at.top - low - 1);
     });
     pile.short = Math.max(0.3, clear / (pile.deep * life.edge.up));
+    if (look.snow) {
+      pile.deep *= pile.short;
+      if (shelf && shelf.canvas === pile.el) pile.deep = Math.min(pile.deep, 14);
+    }
     pile.stale = true;
   }
 
@@ -390,34 +417,36 @@ const SEASON = (function() {
 
   function lookForLedges() {
     const seen = new Set();
+    function place(el, z) {
+      const at = inPageAt(el);
+      // A clock on a card: the snow is on the card.
+      if (el.parentNode.closest(ANY_LEDGE) || !isThere(el, at)) return;
+      seen.add(el);
+      let pile = piles.get(el);
+      if (!pile) {
+        pile = newPile(el, z);
+        piles.set(el, pile);
+      }
+      const last = pile.at;
+      const moved = last && (Math.abs(last.x - at.x) > 1.5 || Math.abs(last.y - at.y) > 1.5 || Math.abs(last.w - at.w) > 1.5 || Math.abs(last.h - at.h) > 1.5);
+      pile.at = at;
+      // It hides while the thing under it is on the move, and is back once that rests.
+      if (moved || !last) {
+        pile.canvas.classList.remove('is-there');
+        pile.shown = false;
+        return;
+      }
+      if (pile.shown && pile.w) return;
+      if (pile.w !== at.w || pile.h !== at.h) sizePile(pile, at);
+      pile.canvas.style.transform = 'translate(' + (at.x + pile.inset) + 'px, ' + (at.y - pile.up) + 'px)';
+      pile.shown = true;
+      pile.canvas.classList.add('is-there');
+      drawPile(pile);
+    }
     LEDGES.forEach(function(ledge) {
-      document.querySelectorAll(ledge[0]).forEach(function(el) {
-        const at = inPageAt(el);
-        // A clock on a card: the snow is on the card.
-        if (el.parentNode.closest(ANY_LEDGE) || !isThere(el, at)) return;
-        seen.add(el);
-        let pile = piles.get(el);
-        if (!pile) {
-          pile = newPile(el, ledge[1]);
-          piles.set(el, pile);
-        }
-        const last = pile.at;
-        const moved = last && (Math.abs(last.x - at.x) > 1.5 || Math.abs(last.y - at.y) > 1.5 || Math.abs(last.w - at.w) > 1.5);
-        pile.at = at;
-        // It hides while the thing under it is on the move, and is back once that rests.
-        if (moved || !last) {
-          pile.canvas.classList.remove('is-there');
-          pile.shown = false;
-          return;
-        }
-        if (pile.shown) return;
-        if (pile.w !== at.w || pile.h !== at.h) sizePile(pile, at);
-        pile.canvas.style.transform = 'translate(' + (at.x + pile.inset) + 'px, ' + (at.y - pile.up) + 'px)';
-        pile.shown = true;
-        pile.canvas.classList.add('is-there');
-        drawPile(pile);
-      });
+      document.querySelectorAll(ledge[0]).forEach(function(el) { place(el, ledge[1]); });
     });
+    if (shelf) place(shelf.canvas, 3);
     piles.forEach(function(pile, el) {
       if (seen.has(el)) return;
       pile.canvas.remove();
@@ -492,7 +521,12 @@ const SEASON = (function() {
     if (still) return;
     if (life.touch) life.touch(event.clientX, event.clientY);
     piles.forEach(function(pile, el) {
-      if (pile.shown && el.contains(event.target)) life.tapped(pile);
+      if (!pile.shown || !el.contains(event.target)) return;
+      if (shelf && shelf.canvas === el) {
+        const edge = where(pile);
+        if (Math.abs(event.clientY - edge.y) > 24 || event.clientX < edge.x || event.clientX > edge.x + edge.w) return;
+      }
+      life.tapped(pile);
     });
   }
 
@@ -539,7 +573,7 @@ const SEASON = (function() {
     string.ctx = fit(string.canvas, box.w, string.tall, sharpness);
     string.wires = [];
     string.bulbs = [];
-    const gap = 27;
+    const gap = look.lights.gap || 27;
     let k = 0;
     for (let i = 0; i < n; i++) {
       const drop = box.drop * (0.75 + 0.25 * Math.sin(i * 2.4 + 1));
@@ -648,7 +682,8 @@ const SEASON = (function() {
       }
     }
     drawFireworks(c, view.w, view.h * (scene ? spot.horizon * (spot.floor || 1) : 0.5), t);
-    visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
+    if (scene && scene.flight) visit(c, view.w, scene.flight.y, scene.flight.size, t);
+    else visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
     life.behind(c, t);
   }
 
@@ -708,6 +743,7 @@ const SEASON = (function() {
     // The page that asks who she is covers the whole game, so it gets the scene too.
     spot.pickerOnly = !spot.behind && !!document.querySelector('.who-picker');
     front = layer('front');
+    if (look.snow && (spot.behind || table)) front.classList.add('season-sheltered');
     newString(null, function() { return { w: document.documentElement.clientWidth, drop: 22 }; });
     const divider = document.querySelector('.game-divider');
     if (divider) {
@@ -721,6 +757,13 @@ const SEASON = (function() {
       sceneEl = layer('scene');
     }
     if (spot.inside) insideEl = layer('inside', document.querySelector(spot.inside));
+    if (panorama) {
+      panorama.onload = function() {
+        drawScenes();
+        if (still) drawAir(0);
+      };
+      panorama.src = look.panorama;
+    }
     ledgeBox = document.createElement('div');
     ledgeBox.className = 'season-ledges';
     ledgeBox.setAttribute('aria-hidden', 'true');
@@ -731,7 +774,10 @@ const SEASON = (function() {
       strings.forEach(function(string) { drawString(string, 0); });
     }
     window.addEventListener('resize', resize);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(crownTitle);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() {
+      crownTitle();
+      if (panorama && page === 'index') drawScenes();
+    });
     document.addEventListener('pointerdown', onTap, { capture: true, passive: true });
     const redress = function() {
       night = dark.matches;
@@ -758,6 +804,7 @@ const SEASON = (function() {
     table: table || null,
     tableColor: tableColor,
     cover: cover,
+    restOn: look.snow ? restOn : null,
     trim: trim,
     wearing: wearing,
     // The hat for one of the garden's pictures, laid over it by styles/season.css.

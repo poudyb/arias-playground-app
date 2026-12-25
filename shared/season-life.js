@@ -176,7 +176,7 @@ const SEASON_LIFE = (function() {
   // now and then, blows it all sideways, and takes what lay on things with it.
   function drift(kit, look) {
     const fall = look.fall;
-    const sprite = fall.kinds ? kit.strip(48, fall.kinds) : kit.picture(48, kit.centered(fall.sprite || function() {}));
+    const sprite = kit.strip(48, fall.kinds);
     let flakes = [];
     let wind = 0;
     let force = 0;
@@ -207,12 +207,25 @@ const SEASON_LIFE = (function() {
       pile.stale = true;
     }
 
-    function landOn(p, from) {
-      return kit.ledges().some(function(ledge) {
+    function landOn(p, from, ledges) {
+      return ledges.some(function(ledge) {
         const pile = ledge.pile;
-        const top = ledge.y - 2;
-        if (p.x < ledge.x + pile.inset || p.x > ledge.x + ledge.w - pile.inset || from > top || p.y < top) return false;
-        addTo(pile, Math.round((p.x - ledge.x - pile.inset) / pile.step), 0.3 + p.r * 0.03);
+        const x = p.x - ledge.x - pile.inset;
+        if (x < 0 || x > pile.along) return false;
+        const i = Math.round(x / pile.step);
+        if (!look.snow) {
+          if (from > ledge.y - 2 || p.y < ledge.y - 2) return false;
+          addTo(pile, i, 0.3 + p.r * 0.03);
+          return true;
+        }
+        const top = ledge.y + pile.tops[i] - p.r * 0.35;
+        if (from > top || p.y < top || Math.random() < 0.32) return false;
+        const reach = Math.ceil((p.r * 2 + 10) / pile.step);
+        for (let j = Math.max(0, i - reach); j <= Math.min(pile.heap.length - 1, i + reach); j++) {
+          const weight = 0.5 + 0.5 * Math.cos(Math.PI * (j - i) / reach);
+          pile.heap[j] += weight * (0.12 + p.r * 0.026) * (1 - pile.heap[j]);
+        }
+        pile.stale = true;
         return true;
       });
     }
@@ -223,7 +236,12 @@ const SEASON_LIFE = (function() {
       p.x = ledge.x + ledge.w * share;
       p.y = ledge.y - 2;
       p.puff = true;
-      p.r = Math.min(p.r, fall.kinds ? 8 : 4.4);
+      p.r = Math.min(p.r, 8);
+      if (look.snow) {
+        const i = Math.round(share * (ledge.pile.heap.length - 1));
+        p.y = ledge.y + ledge.pile.tops[i];
+        p.r *= between(0.43, 0.96);
+      }
       flakes.push(p);
       return p;
     }
@@ -269,6 +287,7 @@ const SEASON_LIFE = (function() {
       fill: fill,
       step: function(dt, t) {
         if (fall.gusts) blow(dt);
+        const ledges = kit.ledges();
         const view = kit.view();
         wind = Math.sin(t * 0.13) * 9 + Math.sin(t * 0.41 + 2) * 5 + force * gust.side * 330;
         flakes = flakes.filter(function(p) {
@@ -285,7 +304,7 @@ const SEASON_LIFE = (function() {
           if (p.blown) return p.x > -40 && p.x < view.w + 40 && p.y < view.h + 16;
           if (p.x < -20) p.x += view.w + 40;
           if (p.x > view.w + 20) p.x -= view.w + 40;
-          if (p.front && !p.puff && landOn(p, from)) p.y = view.h + 99;
+          if ((p.front || look.snow) && !p.puff && landOn(p, from, ledges)) p.y = view.h + 99;
           if (p.y < view.h + 16 && !(p.life > 0.9)) return true;
           if (p.puff) return false;
           p.x = Math.random() * view.w;
@@ -298,11 +317,13 @@ const SEASON_LIFE = (function() {
       // Off it all comes.
       tapped: function(pile) {
         const ledge = kit.where(pile);
-        const many = Math.min(16, Math.round(ledge.w / 12));
+        const many = Math.min(look.snow ? 44 : 16, Math.round(ledge.w / 12));
         pile.heap = pile.heap.map(function() { return 0.06 + Math.random() * 0.08; });
         pile.stale = true;
         for (let i = 0; i < many; i++) {
-          const p = lift(ledge, (i + Math.random()) / many);
+          const share = (i + Math.random()) / many;
+          if (look.snow && pile.tops[Math.round(share * (pile.heap.length - 1))] > -1.5) continue;
+          const p = lift(ledge, share);
           p.vy = -40 - Math.random() * 70;
           p.vx = (Math.random() - 0.5) * 220;
         }
@@ -312,7 +333,7 @@ const SEASON_LIFE = (function() {
         up: 1,
         down: 0.75,
         grow: function(pile, dt) {
-          if (Math.random() < dt * (fall.gusts ? 5 : 1.5)) addTo(pile, Math.floor(Math.random() * pile.heap.length), 0.2);
+          if (fall.gusts && Math.random() < dt * 5) addTo(pile, Math.floor(Math.random() * pile.heap.length), 0.2);
           return false;
         },
         draw: function(c, pile, night) {
@@ -324,10 +345,13 @@ const SEASON_LIFE = (function() {
             const end = Math.min(1, Math.min(i, n - 1 - i) * pile.step / (pile.deep * 1.3));
             const taper = Math.sqrt(1 - (1 - end) * (1 - end));
             const soft = (pile.heap[Math.max(0, i - 1)] + pile.heap[i] * 2 + pile.heap[Math.min(n - 1, i + 1)]) / 4;
-            tops.push(arc - soft * pile.deep * taper);
+            const drift = look.snow ? 0.76 + 0.17 * Math.sin(i * 0.18 + pile.seed) + 0.07 * Math.cos(i * 0.49 + pile.seed) : 1;
+            tops.push(arc - soft * pile.deep * drift * taper);
             const drip = 0.5 + 0.5 * Math.sin(i * 0.65 + pile.seed) * Math.sin(i * 0.285 + pile.seed * 2);
-            lows.push(arc + 1 + (0.8 + drip * 1.6) * soft * pile.deep * 0.4 * taper);
+            const overhang = look.snow ? 0.08 + drip * 0.16 : (0.8 + drip * 1.6) * 0.4;
+            lows.push(arc + 1 + overhang * soft * pile.deep * taper);
           }
+          pile.tops = tops;
           look.pile.draw(c, tops, lows, pile.step, night, pile.seed, sprite);
         }
       }

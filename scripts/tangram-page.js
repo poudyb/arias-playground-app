@@ -174,6 +174,7 @@ function layout(w, h) {
   const wide = w > h * 1.05;
   if (mode === 'puzzle' && puzzle) layoutPuzzle(w, h, wide);
   else layoutFree(w, h, wide);
+  if (SEASON.restOn) SEASON.restOn(canvasEl, tray, 26);
 }
 
 // Rows of pieces across a tray, each at its real size. Null when they don't fit.

@@ -25,6 +25,7 @@ const SEASON_LOOKS = (function() {
   // On a page with a keyboard across the bottom, `floor` is where that starts, as a
   // share of the height, so that what stands on the ground stands above it.
   function winterScene(c, w, full, spot) {
+    if (spot.panorama) return evening(c, w, full, spot);
     const k = WINTER[spot.mood];
     const h = full * (spot.floor || 1);
     const s = Math.min(w, h);
@@ -79,35 +80,136 @@ const SEASON_LOOKS = (function() {
 
   const CHRISTMAS_BULBS = ['#ff4b55', '#ffd23f', '#3ddc84', '#4aa8ff', '#ff8adf'];
 
-  // Snow resting on something: `tops` and `lows` are its two edges, px by px.
-  function snowPile(c, tops, lows, step, night) {
-    const edge = function(points, from) {
-      points.forEach(function(y, i) {
-        const at = from ? points.length - 1 - i : i;
-        c.lineTo(at * step, points[at]);
+  function evening(c, w, full, spot) {
+    const art = spot.panorama;
+    const glows = [];
+    const home = spot.page === 'index';
+    const height = home ? document.querySelector('.parent-panel').getBoundingClientRect().top + window.scrollY + 12 : full;
+    const belowPage = spot.page === 'write' && w < full;
+    const h = belowPage ? document.getElementById('marker-bar').offsetHeight * 1.35 : Math.min(height, w * (home ? 0.5 : 0.34));
+    const y = height - h;
+    const span = Math.min(w * 0.25, h * 0.75);
+    const sky = c.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, '#081937');
+    sky.addColorStop(0.7, '#1a4677');
+    sky.addColorStop(1, '#6390b8');
+    c.fillStyle = sky;
+    c.fillRect(0, 0, w, full);
+    A.stars(c, w, y + 16, 7);
+    if (art.naturalWidth) {
+      const piece = function(from, part, left, width) {
+        c.drawImage(art, from * art.naturalWidth, 0, part * art.naturalWidth, art.naturalHeight, left, y, width, h);
+      };
+      piece(0.25, 0.5, span - 1, w - 2 * span + 2);
+      piece(0, 0.25, 0, span);
+      piece(0.75, 0.25, w - span, span);
+      if (y > 0) {
+        const fade = c.createLinearGradient(0, y, 0, y + h * 0.19);
+        fade.addColorStop(0, '#0b254d');
+        fade.addColorStop(1, 'rgba(11,37,77,0)');
+        c.fillStyle = fade;
+        c.fillRect(0, y, w, h * 0.19);
+        const haze = c.createLinearGradient(0, y * 0.55, 0, y);
+        haze.addColorStop(0, 'rgba(11,37,77,0)');
+        haze.addColorStop(1, '#0b254d');
+        c.fillStyle = haze;
+        c.fillRect(0, 0, w, y + 1);
+      }
+      [[0.11, 0.75, 0.048], [0.058, 0.76, 0.026], [0.137, 0.63, 0.026], [0.915, 0.31, 0.052],
+        [0.891, 0.59, 0.02], [0.942, 0.47, 0.019], [0.868, 0.73, 0.021], [0.956, 0.57, 0.018], [0.969, 0.76, 0.02]].forEach(function(p, i) {
+        glows.push({ x: p[0] < 0.5 ? p[0] * span * 4 : w - (1 - p[0]) * span * 4, y: y + p[1] * h, r: h * p[2], color: '#ffcf68', blink: i > 2 });
       });
+    }
+    if (home) {
+      c.fillStyle = '#8bafe1';
+      c.fillRect(0, height, w, full);
+      const dusk = c.createLinearGradient(0, height - 22, 0, full);
+      dusk.addColorStop(0, '#8bafe100');
+      dusk.addColorStop(0.05, '#658ac1');
+      dusk.addColorStop(0.5, '#254779');
+      dusk.addColorStop(1, '#112747');
+      c.fillStyle = dusk;
+      c.fillRect(0, height - 22, w, full);
+    }
+    if (spot.mood === 'night') {
+      c.fillStyle = 'rgba(7, 19, 46, 0.29)';
+      c.fillRect(0, 0, w, full);
+    }
+    const flight = home ? { y: height * 0.83, size: Math.min(36, height * 0.105) }
+      : { y: full * 0.29, size: Math.min(w * 0.037, full * 0.056) };
+    return { glows: glows, flight: flight };
+  }
+
+  function crystal(type) {
+    return function(c) {
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      for (let i = 0; i < 6; i++) {
+        c.rotate(Math.PI / 3);
+        c.moveTo(0, 0);
+        c.lineTo(0, -1);
+        if (type === 'star') {
+          c.moveTo(0, -0.66);
+          c.lineTo(0.2, -0.34);
+          c.lineTo(0.57, -0.33);
+        } else {
+          for (const side of [-1, 1]) {
+            if (type === 'fern') {
+              c.moveTo(0, -0.31);
+              c.lineTo(side * 0.29, -0.49);
+            }
+            c.moveTo(0, -0.58);
+            c.lineTo(side * 0.29, -0.77);
+            if (type === 'lace') {
+              c.moveTo(0, -0.38);
+              c.lineTo(side * 0.23, -0.13);
+              c.lineTo(0, 0);
+            }
+          }
+        }
+      }
+      c.strokeStyle = 'rgba(48,103,163,0.38)';
+      c.lineWidth = 0.21;
+      c.stroke();
+      c.strokeStyle = '#f9fdff';
+      c.lineWidth = type === 'star' ? 0.156 : 0.115;
+      c.stroke();
     };
+  }
+
+  function snowPile(c, tops, lows, step, night) {
+    const curve = function(points, back) {
+      const last = points.length - 1;
+      const dir = back ? -1 : 1;
+      const end = back ? 0 : last;
+      for (let k = back ? last : 0; k !== end; k += dir) {
+        c.quadraticCurveTo(k * step, points[k], (k + dir / 2) * step, (points[k] + points[k + dir]) / 2);
+      }
+      c.lineTo(end * step, points[end]);
+    };
+    const base = night ? '#91afd4' : '#accfea';
+    const ice = night ? '#d2e6fc' : '#f3faff';
     c.beginPath();
-    c.moveTo(0, lows[0]);
-    edge(tops);
-    edge(lows, true);
+    c.moveTo(0, tops[0]);
+    curve(tops, false);
+    curve(lows, true);
     c.closePath();
-    c.fillStyle = night ? '#dde8f6' : '#ffffff';
+    c.fillStyle = base;
     c.fill();
-    c.save();
     c.clip();
-    c.strokeStyle = night ? '#8ea7cc' : '#a9cae6';
-    c.lineWidth = 3;
     c.beginPath();
-    lows.forEach(function(y, i) { c[i ? 'lineTo' : 'moveTo'](i * step, y + 0.6); });
-    c.stroke();
-    c.restore();
-    c.strokeStyle = night ? 'rgba(150, 175, 215, 0.9)' : 'rgba(150, 190, 222, 0.75)';
-    c.lineWidth = 1;
+    c.moveTo(0, tops[0]);
+    curve(tops, false);
+    curve(lows.map(function(y, i) { return y - (y - tops[i]) * 0.25; }), true);
+    c.fillStyle = ice;
+    c.fill();
     c.beginPath();
-    c.moveTo(0, lows[0]);
-    edge(tops);
-    c.stroke();
+    c.moveTo(0, tops[0]);
+    curve(tops, false);
+    curve(tops.map(function(y, i) { return y + (lows[i] - y) * 0.41; }), true);
+    c.fillStyle = night ? '#e9f4ff' : '#ffffff';
+    c.fill();
   }
 
   function yard(c, w, h, t, top) {
@@ -177,65 +279,70 @@ const SEASON_LOOKS = (function() {
     christmas: {
       confetti: ['#e02b3c', '#1f9d55', '#ffd54f', '#ffffff', '#7cc8ff'],
       confettiPicture: function(c) { A.snowflake(c, 0, 0, 0.92, '#8fc7ee', 0, 0.3); A.snowflake(c, 0, 0, 0.88, '#ffffff', 0, 0.18); },
+      panorama: 'assets/christmas.webp',
       lights: {
-        colors: CHRISTMAS_BULBS,
-        wire: '#1f6b45',
-        bulb: function(c, color, on) {
-          A.box(c, -2.4, -1, 4.8, 4.4, 1, '#2f5d46');
-          c.fillStyle = on ? A.mix(color, '#ffffff', 0.16) : A.mix(color, '#3a2a40', 0.3);
-          c.beginPath();
-          c.moveTo(-3, 3);
-          c.bezierCurveTo(-6.6, 8, -3.4, 13.5, 0, 16.5);
-          c.bezierCurveTo(3.4, 13.5, 6.6, 8, 3, 3);
-          c.fill();
-          A.dot(c, -1.5, 7.4, 1.2, 'rgba(255, 255, 255, ' + (on ? 0.95 : 0.4) + ')', 2.4);
-        }
+        colors: ['#ffce71', '#ffedb4', '#ffc569', '#ffe4a4'],
+        wire: '#24463f',
+        gap: 48,
+        bulb: function(c, color, on, i, t) {
+          c.scale(0.9, 0.9);
+          A.box(c, -2.1, -1.4, 4.2, 5, 1, '#3f453a');
+          A.box(c, -2.4, 2, 4.8, 2, 0.8, '#c99352');
+          const glow = 0.72 + 0.22 * Math.cos(t * 1.7 + i * 0.86);
+          const light = c.createRadialGradient(0, 9, 1, 0, 9, 22);
+          light.addColorStop(0, color);
+          light.addColorStop(0.3, '#ffb44155');
+          light.addColorStop(1, '#ffbf3f00');
+          c.globalAlpha = glow;
+          c.fillStyle = light;
+          c.fillRect(-22, -13, 44, 44);
+          c.globalAlpha = 1;
+          A.dot(c, 0, 9, 3.2, color, 5.8);
+          A.dot(c, -0.45, 8, 2, '#fffbe2', 3.9);
+        },
+        dull: true
       },
       scene: winterScene,
       life: 'drift',
+      snow: true,
       fall: {
-        behind: 90,
-        front: 34,
-        speed: [26, 70],
-        sway: 16,
-        make: function(p, rand) { p.r = rand() < 0.16 ? 5 + rand() * 4 : 1.4 + rand() * 2.4; p.turn = rand() * 6; p.spin = (rand() - 0.5) * 0.9; },
-        // Plain flakes go down in one go; the big ones turn as they fall.
-        draw: function(c, flakes, sprite, front, night) {
-          [[night ? 'rgba(120, 150, 200, 0.55)' : 'rgba(122, 172, 212, 0.62)', 0.9], [night ? '#eaf1fb' : '#ffffff', 0]].forEach(function(pass) {
-            c.fillStyle = pass[0];
-            c.beginPath();
-            flakes.forEach(function(p) {
-              if (p.r >= 5) return;
-              c.moveTo(p.x + p.r + pass[1], p.y);
-              c.arc(p.x, p.y, p.r + pass[1], 0, A.TAU);
-            });
-            c.fill();
-          });
+        behind: 70,
+        front: 38,
+        speed: [34, 83],
+        sway: 22,
+        kinds: [crystal('star'), crystal('fern'), crystal('lace')],
+        make: function(p, rand) {
+          p.kind = Math.floor(rand() * 3);
+          p.r = p.front ? 5.5 + rand() * 6.5 : 2.8 + rand() * 4;
+          p.turn = rand() * A.TAU;
+          p.spin = (rand() - 0.5) * 1.1;
+          p.light = p.front ? 0.61 + rand() * 0.34 : 0.32 + rand() * 0.5;
+        },
+        draw: function(c, flakes, sprite) {
           flakes.forEach(function(p) {
-            if (p.r < 5) return;
+            const r = p.r * 1.25;
+            const tilt = 0.78 + 0.22 * Math.sin(p.wave);
             c.save();
+            c.globalAlpha = p.light * (p.puff ? Math.max(0, 1 - p.life / 0.9) : 1);
             c.translate(p.x, p.y);
             c.rotate(p.turn);
-            c.drawImage(sprite, -p.r * 1.25, -p.r * 1.25, p.r * 2.5, p.r * 2.5);
+            c.scale(1, tilt);
+            c.drawImage(sprite, p.kind * 48, 0, 48, 48, -r, -r, r * 2, r * 2);
             c.restore();
           });
-        },
-        sprite: function(c) { A.snowflake(c, 0, 0, 0.76, 'rgba(96, 156, 204, 0.85)', 0, 0.26); A.snowflake(c, 0, 0, 0.76, '#ffffff', 0, 0.13); }
+        }
       },
-      pile: { draw: snowPile, deep: 1, puff: '#ffffff' },
+      pile: { draw: snowPile, deep: 1.1 },
       visitor: { first: 7, every: 48, takes: 13, size: 0.085, draw: A.sleigh, wide: 5.2 },
       hat: A.santaHat,
-      pattern: function(c, night) { A.snowflake(c, 0, 0, 0.5, night ? 'rgba(255, 255, 255, 0.13)' : 'rgba(255, 255, 255, 0.85)', 0.2, 0.1); },
-      patternGap: 62,
-      // By page: what a game lies on by day and by night, then the tangram tray.
       tables: {
         tangram: ['#c3dcee', '#1c2c48', '#a9cbe4', '#2a4066'],
         dots: ['#cfdcf6', '#1f2748'],
-        write: ['#cf3d4a', '#4a1a26'],
-        paint: ['#4f9d78', '#1d3d35']
+        write: ['#0c2952', '#071930'],
+        paint: ['#35686c', '#163446']
       },
-      trim: ['#ffffff', '#e02b3c'],
-      coil: [['#ffffff', 7.5], ['#1f8a52', 6.5, [5, 6]]],
+      trim: ['#76a5be', '#e7f4fb'],
+      coil: [['#785127', 7], ['#e4b975', 4.5], ['#ffe6ac', 1.6]],
       land: ['#dbe8f4', '#e7f0f9', '#f1f7fc', '#fbfdff'],
       path: '#ead9c0',
       woods: function(c, w, y, size, night) {

@@ -5,6 +5,7 @@
 .season-scene, .season-air, .season-front { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
 .season-scene, .season-air { z-index: -1; }
 .season-front { z-index: 50; }
+.season-sheltered { z-index: -1; }
 .season-inside { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Under the Home and mode buttons, over the game. */
 .season-lights { position: absolute; top: 0; left: 0; z-index: 90; }
@@ -45,6 +46,56 @@
 
 /* ---- Christmas ---------------------------------------------------------------- */
 
+[data-season="christmas"].season-table body {
+  background: radial-gradient(ellipse at 45% 40%, #ffffff26, transparent 72%), var(--season-table);
+}
+[data-season="christmas"] .writing {
+  --accent: #27605e;
+  --accent-dark: #174648;
+  --accent-ink: #133e46;
+}
+@media (prefers-color-scheme: light) {
+  [data-season="christmas"] .dots-board { background: #f0f5fb; }
+}
+[data-season="christmas"] .count-btn {
+  background: #163559;
+  border-color: #b7d5ee;
+  color: #f8faff;
+}
+[data-season="christmas"] .count-btn.is-counting {
+  color: #182c4a;
+  background: #fff1c3;
+  border-color: #ffb300;
+}
+[data-season="christmas"] .make-goal__word {
+  color: #ffffff;
+  text-shadow: 0 2px 4px #10284c;
+}
+[data-season="christmas"] .portal-header {
+  min-height: clamp(154px, 18vw, 256px);
+  padding-top: clamp(34px, 4.5vw, 64px);
+}
+[data-season="christmas"] .portal-title {
+  text-shadow: 0 3px 0 #173764, 0 5px 12px #092349;
+}
+[data-season="christmas"] .portal-sub {
+  text-shadow: 0 1px 4px #062044, 0 0 10px #13325e;
+  color: #fff7db;
+}
+[data-season="christmas"] .parent-panel {
+  background: #122e58e3;
+  border-color: #c2d9ef;
+}
+[data-season="christmas"] .game-tile {
+  border-color: #e9f6ff;
+  box-shadow: 0 6px 0 #19406b, 0 12px 18px #071a363d;
+}
+[data-season="christmas"] .game-tile:active {
+  box-shadow: 0 2px 0 #19406b;
+}
+[data-season="christmas"] .season-pile {
+  filter: drop-shadow(0 1.5px 1.25px #33567f47);
+}
 /* The garden games, under snow. The white stones get a blue rim, or they would be
    lost in it. */
 [data-season="christmas"] .walk-cloud { display: none; }
@@ -57,7 +108,7 @@
 [data-season="christmas"] .walk-rock,
 [data-season="christmas"] .walk-stump { box-shadow: inset 0 calc(var(--slot) * 0.07) 0 #ffffff, inset -6px -8px 0 rgba(38, 50, 56, 0.2); }
 [data-season="christmas"] .walk-stump { border-top-color: #ffffff; }
-[data-season="christmas"] .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), #cfe4f4; }
+[data-season="christmas"] .maze-stage { background: #cfe4f4; }
 [data-season="christmas"] .maze-field {
   background-color: #f1f7fd;
   background-image:
@@ -107,9 +158,8 @@
   background:
     linear-gradient(90deg, transparent 0 42%, #ffd54f 42% 58%, transparent 58%),
     linear-gradient(0deg, transparent 0 42%, #ffd54f 42% 58%, transparent 58%),
-    var(--season-print) 0 0 / var(--season-print-size),
-    linear-gradient(155deg, #e53a4a 0%, #b81d30 100%);
-  box-shadow: 0 6px 0 #7d1020, 0 12px 24px rgba(0, 0, 0, 0.12);
+    linear-gradient(155deg, #398783 0%, #14414e 100%);
+  box-shadow: 0 6px 0 #133148, 0 12px 24px rgba(0, 0, 0, 0.12);
 }
 [data-season="christmas"] .memory-card__back::after {
   width: 62%;
@@ -120,16 +170,15 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 74'%3E%3Cg stroke='%23c77800' stroke-width='2.5' stroke-linejoin='round'%3E%3Cpath d='M46 38 L26 70 L38 66 L44 73 L52 42 Z M54 38 L74 70 L62 66 L56 73 L48 42 Z' fill='%23ffb300'/%3E%3Cpath d='M50 36 C40 8 8 2 6 22 C4 46 34 50 50 36 Z M50 36 C60 8 92 2 94 22 C96 46 66 50 50 36 Z' fill='%23ffca28'/%3E%3Cpath d='M46 34 C38 20 20 16 18 25 C18 36 34 40 46 34 Z M54 34 C62 20 80 16 82 25 C82 36 66 40 54 34 Z' fill='%23ff9f00' stroke='none'/%3E%3Crect x='41' y='26' width='18' height='19' rx='7' fill='%23ffe082'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* The paint table gets a printed cloth, and its bowl holly colors. */
 [data-season="christmas"] .paint-stage { background: transparent; }
 [data-season="christmas"] .friends { background: #7fcff5; }
-[data-season="christmas"] .paint-shelf { background: linear-gradient(180deg, transparent 0 56%, #ffffff 56% 61%, #c8283a 61% 64%, #a51c2e 64% 100%); }
+[data-season="christmas"] .paint-shelf { background: linear-gradient(180deg, transparent 0 56%, #ffffff 56% 61%, #ab7253 61% 64%, #623e32 64% 100%); }
 [data-season="christmas"] .paint-bowl__back path:nth-of-type(2) { stroke: #d9263a; }
 
 @media (prefers-color-scheme: dark) {
   [data-season="christmas"] .walk-ground { background: linear-gradient(180deg, #a9bbdc 0%, #8ea3cb 14%, #7c92bd 100%); border-top-color: #c3d1ea; }
   [data-season="christmas"] .walk-controls { background: #7c92bd; }
-  [data-season="christmas"] .maze-stage { background: var(--season-print) 0 0 / var(--season-print-size), #1c2c48; }
+  [data-season="christmas"] .maze-stage { background: #1c2c48; }
   [data-season="christmas"] .friends { background: #1b2352; }
 }
 

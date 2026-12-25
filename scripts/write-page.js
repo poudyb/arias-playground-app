@@ -236,6 +236,11 @@ function layout(w, h) {
   if (!sheet) return;
   const air = FILLED_UNITS + 14;
   const u = Math.min(paper.w / (sheet.w + air), (paper.h - 24) / (100 + air));
+  if (SEASON.restOn) {
+    paper.w = Math.max(Math.min(paper.w, w * 0.58), u * (sheet.w + air));
+    paper.x = (w - paper.w) / 2;
+    SEASON.restOn(canvasEl, paper, 14);
+  }
   view = { u: u, x: paper.x + paper.w / 2 - sheet.w / 2 * u, y: paper.y + 24 + (paper.h - 24) / 2 - 50 * u };
   // Once it's written it stands back to make room for the picture.
   const beside = sheet.kind === 'letter' && paper.w > paper.h;
