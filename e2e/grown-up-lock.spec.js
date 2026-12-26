@@ -9,6 +9,9 @@ async function answer(page, press, right) {
   return sum;
 }
 
+const TUCK_IN_MS = 5000;
+const LAST_ROUND_MS = 60000;
+
 async function goHome(page, press) {
   await press(page.locator('#link-home'));
   await page.waitForURL('/index.html');
@@ -31,7 +34,11 @@ atEverySize(function (test) {
     await expect(page.locator('#play-timer')).toHaveText(/left$/);
 
     await page.clock.runFor(61000);
+    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await page.clock.runFor(LAST_ROUND_MS);
     await locked(page);
+    await page.clock.runFor(TUCK_IN_MS);
     await expect(page.locator('#grown-ups')).toBeVisible();
     await expect(page.getByText('Back to home')).toHaveCount(0);
     await proof('lock');
@@ -96,6 +103,7 @@ atEverySize(function (test) {
     await expect(page.locator('#session-end-overlay')).toBeHidden();
     await page.clock.runFor(61000);
     await locked(page);
+    await page.clock.runFor(TUCK_IN_MS);
     await press(page.locator('#grown-ups'));
     await answer(page, press, true);
     await expect(page.locator('#session-end-overlay')).toBeHidden();

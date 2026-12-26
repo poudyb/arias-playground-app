@@ -8,6 +8,8 @@ const SORT_LID_MARGIN = 0.4;
 const SORT_FACE = 0.46;
 const SORT_TRAY_PITCH = 1.5;
 const SORT_TRAY_APART = 0.6;
+const SORT_GAP = 0.35;
+const SORT_GAP_PX = 16;
 const SORT_TAP_SLACK_PX = 9;
 const SORT_TOUCH_LIFT_PX = 34;
 const SORT_GRAB_PX = 22;
@@ -167,11 +169,15 @@ function sortFit(w, h, split, trayRows, share) {
   const n = sortBoard.holes.length;
   const pad = 10;
   const boxH = (h - pad * 2) * share;
-  const trayH = h - pad * 2 - boxH - 12;
+  const trayH = h - pad * 2 - boxH;
   const cols = Math.max.apply(null, split);
   const uBox = Math.min((w - pad * 2) / (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2), boxH / (split.length * SORT_PITCH_Y + SORT_LID_MARGIN + SORT_FACE));
   const trayCols = Math.ceil(n / trayRows);
-  const uTray = Math.min((w - pad * 2) / (trayCols * SORT_TRAY_PITCH + 0.3), trayH / (trayRows * 1.42 + 0.2));
+  const uTray = Math.min(
+    (w - pad * 2) / (trayCols * SORT_TRAY_PITCH + 0.3),
+    (trayH - SORT_GAP_PX) / (trayRows * 1.42 + 0.2),
+    trayH / (trayRows * 1.42 + 0.2 + SORT_GAP)
+  );
   return { u: Math.min(uBox, uTray, Math.min(w, h) * 0.2), split: split, trayRows: trayRows, boxH: boxH, trayH: trayH, pad: pad };
 }
 
@@ -193,8 +199,8 @@ function layoutSort(w, h) {
   const cols = Math.max.apply(null, best.split);
   const lidW = (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2) * u;
   const lidH = (best.split.length * SORT_PITCH_Y + SORT_LID_MARGIN) * u;
-  const trayH = Math.min(best.trayH, (best.trayRows * 1.45 + 0.5) * u);
-  const gap = Math.max(16, u * 0.35);
+  const gap = Math.max(SORT_GAP_PX, u * SORT_GAP);
+  const trayH = Math.min(best.trayH - gap, (best.trayRows * 1.45 + 0.5) * u);
   const used = lidH + SORT_FACE * u + gap + trayH;
   const boxTop = Math.max(best.pad, (h - used) / 2);
   sortBox = { x: w / 2 - lidW / 2, y: boxTop, w: lidW, h: lidH, face: SORT_FACE * u };

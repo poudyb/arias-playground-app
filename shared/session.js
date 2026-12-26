@@ -1,3 +1,6 @@
+const LAST_ROUND_MAX_MS = 60 * 1000;
+const LAST_ROUND_CHEER_MS = 1500;
+
 function createTimedSession(options) {
   const {
     sessionKey,
@@ -16,6 +19,7 @@ function createTimedSession(options) {
   let sessionTickId = null;
   let stats = defaultStats();
   let lastTimerText = '';
+  let lastRoundTimer = null;
 
   function shouldTrackStats() {
     return playLimitEndsAt != null && !sessionEnded;
@@ -71,7 +75,8 @@ function createTimedSession(options) {
 
   function resume() {
     if (storedEndsAt() !== playLimitEndsAt) return false;
-    updatePlayTimerUi();
+    if (playLimitEndsAt != null && Date.now() >= playLimitEndsAt) onSessionTimeUp();
+    else updatePlayTimerUi();
     return true;
   }
 
@@ -82,6 +87,19 @@ function createTimedSession(options) {
     return minutes + ':' + (remainder < 10 ? '0' : '') + remainder;
   }
 
+  function cheeredLastRound() {
+    window.removeEventListener('rightanswer', cheeredLastRound);
+    clearTimeout(lastRoundTimer);
+    lastRoundTimer = setTimeout(onSessionTimeUp, LAST_ROUND_CHEER_MS);
+  }
+
+  function startLastRound() {
+    if (lastRoundTimer != null) return;
+    showTimerText('Last round');
+    window.addEventListener('rightanswer', cheeredLastRound);
+    lastRoundTimer = setTimeout(onSessionTimeUp, playLimitEndsAt + LAST_ROUND_MAX_MS - Date.now());
+  }
+
   function onSessionTimeUp() {
     if (sessionEnded) return;
     sessionEnded = true;
@@ -90,6 +108,8 @@ function createTimedSession(options) {
       clearInterval(sessionTickId);
       sessionTickId = null;
     }
+    window.removeEventListener('rightanswer', cheeredLastRound);
+    clearTimeout(lastRoundTimer);
 
     stopGame();
     document.body.classList.add('session-ended');
@@ -104,6 +124,14 @@ function createTimedSession(options) {
       boardEl.innerHTML = '';
       renderSummary(boardEl, stats);
     }
+    if (overlayEl) BEDTIME.tuckIn(overlayEl, playLimitEndsAt);
+  }
+
+  function showTimerText(next) {
+    if (next === lastTimerText) return;
+    if (lastTimerText === '') timerEl.classList.add('is-visible');
+    timerEl.textContent = next;
+    lastTimerText = next;
   }
 
   function updatePlayTimerUi() {
@@ -119,15 +147,12 @@ function createTimedSession(options) {
 
     const left = playLimitEndsAt - Date.now();
     if (left <= 0) {
-      onSessionTimeUp();
+      startLastRound();
       return;
     }
-
-    const next = formatTimeLeft(left) + ' left';
-    if (next === lastTimerText) return;
-    if (lastTimerText === '') timerEl.classList.add('is-visible');
-    timerEl.textContent = next;
-    lastTimerText = next;
+    const deadline = left <= BEDTIME_HEADS_UP_MS ? readPlayDeadline() : null;
+    if (deadline) BEDTIME.headsUp(deadline);
+    showTimerText(formatTimeLeft(left) + ' left');
   }
 
   function startSessionTimerIfNeeded() {

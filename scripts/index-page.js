@@ -97,6 +97,8 @@ function resolveMinutes() {
 function setLocked(locked) {
   document.body.classList.toggle('session-ended', locked);
   lockOverlay.setAttribute('aria-hidden', String(!locked));
+  if (locked) BEDTIME.tuckIn(lockOverlay, watchedEndsAt);
+  else BEDTIME.wake();
 }
 
 function watchPlayDeadline() {

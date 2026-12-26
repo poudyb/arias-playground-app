@@ -162,6 +162,25 @@ atEverySize(function (test) {
     await playUntil(page, function () { return !sortBoard.done && sortBlocks.every(function (b) { return !b.seated && b.wait <= 0; }); }, 6000);
   });
 
+  test('Sort: at every rung the whole box and tray fit on the screen', async ({ page, open, press }) => {
+    await openSort(page, open, press, 0);
+    const misfits = await page.evaluate(function () {
+      const size = sortStage.size();
+      const out = [];
+      SORT_LEVELS.forEach(function (level, rung) {
+        for (let deal = 0; deal < 6; deal++) {
+          setUpSortBoard(dealSortBoard(rung, SHAPES), []);
+          layoutSort(size.w, size.h);
+          const reach = sortBlocks.map(function (b) { return boundsOf(sortBlockOutline(Object.assign({}, b, { x: b.home.x, y: b.home.y }))); });
+          const low = Math.max.apply(null, reach.map(function (r) { return r.top + r.h; }).concat([sortTray.y + sortTray.h]));
+          if (sortBox.y < 0 || low > size.h || sortBox.x < 0 || sortBox.x + sortBox.w > size.w) out.push(rung + ': ' + Math.round(low) + ' of ' + Math.round(size.h));
+        }
+      });
+      return out;
+    });
+    expect(misfits).toEqual([]);
+  });
+
   test('Sort: tapping a block says its name, and a quiet spell lights the right hole', async ({ page, open, press, proof }) => {
     await openSort(page, open, press, 0);
     const box = await page.locator('#sort-canvas').boundingBox();

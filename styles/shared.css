@@ -80,6 +80,60 @@ body.session-ended #session-end-overlay {
   display: flex;
 }
 
+@media (orientation: portrait) {
+  #session-end-overlay {
+    align-items: flex-end;
+  }
+}
+
+@media (orientation: landscape) {
+  #session-end-overlay {
+    justify-content: flex-end;
+  }
+}
+
+#session-end-overlay.has-bedtime {
+  background: none;
+}
+
+#session-end-overlay .bedtime {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#session-end-overlay.is-tucking-in .bedtime {
+  animation: bedtime-in 0.9s ease-out both;
+}
+
+@keyframes bedtime-in {
+  from { opacity: 0; }
+}
+
+#session-end-overlay .session-end-card {
+  position: relative;
+  z-index: 1;
+  transition: opacity 0.7s ease, translate 0.7s ease;
+}
+
+#session-end-overlay.is-tucking-in .session-end-card {
+  opacity: 0;
+  translate: 0 1.5rem;
+  pointer-events: none;
+}
+
+.bedtime-peek {
+  position: fixed;
+  right: 3vw;
+  bottom: 0;
+  z-index: 250;
+  width: 180px;
+  height: 180px;
+  pointer-events: none;
+}
+
 .session-end-card .session-end-sub {
   font-size: clamp(0.95rem, 3.2vw, 1.05rem);
   font-weight: 600;

@@ -1,0 +1,108 @@
+const { atEverySize, drawLess, standInVoice, expect } = require('./play');
+
+const SLEEPY = 'Great playing today! The friends are getting sleepy.';
+const GOODNIGHT = 'Sweet dreams, everybody!';
+const HUSH = 'Shh, they\'re sleeping.';
+const HEADS_UP = 'Just a little more playing, then the friends need a nap.';
+
+async function playFor(page, open, minutes) {
+  await page.locator('#play-limit').selectOption('custom');
+  await page.locator('#custom-minutes').fill(String(minutes));
+  await page.locator('#custom-minutes').dispatchEvent('change');
+  await open('memory.html');
+}
+
+async function matchAPair(page, press) {
+  const cards = page.locator('.memory-card:not(.is-matched)');
+  const names = await cards.locator('.picture-card__name').allTextContents();
+  const second = names.findIndex(function (name, i) { return names.indexOf(name) !== i; });
+  await press(cards.nth(second));
+  await press(cards.nth(names.indexOf(names[second])));
+}
+
+function said(page) {
+  return page.evaluate(function () { return window.heard.texts; });
+}
+
+function tuckingIn(page) {
+  return page.locator('#session-end-overlay').evaluate(function (overlay) { return overlay.classList.contains('is-tucking-in'); });
+}
+
+atEverySize(function (test) {
+  test.beforeEach(async ({ page }) => {
+    await drawLess(page);
+    await standInVoice(page, 500);
+    await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 0 })));
+  });
+
+  test('time running out lets her finish her round, then the friends yawn, get tucked in and fall asleep', async ({ page, open, press, proof }) => {
+    await playFor(page, open, 2);
+    await page.clock.runFor(1000);
+    await matchAPair(page, press);
+
+    await page.clock.runFor(60000);
+    const peek = page.locator('.bedtime-peek');
+    await expect(peek).toBeVisible();
+    expect(await peek.evaluate(function (el) { return getComputedStyle(el).pointerEvents; })).toBe('none');
+    await page.clock.runFor(1500);
+    expect(await said(page)).toContain(HEADS_UP);
+    await proof('heads-up');
+    await page.clock.runFor(3000);
+    await expect(peek).toHaveCount(0);
+
+    await page.clock.runFor(56000);
+    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await expect(page.locator('.bedtime-peek')).toHaveCount(0);
+    await proof('last-round');
+
+    await page.clock.runFor(20000);
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await matchAPair(page, press);
+    await page.clock.runFor(1000);
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await page.clock.runFor(600);
+    await expect(page.locator('#session-end-overlay')).toBeVisible();
+    expect(await tuckingIn(page)).toBe(true);
+    await page.clock.runFor(1800);
+    await expect(page.locator('.bedtime')).toHaveCSS('opacity', '1');
+    await proof('yawning');
+    await page.clock.runFor(1600);
+    await proof('tucked-in');
+    await page.clock.runFor(1800);
+    expect(await tuckingIn(page)).toBe(false);
+    await expect(page.locator('#grown-ups')).toBeVisible();
+    const words = await said(page);
+    expect(words.indexOf(SLEEPY)).toBeGreaterThan(-1);
+    expect(words.indexOf(GOODNIGHT)).toBeGreaterThan(words.indexOf(SLEEPY));
+    await expect(page.locator('.session-end-card')).toHaveCSS('opacity', '1');
+    await proof('asleep');
+
+    const scene = await page.locator('.bedtime').boundingBox();
+    await page.mouse.click(scene.x + 20, scene.y + 20);
+    await page.clock.runFor(300);
+    expect(await said(page)).toContain(HUSH);
+    await proof('stirring');
+
+    await page.reload();
+    expect(await tuckingIn(page)).toBe(false);
+    await expect(page.locator('#grown-ups')).toBeVisible();
+    await page.clock.runFor(6000);
+    expect(await said(page)).not.toContain(SLEEPY);
+    await expect(page.locator('.bedtime-peek')).toHaveCount(0);
+    await proof('asleep-after-reload');
+  });
+
+  test('a last round without a right answer still ends a minute after time is up, and a one-minute limit gets no heads-up', async ({ page, open }) => {
+    await playFor(page, open, 1);
+    await page.clock.runFor(30000);
+    await expect(page.locator('.bedtime-peek')).toHaveCount(0);
+    await page.clock.runFor(31000);
+    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await page.clock.runFor(58000);
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await page.clock.runFor(2000);
+    await expect(page.locator('#session-end-overlay')).toBeVisible();
+    expect(await said(page)).not.toContain(HEADS_UP);
+  });
+});
