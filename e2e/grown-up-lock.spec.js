@@ -23,26 +23,30 @@ async function locked(page) {
   await expect(page.locator('#sound-switch')).toBeVisible();
 }
 
+async function runOutInMemory(page, open) {
+  await page.locator('#play-limit').selectOption('custom');
+  await page.locator('#custom-minutes').fill('1');
+  await page.locator('#custom-minutes').dispatchEvent('change');
+  await open('memory.html');
+  await expect(page.locator('#play-timer')).toHaveText(/left$/);
+
+  await page.clock.runFor(61000);
+  await expect(page.locator('#play-timer')).toHaveText('Last round');
+  await expect(page.locator('#session-end-overlay')).toBeHidden();
+  await page.clock.runFor(LAST_ROUND_MS);
+  await locked(page);
+  await page.clock.runFor(TUCK_IN_MS);
+  await expect(page.locator('#grown-ups')).toBeVisible();
+  await expect(page.getByText('Back to home')).toHaveCount(0);
+}
+
 atEverySize(function (test) {
-  test('when time runs out every page stays locked until a grown-up answers', async ({ page, open, press, proof }) => {
+  test('when time runs out every page stays locked', async ({ page, open, press, proof }) => {
     const games = await page.locator('.game-tile').evaluateAll(function (links) {
       return links.map(function (link) { return link.getAttribute('href'); });
     });
     expect(games.length).toBeGreaterThan(10);
-    await page.locator('#play-limit').selectOption('custom');
-    await page.locator('#custom-minutes').fill('1');
-    await page.locator('#custom-minutes').dispatchEvent('change');
-    await open('memory.html');
-    await expect(page.locator('#play-timer')).toHaveText(/left$/);
-
-    await page.clock.runFor(61000);
-    await expect(page.locator('#play-timer')).toHaveText('Last round');
-    await expect(page.locator('#session-end-overlay')).toBeHidden();
-    await page.clock.runFor(LAST_ROUND_MS);
-    await locked(page);
-    await page.clock.runFor(TUCK_IN_MS);
-    await expect(page.locator('#grown-ups')).toBeVisible();
-    await expect(page.getByText('Back to home')).toHaveCount(0);
+    await runOutInMemory(page, open);
     await proof('lock');
 
     await page.reload();
@@ -64,8 +68,10 @@ atEverySize(function (test) {
     await tab.goto('/index.html');
     await locked(tab);
     await tab.close();
+  });
 
-    await page.goto('/memory.html');
+  test('a grown-up unlocks it, and each wrong answer rests longer, even across a reload', async ({ page, open, press, proof }) => {
+    await runOutInMemory(page, open);
     await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 100);
     await press(page.locator('#grown-ups'));
     await expect(page.locator('.grown-ups')).toBeVisible();
