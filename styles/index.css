@@ -725,6 +725,11 @@ main {
     transform: translateY(2px);
     box-shadow: 0 1px 0 rgba(94, 53, 177, 0.55);
   }
+body.session-ended #sound-switch {
+    border-color: #5e35b1;
+    background: #fff;
+    color: #5e35b1;
+  }
 .session-end-card {
     max-width: 22rem;
     width: 100%;

@@ -79,7 +79,7 @@ atEverySize(function (test) {
     await proof('asleep');
 
     const scene = await page.locator('.bedtime').boundingBox();
-    await page.mouse.click(scene.x + 20, scene.y + 20);
+    await page.mouse.click(scene.x + 20, scene.y + scene.height - 20);
     await page.clock.runFor(300);
     expect(await said(page)).toContain(HUSH);
     await proof('stirring');

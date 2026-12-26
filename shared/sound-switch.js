@@ -37,7 +37,7 @@ function createSoundSwitch(storage) {
   }
 
   function placeBesideHome() {
-    button.style.left = home.offsetLeft + home.offsetWidth + 8 + 'px';
+    button.style.left = home.offsetWidth ? home.offsetLeft + home.offsetWidth + 8 + 'px' : '';
   }
 
   function wiggle() {

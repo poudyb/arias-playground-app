@@ -65,6 +65,15 @@ body.session-ended #session-end-overlay * {
   pointer-events: auto;
 }
 
+body.session-ended #link-home {
+  display: none;
+}
+
+body.session-ended #sound-switch {
+  z-index: 310;
+  pointer-events: auto;
+}
+
 #session-end-overlay {
   display: none;
   position: fixed;
