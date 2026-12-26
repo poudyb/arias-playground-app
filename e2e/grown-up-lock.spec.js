@@ -58,6 +58,7 @@ atEverySize(function (test) {
     await tab.close();
 
     await page.goto('/memory.html');
+    await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 100);
     await press(page.locator('#grown-ups'));
     await expect(page.locator('.grown-ups')).toBeVisible();
     await proof('grown-ups-question');
@@ -72,13 +73,26 @@ atEverySize(function (test) {
     await expect(page.locator('.grown-ups__sum')).not.toHaveText(first);
     await expect(page.locator('.grown-ups__answer')).toHaveText('?');
 
+    const key = page.locator('.grown-ups__key').first();
     await answer(page, press, false);
     await press(page.locator('.grown-ups__close'));
-    await page.clock.runFor(2000);
+    await page.clock.runFor(1000);
     await press(page.locator('#grown-ups'));
-    await expect(page.locator('.grown-ups__key').first()).toBeDisabled();
-    await page.clock.runFor(3000);
-    await expect(page.locator('.grown-ups__key').first()).toBeEnabled();
+    await expect(key).toBeDisabled();
+    await page.reload();
+    await locked(page);
+    await page.clock.runFor(1000);
+    await press(page.locator('#grown-ups'));
+    await expect(key).toBeDisabled();
+    await proof('grown-ups-second-rest-after-reload');
+    await page.clock.runFor(2100);
+    await expect(key).toBeEnabled();
+
+    await answer(page, press, false);
+    await page.clock.runFor(7000);
+    await expect(key).toBeDisabled();
+    await page.clock.runFor(1100);
+    await expect(key).toBeEnabled();
     await page.reload();
     await locked(page);
 

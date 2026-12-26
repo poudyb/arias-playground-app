@@ -1,4 +1,5 @@
-const GROWN_UPS_RESTS_MS = [2000, 5000, 15000, 30000, 60000];
+const GROWN_UPS_KEY = 'ariaPortalGrownUps';
+const GROWN_UPS_RESTS_MS = [2000, 4000, 8000, 16000, 30000];
 const GROWN_UPS_ANSWER_DIGITS = 2;
 const GROWN_UPS_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'];
 
@@ -12,6 +13,35 @@ function makeGrownUpProblem(random, previous) {
 
 function grownUpRestMs(misses) {
   return GROWN_UPS_RESTS_MS[Math.min(misses, GROWN_UPS_RESTS_MS.length) - 1];
+}
+
+function parseGrownUpRest(raw) {
+  try {
+    const rest = JSON.parse(raw);
+    if (rest && Number.isFinite(rest.misses) && Number.isFinite(rest.until) && Number.isFinite(rest.ms)) return rest;
+  } catch (_) {}
+  return { misses: 0, until: 0, ms: 0 };
+}
+
+function afterGrownUpMiss(rest, now) {
+  const misses = rest.misses + 1;
+  const ms = grownUpRestMs(misses);
+  return { misses: misses, until: now + ms, ms: ms };
+}
+
+function readGrownUpRest() {
+  try {
+    return parseGrownUpRest(localStorage.getItem(GROWN_UPS_KEY));
+  } catch (_) {
+    return parseGrownUpRest(null);
+  }
+}
+
+function writeGrownUpRest(rest) {
+  try {
+    if (rest.misses) localStorage.setItem(GROWN_UPS_KEY, JSON.stringify(rest));
+    else localStorage.removeItem(GROWN_UPS_KEY);
+  } catch (_) {}
 }
 
 function isGrownUpAnswer(problem, typed) {
@@ -48,7 +78,7 @@ function createGrownUps() {
   let problem = null;
   let typed = '';
   let resting = false;
-  let misses = 0;
+  let restTimer = null;
   let onRight = null;
 
   function show() {
@@ -70,23 +100,31 @@ function createGrownUps() {
     onRight = null;
   }
 
+  function restUntilDue(rest) {
+    const left = rest.until - Date.now();
+    if (left <= 0) return;
+    restBar.style.animationDuration = rest.ms + 'ms';
+    restBar.style.animationDelay = left - rest.ms + 'ms';
+    resting = true;
+    show();
+    clearTimeout(restTimer);
+    restTimer = setTimeout(function () {
+      resting = false;
+      deal();
+    }, left);
+  }
+
   function check() {
     if (isGrownUpAnswer(problem, typed)) {
       const unlock = onRight;
-      misses = 0;
+      writeGrownUpRest(parseGrownUpRest(null));
       close();
       unlock();
       return;
     }
-    misses += 1;
-    const rest = grownUpRestMs(misses);
-    restBar.style.animationDuration = rest + 'ms';
-    resting = true;
-    show();
-    setTimeout(function () {
-      resting = false;
-      deal();
-    }, rest);
+    const rest = afterGrownUpMiss(readGrownUpRest(), Date.now());
+    writeGrownUpRest(rest);
+    restUntilDue(rest);
   }
 
   function press(key) {
@@ -106,6 +144,7 @@ function createGrownUps() {
     ask: function (whenRight) {
       onRight = whenRight;
       if (!resting) deal();
+      restUntilDue(readGrownUpRest());
       dialog.hidden = false;
     }
   };
@@ -114,5 +153,5 @@ function createGrownUps() {
 const GROWN_UPS = typeof document === 'undefined' ? null : createGrownUps();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs };
+  module.exports = { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs, parseGrownUpRest, afterGrownUpMiss };
 }

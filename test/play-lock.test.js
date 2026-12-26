@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { parsePlayDeadline, playTimeIsUp, nextPlayDeadline, liftsPlayDeadline } = require('../shared/portal-storage.js');
-const { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs } = require('../shared/grown-ups.js');
+const { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs, parseGrownUpRest, afterGrownUpMiss } = require('../shared/grown-ups.js');
 
 const MINUTE = 60 * 1000;
 
@@ -68,7 +68,17 @@ test('only the product, typed in full, answers a grown-up problem', () => {
   assert.strictEqual(isGrownUpAnswer(problem, ''), false);
 });
 
-test('each wrong answer in a row rests longer, up to a minute, so guessing at random gets nowhere', () => {
+test('each wrong answer in a row doubles the rest, up to half a minute, so guessing at random gets nowhere', () => {
   const rests = [1, 2, 3, 4, 5, 6, 40].map(grownUpRestMs);
-  assert.deepStrictEqual(rests, [2000, 5000, 15000, 30000, 60000, 60000, 60000]);
+  assert.deepStrictEqual(rests, [2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+});
+
+test('a rest is kept as the misses so far and when it ends, and anything else reads as no rest', () => {
+  const first = afterGrownUpMiss(parseGrownUpRest(null), 1000);
+  assert.deepStrictEqual(first, { misses: 1, until: 3000, ms: 2000 });
+  const second = afterGrownUpMiss(parseGrownUpRest(JSON.stringify(first)), 5000);
+  assert.deepStrictEqual(second, { misses: 2, until: 9000, ms: 4000 });
+  [null, '', 'nope', '{}', '{"misses":"2","until":9000,"ms":4000}'].forEach(function (raw) {
+    assert.deepStrictEqual(parseGrownUpRest(raw), { misses: 0, until: 0, ms: 0 }, String(raw));
+  });
 });
