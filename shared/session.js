@@ -43,64 +43,36 @@ function createTimedSession(options) {
     }
   }
 
-  function clearPlaySessionStorage(alsoClearPortalTimer) {
+  function clearPlaySessionStorage(alsoEndPlayLimit) {
     try {
-      sessionStorage.removeItem(sessionKey);
       sessionStorage.removeItem(statsKey);
       sessionStorage.removeItem(sessionKey + ':mode');
-      if (alsoClearPortalTimer) {
-        sessionStorage.removeItem(PORTAL_TIMER_KEY);
-        sessionStorage.removeItem(PLAY_LIMIT_UI_KEY);
-      }
     } catch (_) {}
+    if (alsoEndPlayLimit) endPlayLimit();
   }
 
-  function readSessionStartedAt(raw, fallback) {
-    if (!raw) return fallback;
-    try {
-      const payload = JSON.parse(raw);
-      const startedAt = Number(payload.startedAt);
-      return Number.isFinite(startedAt) ? startedAt : fallback;
-    } catch (_) {
-      return fallback;
-    }
+  function storedEndsAt() {
+    const deadline = readPlayDeadline();
+    return deadline ? deadline.endsAt : null;
   }
 
   function initPlaySession() {
-    try {
-      const portalPayload = readPortalPlayPayload();
-      const portalDeadline = portalPayload ? Number(portalPayload.endsAt) : null;
-      const raw = sessionStorage.getItem(sessionKey);
-
-      if (portalDeadline == null && !raw) {
-        playLimitEndsAt = null;
-        stats = defaultStats();
-        sessionStorage.removeItem(statsKey);
-        return;
-      }
-
-      let endsAt = portalDeadline;
-      let startedAt = readSessionStartedAt(raw, Date.now());
-
-      if (portalDeadline != null) {
-        try {
-          sessionStorage.setItem(sessionKey, JSON.stringify({ endsAt, startedAt }));
-        } catch (_) {}
-      } else {
-        const payload = JSON.parse(raw);
-        endsAt = payload.endsAt != null ? Number(payload.endsAt) : null;
-      }
-
-      playLimitEndsAt = endsAt;
-      loadStatsFromStorage();
-
-      if (endsAt != null && (Number.isNaN(endsAt) || Date.now() >= endsAt)) {
-        onSessionTimeUp();
-      }
-    } catch (_) {
-      playLimitEndsAt = null;
+    playLimitEndsAt = storedEndsAt();
+    if (playLimitEndsAt == null) {
       stats = defaultStats();
+      try {
+        sessionStorage.removeItem(statsKey);
+      } catch (_) {}
+      return;
     }
+    loadStatsFromStorage();
+    if (Date.now() >= playLimitEndsAt) onSessionTimeUp();
+  }
+
+  function resume() {
+    if (storedEndsAt() !== playLimitEndsAt) return false;
+    updatePlayTimerUi();
+    return true;
   }
 
   function formatTimeLeft(ms) {
@@ -113,11 +85,6 @@ function createTimedSession(options) {
   function onSessionTimeUp() {
     if (sessionEnded) return;
     sessionEnded = true;
-
-    try {
-      sessionStorage.removeItem(PORTAL_TIMER_KEY);
-      sessionStorage.removeItem(PLAY_LIMIT_UI_KEY);
-    } catch (_) {}
 
     if (sessionTickId != null) {
       clearInterval(sessionTickId);
@@ -176,6 +143,7 @@ function createTimedSession(options) {
       return sessionEnded;
     },
     mutateStats,
+    resume,
     shouldTrackStats,
     startSessionTimerIfNeeded
   };

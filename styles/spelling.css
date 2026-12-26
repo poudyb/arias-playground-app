@@ -419,10 +419,6 @@ body {
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.06);
   text-transform: uppercase;
 }
-.session-end-home:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #5e35b1;
-}
 @media (prefers-reduced-motion: reduce) {
   .session-end-card::before { opacity: 0.5; }
 }

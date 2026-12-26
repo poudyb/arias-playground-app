@@ -239,7 +239,6 @@ body {
     font-weight: 600;
     color: var(--accent-ink);
   }
-.session-end-home { background: var(--accent); box-shadow: 0 3px 0 var(--accent-dark); }
 /* Animal Friends: she says the animal has had enough. */
 .friends-enough {
     position: absolute;

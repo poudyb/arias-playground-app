@@ -3,6 +3,10 @@ const customWrap = document.getElementById('custom-minutes-wrap');
 const customMinutes = document.getElementById('custom-minutes');
 const gameGrid = document.getElementById('games');
 const gameGridBelow = document.getElementById('games-below');
+const lockOverlay = document.getElementById('session-end-overlay');
+const grownUpsButton = document.getElementById('grown-ups');
+let watchedEndsAt = null;
+let deadlineTimer = null;
 
 function renderTiles() {
   gameGrid.innerHTML = '';
@@ -50,22 +54,24 @@ function persistPlayLimitUi() {
   } catch (_) {}
 }
 
-function restorePlayLimitUiFromStorage() {
-  try {
-    const portal = readPortalPlayPayload();
-    if (portal && portal.limitMinutes != null) {
-      const minutes = Number(portal.limitMinutes);
-      if (minutes === 5 || minutes === 10 || minutes === 15) {
-        playLimit.value = String(minutes);
-      } else {
-        playLimit.value = 'custom';
-        customMinutes.value = String(minutes);
-      }
-      syncCustomVisibility();
-      persistPlayLimitUi();
-      return;
-    }
+function showPlayLimit(minutes) {
+  if (minutes === 5 || minutes === 10 || minutes === 15) {
+    playLimit.value = String(minutes);
+  } else {
+    playLimit.value = 'custom';
+    customMinutes.value = String(minutes);
+  }
+  syncCustomVisibility();
+  persistPlayLimitUi();
+}
 
+function restorePlayLimitUiFromStorage() {
+  const running = readPlayDeadline();
+  if (running) {
+    showPlayLimit(running.limitMinutes);
+    return;
+  }
+  try {
     const raw = sessionStorage.getItem(PLAY_LIMIT_UI_KEY);
     if (!raw) return;
     const payload = JSON.parse(raw);
@@ -87,54 +93,55 @@ function resolveMinutes() {
   return !Number.isNaN(preset) && preset > 0 ? preset : null;
 }
 
-function resolveEndsAtForPortalNavigation(minutes) {
-  if (minutes == null) {
-    try {
-      sessionStorage.removeItem(PORTAL_TIMER_KEY);
-      sessionStorage.removeItem(PLAY_LIMIT_UI_KEY);
-    } catch (_) {}
-    return { endsAt: null, startedAt: Date.now() };
+function setLocked(locked) {
+  document.body.classList.toggle('session-ended', locked);
+  lockOverlay.setAttribute('aria-hidden', String(!locked));
+}
+
+function watchPlayDeadline() {
+  clearTimeout(deadlineTimer);
+  const running = readPlayDeadline();
+  watchedEndsAt = running ? running.endsAt : null;
+  if (!running) return;
+  const left = running.endsAt - Date.now();
+  if (left <= 0) setLocked(true);
+  else deadlineTimer = setTimeout(watchPlayDeadline, left);
+}
+
+function applyPlayLimit(deadline) {
+  writePlayDeadline(deadline);
+  persistPlayLimitUi();
+  watchPlayDeadline();
+}
+
+function chooseLimit() {
+  syncCustomVisibility();
+  const running = readPlayDeadline();
+  if (!running) {
+    persistPlayLimitUi();
+    return;
   }
-
-  try {
-    const raw = sessionStorage.getItem(PORTAL_TIMER_KEY);
-    if (raw) {
-      const payload = JSON.parse(raw);
-      const prevMinutes = payload.limitMinutes != null ? Number(payload.limitMinutes) : Number.NaN;
-      const endsAt = payload.endsAt != null ? Number(payload.endsAt) : null;
-      if (prevMinutes === minutes && endsAt != null && !Number.isNaN(endsAt) && Date.now() < endsAt) {
-        return {
-          endsAt,
-          startedAt: payload.startedAt != null ? Number(payload.startedAt) : Date.now()
-        };
-      }
-    }
-  } catch (_) {}
-
-  const startedAt = Date.now();
-  const endsAt = startedAt + minutes * 60 * 1000;
-
-  try {
-    sessionStorage.setItem(PORTAL_TIMER_KEY, JSON.stringify({
-      endsAt,
-      startedAt,
-      limitMinutes: minutes
-    }));
-  } catch (_) {}
-
-  return { endsAt, startedAt };
+  const next = nextPlayDeadline(running, resolveMinutes(), Date.now());
+  if (!liftsPlayDeadline(running, next)) {
+    applyPlayLimit(next);
+    return;
+  }
+  const chosen = { selectValue: playLimit.value, customMinutes: customMinutes.value };
+  showPlayLimit(running.limitMinutes);
+  GROWN_UPS.ask(function() {
+    playLimit.value = chosen.selectValue;
+    customMinutes.value = chosen.customMinutes;
+    syncCustomVisibility();
+    applyPlayLimit(nextPlayDeadline(null, resolveMinutes(), Date.now()));
+  });
 }
 
 function navigateToActivity(activity) {
   persistPlayLimitUi();
-  const timing = resolveEndsAtForPortalNavigation(resolveMinutes());
+  if (!readPlayDeadline()) writePlayDeadline(nextPlayDeadline(null, resolveMinutes(), Date.now()));
 
   try {
     sessionStorage.removeItem(activity.sessionKey + ':mode');
-    sessionStorage.setItem(activity.sessionKey, JSON.stringify({
-      endsAt: timing.endsAt,
-      startedAt: timing.startedAt
-    }));
     sessionStorage.setItem(activity.statsKey, JSON.stringify(activity.defaultStats()));
   } catch (_) {}
 
@@ -142,11 +149,29 @@ function navigateToActivity(activity) {
 }
 
 playLimit.addEventListener('change', function() {
-  syncCustomVisibility();
-  persistPlayLimitUi();
+  const running = readPlayDeadline();
+  if (running && playLimit.value === 'custom') customMinutes.value = String(running.limitMinutes);
+  chooseLimit();
 });
 customMinutes.addEventListener('input', persistPlayLimitUi);
-customMinutes.addEventListener('change', persistPlayLimitUi);
+customMinutes.addEventListener('change', chooseLimit);
+
+grownUpsButton.addEventListener('click', function() {
+  GROWN_UPS.ask(function() {
+    endPlayLimit();
+    playLimit.value = 'unlimited';
+    syncCustomVisibility();
+    setLocked(false);
+    watchPlayDeadline();
+  });
+});
+
+window.addEventListener('pageshow', function(event) {
+  if (!event.persisted) return;
+  const running = readPlayDeadline();
+  if ((running ? running.endsAt : null) !== watchedEndsAt) window.location.reload();
+  else watchPlayDeadline();
+});
 
 function tickClockTile() {
   const tile = document.getElementById('tile-clock');
@@ -182,4 +207,5 @@ function greetBlueFifteen() {
 renderTiles();
 tickClockTile();
 restorePlayLimitUiFromStorage();
+watchPlayDeadline();
 greetBlueFifteen();

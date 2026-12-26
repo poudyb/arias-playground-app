@@ -252,10 +252,6 @@ body {
 .score-section__title {
     color: #004d40;
   }
-.session-end-home {
-    background: #00838f;
-    box-shadow: 0 3px 0 #006064;
-  }
 @keyframes emoji-pop {
     0%   { transform: scale(0) rotate(-20deg); opacity: 1; }
     30%  { transform: scale(1.2) rotate(5deg); opacity: 1; }

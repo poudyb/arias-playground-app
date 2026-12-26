@@ -431,14 +431,6 @@ body.chase-active {
     font-weight: 700;
     color: #1b5e20;
   }
-.session-end-home {
-    background: #2e7d32;
-    box-shadow: 0 3px 0 #1b5e20;
-  }
-.session-end-home:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #1b5e20;
-  }
 #chase-arena {
     display: none;
     position: fixed;

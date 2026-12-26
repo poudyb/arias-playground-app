@@ -113,17 +113,145 @@ body.session-ended #session-end-overlay {
   line-height: 1.45;
 }
 
-.session-end-home {
+.session-end-card .session-end-sub,
+.session-end-stats {
+  font-family: var(--font-ui);
+}
+
+.grown-ups-btn {
   display: block;
+  margin: 0 auto;
+  padding: 6px 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #eee;
+  color: #666;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.grown-ups {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.55);
+  font-family: var(--font-ui);
+  pointer-events: auto;
+}
+
+.grown-ups[hidden] {
+  display: none;
+}
+
+.grown-ups__card {
+  position: relative;
+  width: min(20rem, 100%);
+  padding: 1.25rem 1.25rem 1.4rem;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
   text-align: center;
+}
+
+.grown-ups__close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #888;
+  font-family: inherit;
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.grown-ups__label {
+  font-size: 14px;
+  color: #777;
+  margin-bottom: 0.6rem;
+}
+
+.grown-ups__problem {
+  font-size: 2.1rem;
+  font-weight: 700;
+  color: #333;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 1.1rem;
+}
+
+.grown-ups__answer {
+  display: inline-block;
+  min-width: 2.2ch;
+  margin-left: 0.3ch;
+  border-bottom: 3px solid #7c4dff;
+}
+
+.grown-ups__answer.is-empty {
+  color: #bbb;
+}
+
+.grown-ups__card.is-wrong {
+  animation: grown-ups-shake 0.45s ease-in-out;
+}
+
+.grown-ups__card.is-wrong .grown-ups__answer {
+  color: #d32f2f;
+  border-color: #d32f2f;
+}
+
+.grown-ups__keys {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.grown-ups__key {
+  height: 56px;
+  border: 1px solid #ccc;
+  border-radius: 12px;
+  background: #f4f4f4;
+  color: #333;
+  font-family: inherit;
+  font-size: 1.5rem;
   font-weight: 600;
-  font-size: 1rem;
-  padding: 12px 16px;
-  border-radius: 999px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.grown-ups__key:active {
+  background: #e2e2e2;
+}
+
+.grown-ups__key--ok {
   background: #7c4dff;
+  border-color: #5e35b1;
   color: #fff;
-  text-decoration: none;
-  box-shadow: 0 3px 0 #5e35b1;
+  font-size: 1.15rem;
+}
+
+.grown-ups__key--ok:active {
+  background: #6a3de8;
+}
+
+.grown-ups__key:disabled {
+  opacity: 0.4;
+}
+
+@keyframes grown-ups-shake {
+  0%, 100% { translate: 0; }
+  20% { translate: -10px; }
+  40% { translate: 9px; }
+  60% { translate: -6px; }
+  80% { translate: 3px; }
 }
 
 #sound-switch {

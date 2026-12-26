@@ -1,0 +1,138 @@
+const { atEverySize, expect } = require('./play');
+
+async function answer(page, press, right) {
+  const sum = await page.locator('.grown-ups__sum').textContent();
+  const [a, b] = sum.match(/\d+/g).map(Number);
+  for (const digit of String(right ? a * b : a * b + 1)) {
+    await press(page.locator('.grown-ups__key[data-key="' + digit + '"]'));
+  }
+  await press(page.locator('.grown-ups__key[data-key="ok"]'));
+  return sum;
+}
+
+async function goHome(page, press) {
+  await press(page.locator('#link-home'));
+  await page.waitForURL('/index.html');
+}
+
+function locked(page) {
+  return expect(page.locator('#session-end-overlay')).toBeVisible();
+}
+
+atEverySize(function (test) {
+  test('when time runs out every page stays locked until a grown-up answers', async ({ page, open, press, proof }) => {
+    const games = await page.locator('.game-tile').evaluateAll(function (links) {
+      return links.map(function (link) { return link.getAttribute('href'); });
+    });
+    expect(games.length).toBeGreaterThan(10);
+    await page.locator('#play-limit').selectOption('custom');
+    await page.locator('#custom-minutes').fill('1');
+    await page.locator('#custom-minutes').dispatchEvent('change');
+    await open('memory.html');
+    await expect(page.locator('#play-timer')).toHaveText(/left$/);
+
+    await page.clock.runFor(61000);
+    await locked(page);
+    await expect(page.locator('#grown-ups')).toBeVisible();
+    await expect(page.getByText('Back to home')).toHaveCount(0);
+    await proof('lock');
+
+    await page.reload();
+    await locked(page);
+    await page.goto('/index.html');
+    await locked(page);
+    await proof('home-locked');
+    for (const game of games) {
+      await page.goto('/' + game);
+      await locked(page);
+    }
+    const tab = await page.context().newPage();
+    await tab.goto('/index.html');
+    await locked(tab);
+    await tab.close();
+
+    await page.goto('/memory.html');
+    await press(page.locator('#grown-ups'));
+    await expect(page.locator('.grown-ups')).toBeVisible();
+    await proof('grown-ups-question');
+
+    const first = await answer(page, press, false);
+    await expect(page.locator('.grown-ups__card')).toHaveClass(/is-wrong/);
+    await expect(page.locator('.grown-ups__key').first()).toBeDisabled();
+    await proof('grown-ups-wrong');
+    await page.clock.runFor(2000);
+    await expect(page.locator('.grown-ups__card')).not.toHaveClass(/is-wrong/);
+    await expect(page.locator('.grown-ups__sum')).not.toHaveText(first);
+    await expect(page.locator('.grown-ups__answer')).toHaveText('?');
+    await page.reload();
+    await locked(page);
+
+    await press(page.locator('#grown-ups'));
+    await answer(page, press, true);
+    await page.waitForURL('/index.html');
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await expect(page.locator('#play-limit')).toHaveValue('unlimited');
+    await proof('home-unlocked');
+    await open('memory.html');
+    await page.clock.runFor(2000);
+    await expect(page.locator('#play-timer')).toBeHidden();
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+  });
+
+  test('the home page locks itself when time runs out there', async ({ page, open, press }) => {
+    await page.locator('#play-limit').selectOption('custom');
+    await page.locator('#custom-minutes').fill('1');
+    await page.locator('#custom-minutes').dispatchEvent('change');
+    await open('memory.html');
+    await goHome(page, press);
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await page.clock.runFor(61000);
+    await locked(page);
+    await press(page.locator('#grown-ups'));
+    await answer(page, press, true);
+    await expect(page.locator('#session-end-overlay')).toBeHidden();
+    await expect(page.locator('#play-limit')).toHaveValue('unlimited');
+  });
+
+  test('a running limit can be shortened freely, but lifting or lengthening it asks a grown-up', async ({ page, open, press, proof }) => {
+    const limit = page.locator('#play-limit');
+    await limit.selectOption('10');
+    await open('memory.html');
+    await goHome(page, press);
+
+    await limit.selectOption('15');
+    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(limit).toHaveValue('10');
+    await proof('limit-asks');
+    await press(page.locator('.grown-ups__close'));
+    await expect(page.locator('.grown-ups')).toBeHidden();
+    await open('memory.html');
+    await expect(page.locator('#play-timer')).toHaveText(/^(10:00|9:\d\d) left$/);
+    await goHome(page, press);
+
+    await limit.selectOption('5');
+    await expect(page.locator('.grown-ups')).toBeHidden();
+    await open('memory.html');
+    await expect(page.locator('#play-timer')).toHaveText(/^(5:00|4:\d\d) left$/);
+    await goHome(page, press);
+
+    await limit.selectOption('custom');
+    await expect(page.locator('#custom-minutes')).toHaveValue('5');
+    await expect(page.locator('.grown-ups')).toBeHidden();
+    await page.locator('#custom-minutes').fill('30');
+    await page.locator('#custom-minutes').dispatchEvent('change');
+    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(limit).toHaveValue('5');
+    await expect(page.locator('#custom-minutes')).toBeHidden();
+    await press(page.locator('.grown-ups__close'));
+
+    await limit.selectOption('unlimited');
+    await expect(page.locator('.grown-ups')).toBeVisible();
+    await answer(page, press, true);
+    await expect(page.locator('.grown-ups')).toBeHidden();
+    await expect(limit).toHaveValue('unlimited');
+    await open('memory.html');
+    await page.clock.runFor(2000);
+    await expect(page.locator('#play-timer')).toBeHidden();
+  });
+});

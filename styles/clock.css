@@ -716,14 +716,6 @@ body {
     height: 3px;
     box-shadow: 0 0 2px #80deea;
   }
-.session-end-home {
-    background: #ef6c00;
-    box-shadow: 0 3px 0 #bf360c;
-  }
-.session-end-home:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #bf360c;
-  }
 @keyframes emoji-pop {
     0%   { transform: scale(0) rotate(-20deg); opacity: 1; }
     30%  { transform: scale(1.2) rotate(5deg); opacity: 1; }
