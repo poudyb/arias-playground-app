@@ -64,7 +64,10 @@ function createShapesStats() {
     ...createModeStats('freeShapes'),
     sortBoards: 0,
     sortHard: [],
-    visitedSort: false
+    visitedSort: false,
+    huntFinds: 0,
+    huntStruggled: [],
+    visitedHunt: false
   };
 }
 

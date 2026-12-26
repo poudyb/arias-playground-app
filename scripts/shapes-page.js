@@ -60,6 +60,7 @@ function renderSummary(board, stats) {
     }
   }));
   renderSortSummary(board, stats);
+  renderHuntSummary(board, stats);
   cancelSpeech();
 }
 
@@ -82,6 +83,28 @@ function renderSortSummary(board, stats) {
     body.appendChild(createPillWrap(stats.sortHard, renderShapePill));
   }
   appendScoreSection(board, { modClass: 'score-section--sort', icon: '📦', title: 'Shape Sorter', body: body });
+}
+
+function renderHuntShapePill(pill, shape) {
+  pill.innerHTML = huntIconSvg(shape, '#b39ddb');
+  pill.setAttribute('title', shape);
+}
+
+function renderHuntSummary(board, stats) {
+  if (!stats.visitedHunt) {
+    appendMutedSection(board, { modClass: 'score-section--hunt', icon: '🔍', title: 'Shape Hunt', body: COMMON_NOT_VISITED });
+    return;
+  }
+  const body = createIntroBody(stats.huntFinds === 0
+    ? 'Find the shapes hiding in the pictures next time!'
+    : 'You found ' + plural(stats.huntFinds, 'shape') + ' in the pictures!');
+  appendBodyNote(body, 'Now finding ' + HUNT_LEVELS[huntLadder.getRung()].about + '. ' +
+    'Two in a row without much trouble move her up; two hard ones move her back.');
+  if (stats.huntStruggled.length) {
+    appendBodyNote(body, 'These shapes took another look:');
+    body.appendChild(createPillWrap(stats.huntStruggled, renderHuntShapePill));
+  }
+  appendScoreSection(board, { modClass: 'score-section--hunt', icon: '🔍', title: 'Shape Hunt', body: body });
 }
 
 function stopShapesGame() {
@@ -167,7 +190,8 @@ activity = createCollectionActivity({
   confetti: { colors: RAINBOW_PALETTE },
   modeSessionKey: MODE_SESSION_KEY,
   pageModes: {
-    sort: { view: sortViewEl, visitedField: 'visitedSort', enter: enterSort, stop: stopSort }
+    sort: { view: sortViewEl, visitedField: 'visitedSort', enter: enterSort, stop: stopSort },
+    hunt: { view: huntViewEl, visitedField: 'visitedHunt', enter: enterHunt, stop: stopHunt }
   },
   dom: {
     modeBtns,

@@ -31,6 +31,7 @@
   <button type="button" class="mode-btn" data-mode="quiz">Quiz</button>
   <button type="button" class="mode-btn" data-mode="chase">Chase</button>
   <button type="button" class="mode-btn" data-mode="sort">Sort</button>
+  <button type="button" class="mode-btn" data-mode="hunt">Hunt</button>
 </div>
 
 <main id="app-main">
@@ -47,6 +48,14 @@
 
   <section class="play-view" id="view-sort" hidden>
     <canvas class="play-view__canvas" id="sort-canvas" aria-label="A toy box with holes, and shape blocks to put in them"></canvas>
+  </section>
+
+  <section class="play-view hunt-view" id="view-hunt" hidden>
+    <div class="hunt-top">
+      <button type="button" class="quiz-replay-btn hunt-replay-btn" id="hunt-replay-btn" aria-label="Hear which shape to find again">🔊</button>
+      <div class="hunt-rings" id="hunt-rings" aria-hidden="true"></div>
+    </div>
+    <div class="hunt-stage" id="hunt-stage" aria-label="A picture with shapes to find in it"></div>
   </section>
 </main>
 
@@ -78,6 +87,9 @@
 <script src="shared/painted-block.js"></script>
 <script src="shared/sort-logic.js"></script>
 <script src="scripts/shapes-sort.js"></script>
+<script src="shared/hunt-logic.js"></script>
+<script src="data/hunt-scenes.js"></script>
+<script src="scripts/shapes-hunt.js"></script>
 <script src="scripts/shapes-page.js"></script>
 </body>
 </html>

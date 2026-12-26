@@ -21,7 +21,7 @@ async function listen(page) {
       heard.push(text);
       return say(text, options);
     };
-    ['playBump', 'playClunk', 'playBuzzer', 'playFanfare'].forEach(function (name) {
+    ['playBump', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime'].forEach(function (name) {
       const sound = audio[name];
       audio[name] = function () {
         played.push(name);
@@ -48,6 +48,68 @@ async function dropInOwnHole(page, i) {
     return { x: hole.x + sortUnit * 0.4, y: hole.y - sortUnit * 0.3 };
   }, i);
   await dragBlock(page, i, to);
+}
+
+async function openHunt(page, open, press, rung) {
+  await page.evaluate(function (rung) {
+    localStorage.setItem('ariaShapeHuntLadder', JSON.stringify({ rung: rung, hits: 0, misses: 0 }));
+    localStorage.setItem('ariaPortalPlayTimer', JSON.stringify({ endsAt: Date.now() + 30 * 60 * 1000, limitMinutes: 30 }));
+  }, rung);
+  await open('shapes.html');
+  await listen(page);
+  await press(page.locator('.mode-btn[data-mode="hunt"]'));
+  await page.clock.runFor(1000);
+}
+
+async function tapThing(page, hasTouch, key) {
+  const at = await page.evaluate(function (key) {
+    const box = document.querySelector('.hunt-thing[data-thing="' + key + '"] .hunt-thing__shape').getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return { x: x, y: y, hit: hit && hit.closest('.hunt-thing') ? hit.closest('.hunt-thing').dataset.thing : null };
+  }, key);
+  expect(at.hit, 'the middle of the ' + key + ' is the ' + key).toBe(key);
+  await tapAt(page, hasTouch, at);
+}
+
+async function tapAt(page, hasTouch, at) {
+  if (hasTouch) await page.touchscreen.tap(at.x, at.y);
+  else await page.mouse.click(at.x, at.y);
+  await page.clock.runFor(50);
+}
+
+function huntAnswers(page) {
+  return page.evaluate(function () {
+    const shape = huntShape();
+    const on = huntThingsOn(huntScene(), huntRound.rung);
+    return {
+      shape: shape,
+      right: on.filter(function (t) { return t.shape === shape; }).map(function (t) { return t.key; }),
+      wrong: on.filter(function (t) { return t.shape !== shape; }).map(function (t) { return t.key; })
+    };
+  });
+}
+
+function tracesDrawn(page) {
+  return page.evaluate(function () {
+    return Promise.all(document.getAnimations().filter(function (animation) {
+      return animation.effect && animation.effect.target && animation.effect.target.closest('.hunt-trace, .hunt-ring');
+    }).map(function (animation) { return animation.finished; }));
+  });
+}
+
+async function emptySpot(page) {
+  return page.evaluate(function () {
+    const box = huntStageEl.getBoundingClientRect();
+    for (let y = box.top + 30; y < box.bottom - 30; y += 23) {
+      for (let x = box.left + 30; x < box.right - 30; x += 23) {
+        const hit = document.elementFromPoint(x, y);
+        if (hit && huntStageEl.contains(hit) && !hit.closest('.hunt-thing')) return { x: x, y: y };
+      }
+    }
+    return null;
+  });
 }
 
 atEverySize(function (test) {
@@ -136,5 +198,108 @@ atEverySize(function (test) {
       return sortBoard.holes.map(function (hole) { return hole.key + ':' + hole.turn + ':' + hole.filled; });
     })).toEqual(before);
     await proof('sort-reloaded');
+  });
+
+  test('Hunt: the wall does nothing, a wrong thing gets the X and buzzer, and a right one is traced and named', async ({ page, open, press, proof, hasTouch }) => {
+    await openHunt(page, open, press, 0);
+    const view = page.viewportSize();
+    expect(await page.evaluate(function () { return huntLayout; })).toBe(view.width < view.height ? 'tall' : 'wide');
+    await expect(page.locator('#view-hunt')).toBeVisible();
+    await expect(page.locator('#view-freeplay')).toBeHidden();
+    await expect(page.locator('#view-sort')).toBeHidden();
+    await expect(page.locator('#mode-hint')).toBeHidden();
+    let answers = await huntAnswers(page);
+    expect(['circle', 'square', 'triangle']).toContain(answers.shape);
+    expect(await page.evaluate(function () { return heard; })).toEqual([await page.evaluate(function (shape) { return huntPrompt(shape, false); }, answers.shape)]);
+    await proof('hunt-asked');
+
+    const wall = await emptySpot(page);
+    expect(wall).not.toBeNull();
+    await tapAt(page, hasTouch, wall);
+    expect(await page.evaluate(function () { return [huntRound.misses, played.length, document.querySelectorAll('.celebration-emoji').length]; })).toEqual([0, 0, 0]);
+
+    await tapThing(page, hasTouch, answers.wrong[0]);
+    expect(await page.evaluate(function () { return played; })).toEqual(['playBuzzer']);
+    await expect(page.locator('.celebration-emoji')).toHaveText('❌');
+    await expect(page.locator('#hunt-stage')).toHaveClass(/choices-resting/);
+    await proof('hunt-wrong');
+    await page.clock.runFor(1700);
+    await expect(page.locator('#hunt-stage')).not.toHaveClass(/choices-resting/);
+
+    const asks = await page.evaluate(function () { return huntRound.asks.length; });
+    for (let ask = 0; ask < asks; ask++) {
+      answers = await huntAnswers(page);
+      const thing = answers.right[ask % answers.right.length];
+      await tapThing(page, hasTouch, thing);
+      const line = await page.evaluate(function (key) { return huntFoundLine(huntThing(key)); }, thing);
+      expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(line);
+      expect(await page.evaluate(function () { return played[played.length - 1]; })).toBe('playChime');
+      await expect(page.locator('.hunt-trace[data-trace="' + thing + '"]')).toHaveCount(1);
+      if (ask === 0) {
+        await tracesDrawn(page);
+        await proof('hunt-found');
+      }
+      await page.clock.runFor(2500);
+    }
+    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('What a great shape finder!') >= 0; })).toBe(true);
+    await proof('hunt-round-done');
+    const stats = await page.evaluate(function () { return JSON.parse(sessionStorage.getItem('ariaShapesStats')); });
+    expect([stats.huntFinds, stats.huntStruggled.length, stats.visitedHunt]).toEqual([asks, 1, true]);
+    expect(await page.evaluate(function () { return JSON.parse(localStorage.getItem('ariaShapeHuntLadder')).hits; }), 'one wrong tap still counts as a smooth round').toBe(1);
+    const scene = await page.evaluate(function () { return huntRound.scene; });
+    await playUntil(page, function () { return !huntRound.done; }, 6000);
+    expect(await page.evaluate(function () { return huntRound.scene; })).not.toBe(scene);
+  });
+
+  test('Hunt: finding all of a shape fills a ring for each, and a half-found round comes back after a reload', async ({ page, open, press, proof, hasTouch }) => {
+    await openHunt(page, open, press, 2);
+    let answers = await huntAnswers(page);
+    expect(await page.evaluate(function () { return heard[0]; })).toBe('Find all the ' + answers.shape + 's!');
+    await expect(page.locator('.hunt-ring')).toHaveCount(answers.right.length);
+    await tapThing(page, hasTouch, answers.right[0]);
+    await expect(page.locator('.hunt-ring--found')).toHaveCount(1);
+    await tapThing(page, hasTouch, answers.right[0]);
+    expect(await page.evaluate(function () { return [huntRound.misses, played.indexOf('playBuzzer')]; }), 'a thing she already found is not a wrong tap').toEqual([0, -1]);
+    await tracesDrawn(page);
+    await proof('hunt-find-all-one');
+
+    await page.reload();
+    await page.clock.runFor(1000);
+    await expect(page.locator('.mode-btn[data-mode="hunt"]')).toHaveClass(/active/);
+    expect(await page.evaluate(function () { return huntRound.found; })).toEqual([answers.right[0]]);
+    await expect(page.locator('.hunt-ring--found')).toHaveCount(1);
+    await expect(page.locator('.hunt-trace[data-trace="' + answers.right[0] + '"]')).toHaveCount(1);
+    await listen(page);
+
+    for (const thing of answers.right.slice(1)) {
+      await tapThing(page, hasTouch, thing);
+      await page.clock.runFor(300);
+    }
+    await expect(page.locator('.hunt-ring--found')).toHaveCount(answers.right.length);
+    await tracesDrawn(page);
+    await proof('hunt-find-all-done');
+    await page.clock.runFor(2200);
+    answers = await huntAnswers(page);
+    expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe('Find all the ' + answers.shape + 's!');
+    await expect(page.locator('.hunt-ring--found')).toHaveCount(0);
+    for (const thing of answers.right) {
+      await tapThing(page, hasTouch, thing);
+      await page.clock.runFor(300);
+    }
+    await page.clock.runFor(2500);
+    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0; })).toBe(true);
+  });
+
+  test('Hunt: with look-alikes in the picture, a quiet spell lights a thing of the asked shape', async ({ page, open, press, proof }) => {
+    await openHunt(page, open, press, 3);
+    const shapes = await page.evaluate(function () { return huntThingsOn(huntScene(), huntRound.rung).map(function (t) { return t.shape; }); });
+    ['circle', 'oval', 'square', 'rectangle'].forEach(function (shape) { expect(shapes).toContain(shape); });
+    await page.clock.runFor(11300);
+    expect(await page.evaluate(function () { return huntRound.hinted; })).toBe(true);
+    await expect(page.locator('.hunt-glow')).toHaveCount(1);
+    expect(await page.evaluate(function () {
+      return huntThing(document.querySelector('.hunt-glow').closest('.hunt-thing').dataset.thing).shape === huntShape();
+    })).toBe(true);
+    await proof('hunt-hint');
   });
 });
