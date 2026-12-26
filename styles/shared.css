@@ -208,6 +208,37 @@ body.session-ended #session-end-overlay {
   border-color: #d32f2f;
 }
 
+.grown-ups__rest {
+  height: 6px;
+  margin: -0.5rem 0 0.9rem;
+  border-radius: 3px;
+  background: #eee;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.grown-ups__rest span {
+  display: block;
+  height: 100%;
+  background: #7c4dff;
+  transform-origin: left;
+}
+
+.grown-ups__card.is-wrong .grown-ups__rest {
+  visibility: visible;
+}
+
+.grown-ups__card.is-wrong .grown-ups__rest span {
+  animation-name: grown-ups-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes grown-ups-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 .grown-ups__keys {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -229,17 +260,6 @@ body.session-ended #session-end-overlay {
 
 .grown-ups__key:active {
   background: #e2e2e2;
-}
-
-.grown-ups__key--ok {
-  background: #7c4dff;
-  border-color: #5e35b1;
-  color: #fff;
-  font-size: 1.15rem;
-}
-
-.grown-ups__key--ok:active {
-  background: #6a3de8;
 }
 
 .grown-ups__key:disabled {

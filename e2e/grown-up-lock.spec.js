@@ -6,7 +6,6 @@ async function answer(page, press, right) {
   for (const digit of String(right ? a * b : a * b + 1)) {
     await press(page.locator('.grown-ups__key[data-key="' + digit + '"]'));
   }
-  await press(page.locator('.grown-ups__key[data-key="ok"]'));
   return sum;
 }
 
@@ -59,11 +58,20 @@ atEverySize(function (test) {
     const first = await answer(page, press, false);
     await expect(page.locator('.grown-ups__card')).toHaveClass(/is-wrong/);
     await expect(page.locator('.grown-ups__key').first()).toBeDisabled();
+    await expect(page.locator('.grown-ups__rest')).toBeVisible();
     await proof('grown-ups-wrong');
     await page.clock.runFor(2000);
     await expect(page.locator('.grown-ups__card')).not.toHaveClass(/is-wrong/);
     await expect(page.locator('.grown-ups__sum')).not.toHaveText(first);
     await expect(page.locator('.grown-ups__answer')).toHaveText('?');
+
+    await answer(page, press, false);
+    await press(page.locator('.grown-ups__close'));
+    await page.clock.runFor(2000);
+    await press(page.locator('#grown-ups'));
+    await expect(page.locator('.grown-ups__key').first()).toBeDisabled();
+    await page.clock.runFor(3000);
+    await expect(page.locator('.grown-ups__key').first()).toBeEnabled();
     await page.reload();
     await locked(page);
 

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { parsePlayDeadline, playTimeIsUp, nextPlayDeadline, liftsPlayDeadline } = require('../shared/portal-storage.js');
-const { makeGrownUpProblem, isGrownUpAnswer } = require('../shared/grown-ups.js');
+const { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs } = require('../shared/grown-ups.js');
 
 const MINUTE = 60 * 1000;
 
@@ -41,7 +41,7 @@ test('only a later deadline or no limit at all counts as lifting the running one
   assert.strictEqual(liftsPlayDeadline(null, { endsAt: MINUTE, limitMinutes: 1 }), false);
 });
 
-test('a grown-up problem multiplies two numbers from 3 to 9 and never repeats the last one', () => {
+test('a grown-up problem multiplies two numbers from 3 to 9 into a two-digit answer, and never repeats the last one', () => {
   let seed = 7;
   function random() {
     seed = (seed * 16807) % 2147483647;
@@ -52,11 +52,12 @@ test('a grown-up problem multiplies two numbers from 3 to 9 and never repeats th
   for (let i = 0; i < 2000; i++) {
     const problem = makeGrownUpProblem(random, previous);
     assert.ok(problem.a >= 3 && problem.a <= 9 && problem.b >= 3 && problem.b <= 9, JSON.stringify(problem));
+    assert.ok(problem.a * problem.b >= 10, 'one digit ' + JSON.stringify(problem));
     assert.ok(!previous || problem.a !== previous.a || problem.b !== previous.b, 'repeated ' + JSON.stringify(problem));
     seen.add(problem.a + 'x' + problem.b);
     previous = problem;
   }
-  assert.strictEqual(seen.size, 49);
+  assert.strictEqual(seen.size, 48);
 });
 
 test('only the product, typed in full, answers a grown-up problem', () => {
@@ -65,4 +66,9 @@ test('only the product, typed in full, answers a grown-up problem', () => {
   assert.strictEqual(isGrownUpAnswer(problem, '5'), false);
   assert.strictEqual(isGrownUpAnswer(problem, '65'), false);
   assert.strictEqual(isGrownUpAnswer(problem, ''), false);
+});
+
+test('each wrong answer in a row rests longer, up to a minute, so guessing at random gets nowhere', () => {
+  const rests = [1, 2, 3, 4, 5, 6, 40].map(grownUpRestMs);
+  assert.deepStrictEqual(rests, [2000, 5000, 15000, 30000, 60000, 60000, 60000]);
 });

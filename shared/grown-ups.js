@@ -1,11 +1,17 @@
-const GROWN_UPS_WRONG_REST_MS = 2000;
-const GROWN_UPS_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', 'ok'];
+const GROWN_UPS_RESTS_MS = [2000, 5000, 15000, 30000, 60000];
+const GROWN_UPS_ANSWER_DIGITS = 2;
+const GROWN_UPS_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete'];
 
 function makeGrownUpProblem(random, previous) {
   for (;;) {
     const problem = { a: 3 + Math.floor(random() * 7), b: 3 + Math.floor(random() * 7) };
-    if (!previous || problem.a !== previous.a || problem.b !== previous.b) return problem;
+    const fresh = !previous || problem.a !== previous.a || problem.b !== previous.b;
+    if (fresh && String(problem.a * problem.b).length === GROWN_UPS_ANSWER_DIGITS) return problem;
   }
+}
+
+function grownUpRestMs(misses) {
+  return GROWN_UPS_RESTS_MS[Math.min(misses, GROWN_UPS_RESTS_MS.length) - 1];
 }
 
 function isGrownUpAnswer(problem, typed) {
@@ -13,8 +19,8 @@ function isGrownUpAnswer(problem, typed) {
 }
 
 function grownUpKeyHtml(key) {
+  if (key === '') return '<span aria-hidden="true"></span>';
   if (key === 'delete') return '<button type="button" class="grown-ups__key" data-key="delete" aria-label="Delete">⌫</button>';
-  if (key === 'ok') return '<button type="button" class="grown-ups__key grown-ups__key--ok" data-key="ok">OK</button>';
   return '<button type="button" class="grown-ups__key" data-key="' + key + '">' + key + '</button>';
 }
 
@@ -29,6 +35,7 @@ function createGrownUps() {
     '<button type="button" class="grown-ups__close" aria-label="Close">×</button>' +
     '<p class="grown-ups__label" id="grown-ups-label">For grown-ups</p>' +
     '<p class="grown-ups__problem"><span class="grown-ups__sum"></span><span class="grown-ups__answer"></span></p>' +
+    '<div class="grown-ups__rest"><span></span></div>' +
     '<div class="grown-ups__keys">' + GROWN_UPS_KEYS.map(grownUpKeyHtml).join('') + '</div>' +
     '</div>';
   document.body.appendChild(dialog);
@@ -37,9 +44,11 @@ function createGrownUps() {
   const sum = dialog.querySelector('.grown-ups__sum');
   const answer = dialog.querySelector('.grown-ups__answer');
   const keys = dialog.querySelectorAll('.grown-ups__key');
+  const restBar = dialog.querySelector('.grown-ups__rest span');
   let problem = null;
   let typed = '';
   let resting = false;
+  let misses = 0;
   let onRight = null;
 
   function show() {
@@ -62,29 +71,29 @@ function createGrownUps() {
   }
 
   function check() {
-    if (typed === '') return;
     if (isGrownUpAnswer(problem, typed)) {
       const unlock = onRight;
+      misses = 0;
       close();
       unlock();
       return;
     }
+    misses += 1;
+    const rest = grownUpRestMs(misses);
+    restBar.style.animationDuration = rest + 'ms';
     resting = true;
     show();
     setTimeout(function () {
       resting = false;
       deal();
-    }, GROWN_UPS_WRONG_REST_MS);
+    }, rest);
   }
 
   function press(key) {
-    if (key === 'ok') {
-      check();
-      return;
-    }
     if (key === 'delete') typed = typed.slice(0, -1);
-    else if (typed.length < 2) typed += key;
+    else typed += key;
     show();
+    if (typed.length === GROWN_UPS_ANSWER_DIGITS) check();
   }
 
   dialog.querySelector('.grown-ups__close').addEventListener('click', close);
@@ -105,5 +114,5 @@ function createGrownUps() {
 const GROWN_UPS = typeof document === 'undefined' ? null : createGrownUps();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { makeGrownUpProblem, isGrownUpAnswer };
+  module.exports = { makeGrownUpProblem, isGrownUpAnswer, grownUpRestMs };
 }
