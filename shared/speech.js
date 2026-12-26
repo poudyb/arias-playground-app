@@ -45,6 +45,117 @@ try {
 
 let activeUtterance = null;
 
+const QUIET_SPEECH_BASE_MS = 350;
+const QUIET_SPEECH_CHARACTER_MS = 50;
+const QUIET_SPEECH_PAUSE_MS = 250;
+const QUIET_SPEECH_LETTER_MS = 950;
+
+function quietSpeechMs(text, rate) {
+  const words = text.trim();
+  const pauses = (words.slice(0, -1).match(/[,.!?;:]/g) || []).length;
+  const ms = words.length === 1
+    ? QUIET_SPEECH_LETTER_MS
+    : QUIET_SPEECH_BASE_MS + words.length * QUIET_SPEECH_CHARACTER_MS + pauses * QUIET_SPEECH_PAUSE_MS;
+  return ms / (rate || 1);
+}
+
+function createQuietVoice() {
+  let waiting = [];
+  let saying = null;
+  let timer = null;
+
+  function hear(utterance, type) {
+    const event = new Event(type);
+    event.quiet = true;
+    utterance.dispatchEvent(event);
+  }
+
+  function sayNext() {
+    timer = null;
+    saying = waiting.shift() || null;
+    if (!saying) return;
+    const utterance = saying;
+    const heardFor = utterance.__startedAt ? performance.now() - utterance.__startedAt : 0;
+    if (!utterance.__startedAt) {
+      utterance.__startedAt = performance.now();
+      hear(utterance, 'start');
+    }
+    timer = setTimeout(function() {
+      saying = null;
+      timer = null;
+      hear(utterance, 'end');
+      if (!saying && timer == null) sayNext();
+    }, Math.max(0, quietSpeechMs(utterance.text, utterance.rate) - heardFor));
+  }
+
+  return {
+    speak: function(utterance) {
+      waiting.push(utterance);
+      if (!saying && timer == null) timer = setTimeout(sayNext, 0);
+    },
+    cancel: function() {
+      clearTimeout(timer);
+      timer = null;
+      const dropped = (saying ? [saying] : []).concat(waiting);
+      saying = null;
+      waiting = [];
+      setTimeout(function() {
+        dropped.forEach(function(utterance) { hear(utterance, 'error'); });
+      }, 0);
+    }
+  };
+}
+
+const QUIET_VOICE = createQuietVoice();
+let spokenAloud = [];
+
+function voiceNow() {
+  const synth = window.speechSynthesis;
+  return synth && !document.hidden && SOUND_SWITCH.isOn() ? synth : QUIET_VOICE;
+}
+
+function askToBeHeard() {
+  return Boolean(window.speechSynthesis) && !document.hidden && SOUND_SWITCH.mayPlay();
+}
+
+function forgetSpoken(utterance) {
+  spokenAloud = spokenAloud.filter(function(u) { return u !== utterance; });
+}
+
+function onSaid(utterance, type, fn) {
+  utterance.addEventListener(type, function(event) {
+    if (Boolean(event.quiet) === Boolean(utterance.__quiet)) fn(event);
+  });
+}
+
+function handToVoice(utterance) {
+  const voice = voiceNow();
+  utterance.__quiet = voice === QUIET_VOICE;
+  if (!utterance.__quiet) {
+    spokenAloud.push(utterance);
+    onSaid(utterance, 'start', function() { utterance.__startedAt = performance.now(); });
+    onSaid(utterance, 'end', function() { forgetSpoken(utterance); });
+    onSaid(utterance, 'error', function() { forgetSpoken(utterance); });
+    if (voice.paused) voice.resume();
+  }
+  voice.speak(utterance);
+}
+
+function stopVoices() {
+  spokenAloud = [];
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  QUIET_VOICE.cancel();
+}
+
+function quietenSpeech() {
+  const live = spokenAloud;
+  spokenAloud = [];
+  if (live.length === 0) return;
+  live.forEach(function(utterance) { utterance.__quiet = true; });
+  window.speechSynthesis.cancel();
+  live.forEach(function(utterance) { QUIET_VOICE.speak(utterance); });
+}
+
 // Voices can load asynchronously on first use; speaking before they're ready
 // drops the utterance silently. Run `go` now if voices are present, otherwise
 // once `voiceschanged` fires (one-shot).
@@ -126,17 +237,11 @@ let speechGeneration = 0;
 
 function speakText(text, options = {}) {
   const { rate = 0.9, queue = false } = options;
-  const synth = window.speechSynthesis;
-  if (!synth) return null;
-  // Don't talk to an empty room: timers (chase re-prompts, idle hint nudges)
-  // keep firing while the tab/app is backgrounded, and speaking there is just
-  // disruptive noise and wasted cycles.
-  if (document.hidden) return null;
-  if (!SOUND_SWITCH.mayPlay()) return null;
+  const heard = askToBeHeard();
   const ahead = queue && activeUtterance && !activeUtterance.__settled ? activeUtterance : null;
   if (!queue) {
     if (activeUtterance && activeUtterance.text === text) return null;
-    if (activeUtterance) synth.cancel();
+    if (activeUtterance) stopVoices();
     speechGeneration += 1;
   }
   const generation = speechGeneration;
@@ -151,12 +256,13 @@ function speakText(text, options = {}) {
     if (utterance.__settled) return;
     utterance.__settled = true;
     if (dropWatch) { clearTimeout(dropWatch); dropWatch = null; }
+    forgetSpoken(utterance);
     if (activeUtterance === utterance) activeUtterance = null;
     utterance.__onSettle.forEach(function(fn) { fn(); });
   }
-  utterance.addEventListener('end', release);
-  utterance.addEventListener('error', release);
-  utterance.addEventListener('start', function() {
+  onSaid(utterance, 'end', release);
+  onSaid(utterance, 'error', release);
+  onSaid(utterance, 'start', function() {
     started = true;
     if (dropWatch) { clearTimeout(dropWatch); dropWatch = null; }
   });
@@ -170,8 +276,7 @@ function speakText(text, options = {}) {
 
   function go() {
     if (generation !== speechGeneration) return;
-    if (synth.paused) synth.resume();
-    synth.speak(utterance);
+    handToVoice(utterance);
     if (ahead && !ahead.__settled && ahead.__onSettle) ahead.__onSettle.push(armDropWatch);
     else armDropWatch();
   }
@@ -179,7 +284,8 @@ function speakText(text, options = {}) {
   activeUtterance = utterance;
   whenSpeechUnlocked(function() {
     if (generation !== speechGeneration) return;
-    whenVoicesReady(synth, function() { go(); });
+    if (heard) whenVoicesReady(window.speechSynthesis, go);
+    else go();
   }, queue);
   return utterance;
 }
@@ -187,7 +293,7 @@ function speakText(text, options = {}) {
 function cancelSpeech() {
   speechGeneration += 1;
   if (!activeUtterance) return;
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  stopVoices();
   activeUtterance = null;
 }
 
@@ -200,10 +306,8 @@ function cancelSpeech() {
 // cancelled it owns the screen from then on.
 function speakSequence(parts, options = {}) {
   const { rates = [], onPart, onEnd } = options;
-  const synth = window.speechSynthesis;
-  if (!synth || parts.length === 0) return;
-  if (document.hidden) return;
-  if (!SOUND_SWITCH.mayPlay()) return;
+  if (parts.length === 0) return;
+  const heard = askToBeHeard();
   cancelSpeech();
 
   const utterances = parts.map(function(part, i) {
@@ -215,7 +319,7 @@ function speakSequence(parts, options = {}) {
 
   if (onPart) {
     utterances.forEach(function(u, i) {
-      u.addEventListener('start', function() {
+      onSaid(u, 'start', function() {
         if (activeUtterance === first) onPart(i);
       });
     });
@@ -224,35 +328,39 @@ function speakSequence(parts, options = {}) {
   let dropWatch = null;
   function release() {
     if (dropWatch) { clearTimeout(dropWatch); dropWatch = null; }
+    utterances.forEach(forgetSpoken);
     if (activeUtterance === first) {
       activeUtterance = null;
       if (onEnd) onEnd();
     }
   }
   const last = utterances[utterances.length - 1];
-  last.addEventListener('end', release);
-  last.addEventListener('error', release);
-  first.addEventListener('start', function() {
+  onSaid(last, 'end', release);
+  onSaid(last, 'error', release);
+  onSaid(first, 'start', function() {
     if (dropWatch) { clearTimeout(dropWatch); dropWatch = null; }
   });
 
   function go() {
-    if (synth.paused) synth.resume();
-    utterances.forEach(function(u) { synth.speak(u); });
+    utterances.forEach(handToVoice);
     dropWatch = setTimeout(release, SPEECH_START_TIMEOUT_MS);
   }
 
   activeUtterance = first;
   whenSpeechUnlocked(function() {
     if (activeUtterance !== first) return;
-    whenVoicesReady(synth, function() {
+    if (!heard) {
+      go();
+      return;
+    }
+    whenVoicesReady(window.speechSynthesis, function() {
       if (activeUtterance === first) go();
     });
   });
 }
 
 document.addEventListener('visibilitychange', function() {
-  if (document.hidden) cancelSpeech();
+  if (document.hidden) quietenSpeech();
 });
-window.addEventListener('pagehide', cancelSpeech);
-SOUND_SWITCH.onSilence(cancelSpeech);
+window.addEventListener('pagehide', quietenSpeech);
+SOUND_SWITCH.onSilence(quietenSpeech);

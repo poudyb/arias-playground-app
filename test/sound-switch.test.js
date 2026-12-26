@@ -55,9 +55,11 @@ test('sound stays on when storage cannot be read', () => {
 test('speech and every Web Audio sound ask the sound switch first', () => {
   const speech = fs.readFileSync(path.join(ROOT, 'shared', 'speech.js'), 'utf8');
   const feedback = fs.readFileSync(path.join(ROOT, 'shared', 'feedback.js'), 'utf8');
-  [functionBody(speech, 'speakText'), functionBody(speech, 'speakSequence'), functionBody(feedback, 'whenRunning')].forEach(function (body) {
-    assert.match(body, /if \(!SOUND_SWITCH\.mayPlay\(\)\) return/);
-  });
+  assert.match(functionBody(feedback, 'whenRunning'), /if \(!SOUND_SWITCH\.mayPlay\(\)\) return/);
+  assert.match(functionBody(speech, 'voiceNow'), /SOUND_SWITCH\.isOn\(\)/);
+  const handsOver = Array.from(speech.matchAll(/([\w.]+)\.speak\(/g), function (match) { return match[1]; });
+  assert.deepStrictEqual(handsOver, ['voice', 'QUIET_VOICE']);
+  assert.match(functionBody(speech, 'handToVoice'), /const voice = voiceNow\(\);[\s\S]*voice\.speak\(utterance\)/);
 });
 
 test('no page or script makes a sound except through speech.js and feedback.js', () => {
