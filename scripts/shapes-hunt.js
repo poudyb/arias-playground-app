@@ -212,7 +212,7 @@ function renderHunt() {
   const layout = scene[huntLayout];
   const view = HUNT_LAYOUTS[huntLayout];
   const night = huntNight.matches;
-  huntStageEl.innerHTML = (layout.paint ? '<canvas class="hunt-paint" aria-hidden="true"></canvas>' : '') +
+  huntStageEl.innerHTML = (layout.garden ? '<canvas class="hunt-paint" aria-hidden="true"></canvas>' : '') +
     '<svg class="hunt-scene" xmlns="' + HUNT_SVG + '" viewBox="0 0 ' + view.w + ' ' + view.h + '" preserveAspectRatio="xMidYMid meet">' +
     '<defs>' + HUNT_DEFS + '</defs>' + (layout.backdrop || '') +
     '<g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' + (layout.decor || '') + '</g>' +
@@ -238,7 +238,7 @@ function paintHuntBackdrop() {
   canvas.height = Math.round(h * ratio);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * scale * left, ratio * scale * top);
-  huntScene()[huntLayout].paint(ctx, { left: -left, top: -top, right: view.w + left, bottom: view.h + top, w: view.w, h: view.h }, huntNight.matches ? 1 : 0);
+  paintGarden(ctx, { left: -left, top: -top, right: view.w + left, bottom: view.h + top }, huntNight.matches ? 1 : 0, huntScene()[huntLayout].garden);
 }
 
 function renderHuntRings() {

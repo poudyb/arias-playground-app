@@ -254,6 +254,9 @@ body.chase-active {
     touch-action: none;
     cursor: pointer;
   }
+.sort-paint {
+    pointer-events: none;
+  }
 .hunt-view {
     display: flex;
     flex-direction: column;

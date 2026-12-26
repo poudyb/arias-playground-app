@@ -151,6 +151,12 @@ atEverySize(function (test) {
     }
     expect(await page.evaluate(function () { return sortBlocks.every(function (b) { return b.seated; }); })).toBe(true);
     expect(await page.evaluate(function () {
+      return sortBlocks.every(function (b) {
+        const box = boundsOf(sortBlockOutline(b));
+        return box.top + box.h / 2 > sortBoard.holes[b.hole].y + sortUnit * 0.3;
+      });
+    }), 'each block dropped down into the box, below its hole').toBe(true);
+    expect(await page.evaluate(function () {
       return played.filter(function (name) { return name === 'playClunk'; }).length;
     })).toBe(count);
     expect(await page.evaluate(function () {
@@ -178,9 +184,16 @@ atEverySize(function (test) {
     await page.clock.runFor(150);
     expect(await page.evaluate(function (from) { return heard.slice(from); }, heardBefore), 'a woken block says its name when poked').toEqual([poked.say]);
     expect(await page.evaluate(function () { return sortBlocks[sortBlocks.length - 1].alive.happy > 0; })).toBe(true);
+    expect(await page.evaluate(function () { return sortAlive.lid; }), 'the box stands open while they play').toBe(1);
     await proof('sort-alive');
-    await playUntil(page, function () { return sortBlocks.some(function (b) { return b.alive && b.alive.fall > 0; }); }, 6000);
-    await proof('sort-alive-leaving');
+    await playUntil(page, function () { return sortBlocks.some(function (b) { return b.alive && b.alive.back > 0; }); }, 6000);
+    await proof('sort-alive-going-back');
+    await playUntil(page, function () { return sortAlive && sortAlive.gone; }, 4000);
+    expect(await page.evaluate(function () { return sortBlocks.every(function (b) { return b.seated; }); }), 'every block hopped back into the box before the lid shut').toBe(true);
+    expect(await page.evaluate(function () {
+      return played.filter(function (name) { return name === 'playClunk'; }).length;
+    }), 'the lid shuts with a clunk').toBe(count + 1);
+    await proof('sort-box-shut');
     await playUntil(page, function () { return !sortBoard.done && sortBlocks.every(function (b) { return !b.seated && !b.alive && b.wait <= 0; }); }, 4000);
   });
 

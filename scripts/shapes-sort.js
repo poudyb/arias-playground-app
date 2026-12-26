@@ -1,11 +1,22 @@
 const sortViewEl = document.getElementById('view-sort');
 const sortCanvasEl = document.getElementById('sort-canvas');
+const sortPaintEl = document.getElementById('sort-paint');
 
 const SORT_LADDER_KEY = 'ariaShapeSortLadder';
 const SORT_PITCH_X = 1.62;
 const SORT_PITCH_Y = 1.58;
 const SORT_LID_MARGIN = 0.4;
-const SORT_FACE = 0.46;
+const SORT_FACE = 0.82;
+const SORT_LID_ROOM = 0.42;
+const SORT_LID_EDGE = 0.13;
+const SORT_BODY_INSET = 0.06;
+const SORT_BODY_TAPER = 0.04;
+const SORT_RIM = 0.11;
+const SORT_BLOCK_DEPTH = 0.13;
+const SORT_DROP_DEPTH = 0.42;
+const SORT_DROP_SHRINK = 0.2;
+const SORT_DEEP = '#2b190d';
+const SORT_HOME_ROOM = 64;
 const SORT_TRAY_PITCH = 1.5;
 const SORT_TRAY_APART = 0.6;
 const SORT_GAP = 0.35;
@@ -13,9 +24,8 @@ const SORT_GAP_PX = 16;
 const SORT_TAP_SLACK_PX = 9;
 const SORT_TOUCH_LIFT_PX = 34;
 const SORT_GRAB_PX = 22;
-const SORT_SINK_SECONDS = 0.24;
+const SORT_SINK_SECONDS = 0.36;
 const SORT_BUMP_SECONDS = 0.5;
-const SORT_SEATED_SCALE = 0.94;
 const SORT_JUMP_SECONDS = 0.6;
 const SORT_JUMP_GAP = 0.14;
 const SORT_DANCE_GAP = 0.2;
@@ -23,7 +33,14 @@ const SORT_LEAP_SECONDS = 0.42;
 const SORT_ALIVE_LINGER = 2.6;
 const SORT_POKE_MORE = 2.5;
 const SORT_ALIVE_MOST = 15;
-const SORT_LEAVE_GAP = 0.07;
+const SORT_LID_SWING = 1.75;
+const SORT_LID_OPEN_SECONDS = 0.7;
+const SORT_LID_CLOSE_SECONDS = 0.34;
+const SORT_OUT_OF_BOX = 0.3;
+const SORT_BACK_SECONDS = 0.5;
+const SORT_BACK_GAP = 0.16;
+const SORT_ARC_CEILING = 1.05;
+const SORT_DEAL_AFTER_CLOSE_MS = 450;
 const SORT_NIGHT_SHADE = '#1a1440';
 
 let sortBoard = null;
@@ -39,7 +56,7 @@ let sortLastTried = null;
 let sortAlive = null;
 let sortAliveSound = null;
 
-const sortNight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+const sortNight = window.matchMedia('(prefers-color-scheme: dark)');
 
 const sortLadder = createLadderProgression({
   storageKey: SORT_LADDER_KEY,
@@ -184,7 +201,7 @@ function sortFit(w, h, split, trayRows, share) {
   const boxH = (h - pad * 2) * share;
   const trayH = h - pad * 2 - boxH;
   const cols = Math.max.apply(null, split);
-  const uBox = Math.min((w - pad * 2) / (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2), boxH / (split.length * SORT_PITCH_Y + SORT_LID_MARGIN + SORT_FACE));
+  const uBox = Math.min((w - pad * 2) / (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2), boxH / (split.length * SORT_PITCH_Y + SORT_LID_MARGIN + SORT_FACE + SORT_LID_ROOM));
   const trayCols = Math.ceil(n / trayRows);
   const uTray = Math.min(
     (w - pad * 2) / (trayCols * SORT_TRAY_PITCH + 0.3),
@@ -214,8 +231,8 @@ function layoutSort(w, h) {
   const lidH = (best.split.length * SORT_PITCH_Y + SORT_LID_MARGIN) * u;
   const gap = Math.max(SORT_GAP_PX, u * SORT_GAP);
   const trayH = Math.min(best.trayH - gap, (best.trayRows * 1.45 + 0.5) * u);
-  const used = lidH + SORT_FACE * u + gap + trayH;
-  const boxTop = Math.max(best.pad, (h - used) / 2);
+  const used = SORT_LID_ROOM * u + lidH + SORT_FACE * u + gap + trayH;
+  const boxTop = Math.max(best.pad, (h - used) / 2) + SORT_LID_ROOM * u;
   sortBox = { x: w / 2 - lidW / 2, y: boxTop, w: lidW, h: lidH, face: SORT_FACE * u };
   let at = 0;
   best.split.forEach(function(count, row) {
@@ -258,6 +275,7 @@ function layoutSort(w, h) {
     block.y = to.y;
   });
   if (SEASON.restOn) SEASON.restOn(sortCanvasEl, { x: sortBox.x, y: sortBox.y, w: sortBox.w, h: sortBox.h + sortBox.face }, u * 0.22);
+  paintSortBackdrop(w, h);
 }
 
 function sortRestingSpot(block) {
@@ -279,48 +297,156 @@ function sortHoleOutline(hole, grow) {
   return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) { return [hole.x + p[0], hole.y + p[1]]; });
 }
 
+function sortFall(sink) {
+  const drop = sink / 0.85;
+  return sink < 0.85 ? drop * drop : 1 - Math.sin((sink - 0.85) / 0.15 * Math.PI) * 0.08;
+}
+
 function sortBlockOutline(block) {
   const size = sortBlockSize(block.kind);
-  const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05) * (1 - (1 - SORT_SEATED_SCALE) * block.sink);
+  const fall = sortFall(block.sink);
+  const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05) * (1 - SORT_DROP_SHRINK * fall);
   const wobble = Math.sin(block.shake * 22) * block.shake * 9;
   const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06;
   const leap = block.alive ? block.alive.leap * sortUnit * 0.5 : 0;
-  const y = block.y - block.lift * 8 - block.hop * 12 - leap + block.sink * sortUnit * 0.05;
+  const y = block.y - block.lift * 8 - block.hop * 12 - leap + fall * SORT_DROP_DEPTH * sortUnit;
   return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) { return [x + p[0], y + p[1]]; });
 }
 
-function drawSortTray(ctx) {
-  const night = sortNight.matches;
-  ctx.fillStyle = night ? 'rgba(40, 30, 60, 0.82)' : 'rgba(255, 255, 255, 0.78)';
-  drawRounded(ctx, sortTray.x, sortTray.y, sortTray.w, sortTray.h, 26);
-  ctx.fill();
-  ctx.strokeStyle = night ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.85)';
-  ctx.lineWidth = 4;
-  ctx.stroke();
+function paintSortBackdrop(w, h) {
+  const ratio = window.devicePixelRatio || 1;
+  sortPaintEl.width = Math.round(w * ratio);
+  sortPaintEl.height = Math.round(h * ratio);
+  const ctx = sortPaintEl.getContext('2d');
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const u = sortUnit;
+  const b = sortBox;
+  const bottom = b.y + b.h + b.face;
+  const horizon = b.y + b.h * 0.42;
+  const side = b.x;
+  const homeScale = Math.max(0.8, Math.min(1.6, side / 110));
+  const besideBox = [-1, 1].map(function(way) { return w / 2 + way * (b.w / 2 + side * 0.5); });
+  const besideMat = [-1, 1].map(function(way) { return w / 2 + way * (sortTray.w / 2 + u * 0.75); });
+  paintGarden(ctx, { left: 0, top: 0, right: w, bottom: h }, sortNight.matches ? 1 : 0, {
+    horizon: horizon,
+    front: bottom - u * 0.3,
+    clouds: [[w * 0.1, horizon * 0.45, u * 0.34], [w * 0.88, horizon * 0.3, u * 0.28]],
+    tree: side >= SORT_HOME_ROOM ? [besideBox[0], horizon + u * 0.15, homeScale] : null,
+    house: side >= SORT_HOME_ROOM ? [besideBox[1], horizon + u * 0.25, homeScale * 0.9] : null,
+    path: null,
+    tufts: [[besideBox[0] + u * 0.3, bottom + u * 0.2], [besideBox[1] - u * 0.4, bottom + u * 0.1], [besideMat[0], h - u * 0.6], [besideMat[1], sortTray.y + u * 0.6]],
+    flowers: [[besideBox[0] - u * 0.2, bottom + u * 0.35], [besideBox[1] + u * 0.25, bottom + u * 0.3], [besideMat[0] + u * 0.15, sortTray.y + u * 0.5], [besideMat[1] - u * 0.1, h - u * 0.4]],
+    blanket: [sortTray.x - u * 0.1, sortTray.y, sortTray.x + sortTray.w + u * 0.1]
+  });
+}
+
+function redressSort() {
+  if (!sortBoard) return;
+  const size = sortStage.size();
+  paintSortBackdrop(size.w, size.h);
+  sortStage.wake();
 }
 
 function sortWood(color) {
   return sortNight.matches ? mixHexColors(color, SORT_NIGHT_SHADE, 0.3) : color;
 }
 
-function drawSortLid(ctx) {
+function sortLidAngle(lid) {
+  const back = lid - 1;
+  return SORT_LID_SWING * (1 + 2.2 * back * back * back + 1.2 * back * back);
+}
+
+function traceSortBody() {
+  const u = sortUnit;
+  const b = sortBox;
+  const top = b.y + b.h;
+  const bottom = b.y + b.h + b.face;
+  const left = b.x + SORT_BODY_INSET * u;
+  const right = b.x + b.w - SORT_BODY_INSET * u;
+  const taper = SORT_BODY_TAPER * u;
+  const r = u * 0.14;
+  return function(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(left, top);
+    ctx.lineTo(right, top);
+    ctx.lineTo(right - taper, bottom - r);
+    ctx.quadraticCurveTo(right - taper, bottom, right - taper - r, bottom);
+    ctx.lineTo(left + taper + r, bottom);
+    ctx.quadraticCurveTo(left + taper, bottom, left + taper, bottom - r);
+    ctx.closePath();
+  };
+}
+
+function drawSortBody(ctx) {
   const u = sortUnit;
   const b = sortBox;
   const r = u * 0.22;
-  ctx.fillStyle = 'rgba(60, 30, 10, 0.22)';
-  drawRounded(ctx, b.x + u * 0.06, b.y + u * 0.14, b.w, b.h + b.face, r);
+  const top = b.y + b.h;
+  const edge = SORT_LID_EDGE * u;
+  const bottom = b.y + b.h + b.face;
+  const left = b.x + SORT_BODY_INSET * u;
+  const right = b.x + b.w - SORT_BODY_INSET * u;
+  ctx.save();
+  ctx.translate(b.x + b.w / 2, bottom);
+  ctx.scale(b.w * 0.58, u * 0.22);
+  const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  shade.addColorStop(0, 'rgba(30, 50, 20, 0.36)');
+  shade.addColorStop(1, 'rgba(30, 50, 20, 0)');
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  ctx.arc(0, 0, 1, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 
-  const front = ctx.createLinearGradient(0, b.y + b.h - r, 0, b.y + b.h + b.face);
-  front.addColorStop(0, sortWood('#c47a35'));
-  front.addColorStop(1, sortWood('#a35f24'));
+  const body = traceSortBody();
+  body(ctx);
+  const front = ctx.createLinearGradient(0, top, 0, bottom);
+  front.addColorStop(0, sortWood('#c98340'));
+  front.addColorStop(1, sortWood('#a5622a'));
   ctx.fillStyle = front;
-  drawRounded(ctx, b.x, b.y + b.h - r, b.w, b.face + r, r);
   ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const ends = ctx.createLinearGradient(left, 0, right, 0);
+  ends.addColorStop(0, 'rgba(60, 25, 5, 0.34)');
+  ends.addColorStop(0.09, 'rgba(60, 25, 5, 0)');
+  ends.addColorStop(0.91, 'rgba(60, 25, 5, 0)');
+  ends.addColorStop(1, 'rgba(60, 25, 5, 0.34)');
+  ctx.fillStyle = ends;
+  ctx.fillRect(left, top, right - left, bottom - top);
+  ctx.strokeStyle = 'rgba(110, 55, 15, 0.32)';
+  ctx.lineWidth = Math.max(1.5, u * 0.025);
+  ctx.beginPath();
+  [1, 2].forEach(function(i) {
+    const y = top + edge + (bottom - top - edge) * i / 3;
+    ctx.moveTo(left, y);
+    ctx.lineTo(right, y);
+  });
+  ctx.stroke();
+  const under = ctx.createLinearGradient(0, top + edge, 0, top + edge + u * 0.18);
+  under.addColorStop(0, 'rgba(50, 20, 0, 0.38)');
+  under.addColorStop(1, 'rgba(50, 20, 0, 0)');
+  ctx.fillStyle = under;
+  ctx.fillRect(left, top + edge, right - left, u * 0.18);
+  ctx.restore();
+  body(ctx);
   ctx.strokeStyle = sortWood('#7a4419');
   ctx.lineWidth = Math.max(2, u * 0.03);
   ctx.stroke();
 
+  const band = ctx.createLinearGradient(0, top, 0, top + edge);
+  band.addColorStop(0, sortWood('#dc9b53'));
+  band.addColorStop(1, sortWood('#b26e30'));
+  ctx.fillStyle = band;
+  drawRounded(ctx, b.x, top - r, b.w, edge + r, r);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function paintSortLidTop(ctx) {
+  const u = sortUnit;
+  const b = sortBox;
+  const r = u * 0.22;
   const top = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
   top.addColorStop(0, sortWood('#f7cd84'));
   top.addColorStop(1, sortWood('#e9ac5c'));
@@ -350,6 +476,278 @@ function drawSortLid(ctx) {
   ctx.lineWidth = Math.max(2, u * 0.03);
   drawRounded(ctx, b.x, b.y, b.w, b.h, r);
   ctx.stroke();
+}
+
+function drawSortLidFace(ctx, lid) {
+  const b = sortBox;
+  const turn = Math.cos(sortLidAngle(lid));
+  if (lid > 0 && turn <= 0) return;
+  ctx.save();
+  if (lid > 0) {
+    ctx.translate(0, b.y);
+    ctx.scale(1, turn);
+    ctx.translate(0, -b.y);
+  }
+  paintSortLidTop(ctx);
+  sortBoard.holes.forEach(function(hole, i) { drawSortHole(ctx, hole, sortBlocks[i]); });
+  if (lid === 0) {
+    sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
+    sortBoard.holes.forEach(function(hole) { drawSortHoleGlow(ctx, hole); });
+  }
+  ctx.restore();
+}
+
+function drawSortLidUnder(ctx, rise) {
+  const u = sortUnit;
+  const b = sortBox;
+  ctx.save();
+  ctx.translate(0, b.y);
+  ctx.scale(1, -rise);
+  ctx.translate(0, -b.y);
+  ctx.fillStyle = sortWood('#d39a57');
+  drawRounded(ctx, b.x, b.y, b.w, b.h, u * 0.22);
+  ctx.fill();
+  ctx.strokeStyle = sortWood('#8a4f1e');
+  ctx.lineWidth = Math.max(2, u * 0.03);
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = '#000000';
+  sortBoard.holes.forEach(function(hole) {
+    tracePolygon(ctx, sortHoleOutline(hole));
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function clipSortInside(ctx) {
+  const rim = SORT_RIM * sortUnit;
+  ctx.beginPath();
+  ctx.rect(sortBox.x + rim, -sortBox.h, sortBox.w - rim * 2, sortBox.y + sortBox.h * 2 - rim);
+  ctx.clip();
+}
+
+function drawSortInside(ctx, lid) {
+  const u = sortUnit;
+  const b = sortBox;
+  const r = u * 0.22;
+  const rim = SORT_RIM * u;
+  const turn = Math.cos(sortLidAngle(lid));
+  if (turn < 0) drawSortLidUnder(ctx, -turn);
+  const inner = { left: b.x + rim, top: b.y + rim, right: b.x + b.w - rim, bottom: b.y + b.h - rim };
+  const floor = { left: inner.left + u * 0.26, top: inner.top + u * 0.5, right: inner.right - u * 0.26, bottom: inner.bottom };
+  ctx.save();
+  drawRounded(ctx, inner.left, inner.top, inner.right - inner.left, inner.bottom - inner.top, r * 0.6);
+  ctx.clip();
+  const ground = ctx.createLinearGradient(0, floor.top, 0, floor.bottom);
+  ground.addColorStop(0, sortWood('#7b4720'));
+  ground.addColorStop(1, sortWood('#93582a'));
+  ctx.fillStyle = ground;
+  ctx.fillRect(inner.left, inner.top, inner.right - inner.left, inner.bottom - inner.top);
+  const wall = ctx.createLinearGradient(0, inner.top, 0, floor.top);
+  wall.addColorStop(0, sortWood('#d39a57'));
+  wall.addColorStop(1, sortWood('#b47439'));
+  ctx.fillStyle = wall;
+  tracePolygon(ctx, [[inner.left, inner.top], [inner.right, inner.top], [floor.right, floor.top], [floor.left, floor.top]]);
+  ctx.fill();
+  ctx.fillStyle = sortWood('#9c5f2c');
+  tracePolygon(ctx, [[inner.left, inner.top], [floor.left, floor.top], [floor.left, floor.bottom], [inner.left, inner.bottom]]);
+  ctx.fill();
+  tracePolygon(ctx, [[inner.right, inner.top], [floor.right, floor.top], [floor.right, floor.bottom], [inner.right, inner.bottom]]);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60, 28, 8, 0.35)';
+  ctx.lineWidth = Math.max(1.5, u * 0.022);
+  ctx.beginPath();
+  ctx.moveTo(inner.left, inner.top);
+  ctx.lineTo(floor.left, floor.top);
+  ctx.lineTo(floor.right, floor.top);
+  ctx.lineTo(inner.right, inner.top);
+  ctx.moveTo(floor.left, floor.top);
+  ctx.lineTo(floor.left, floor.bottom);
+  ctx.moveTo(floor.right, floor.top);
+  ctx.lineTo(floor.right, floor.bottom);
+  ctx.stroke();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, r);
+  ctx.roundRect(b.x + rim, b.y + rim, b.w - rim * 2, b.h - rim * 2, r * 0.6);
+  ctx.fillStyle = sortWood('#f2c681');
+  ctx.fill('evenodd');
+  ctx.strokeStyle = sortWood('#8a4f1e');
+  ctx.lineWidth = Math.max(2, u * 0.03);
+  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(70, 35, 10, 0.6)';
+  drawRounded(ctx, b.x + rim, b.y + rim, b.w - rim * 2, b.h - rim * 2, r * 0.6);
+  ctx.stroke();
+  sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
+}
+
+function paintSortBlockSide(ctx, points, color) {
+  const d = SORT_BLOCK_DEPTH * sortUnit;
+  ctx.fillStyle = color;
+  points.forEach(function(a, i) {
+    const b = points[(i + 1) % points.length];
+    tracePolygon(ctx, [a, b, [b[0], b[1] + d], [a[0], a[1] + d]]);
+    ctx.fill();
+  });
+}
+
+function drawSortBlock(ctx, block) {
+  const u = sortUnit;
+  const points = sortBlockOutline(block);
+  if (block.sink > 0) {
+    const fall = sortFall(block.sink);
+    ctx.save();
+    if (sortAlive && sortAlive.lid > 0) clipSortInside(ctx);
+    else {
+      tracePolygon(ctx, sortHoleOutline(sortBoard.holes[block.hole]));
+      ctx.clip();
+    }
+    paintSortBlockSide(ctx, points, mixHexColors(block.color, SORT_DEEP, 0.38 + fall * 0.3));
+    paintBlock(ctx, points, mixHexColors(block.color, SORT_DEEP, fall * 0.45), u);
+    ctx.restore();
+    return;
+  }
+  const drop = SORT_BLOCK_DEPTH * u + 3 + block.lift * 15 + block.hop * 10;
+  ctx.fillStyle = 'rgba(40, 30, 20, ' + (0.22 - block.lift * 0.07) + ')';
+  ctx.lineJoin = 'round';
+  tracePolygon(ctx, points.map(function(q) { return [q[0] + drop * 0.35, q[1] + drop]; }));
+  ctx.fill();
+  if (block.glow > 0) {
+    ctx.strokeStyle = 'rgba(255, 235, 59, ' + Math.min(1, block.glow) + ')';
+    ctx.lineWidth = u * 0.2;
+    tracePolygon(ctx, points);
+    ctx.stroke();
+  }
+  paintSortBlockSide(ctx, points, mixHexColors(block.color, SORT_DEEP, 0.38));
+  paintBlock(ctx, points, block.color, u);
+  drawSortEyes(ctx, block, points);
+  drawSortHat(ctx, block, points);
+}
+
+function drawSortFrame(ctx, w, h, dt) {
+  if (!sortBoard) return false;
+  const busy = stepSort(dt);
+  const lifted = sortBlocks.filter(function(block) { return block.sink === 0; });
+  lifted.sort(function(a, b) { return a.lift - b.lift; });
+  const lid = sortAlive ? sortAlive.lid : 0;
+  ctx.save();
+  if (sortWiggle > 0) {
+    const cx = sortBox.x + sortBox.w / 2;
+    const cy = sortBox.y + sortBox.h + sortBox.face;
+    ctx.translate(cx, cy - Math.abs(Math.sin(sortWiggle * 9)) * sortWiggle * sortUnit * 0.18);
+    ctx.rotate(Math.sin(sortWiggle * 24) * sortWiggle * 0.05);
+    ctx.translate(-cx, -cy);
+  }
+  drawSortBody(ctx);
+  if (lid > 0) drawSortInside(ctx, lid);
+  drawSortLidFace(ctx, lid);
+  ctx.restore();
+  lifted.forEach(function(block) { if (block.wait <= 0) drawSortBlock(ctx, block); });
+  return busy;
+}
+
+function stepSortAlive(dt) {
+  const alive = sortAlive;
+  alive.age += dt;
+  if (alive.closing) {
+    alive.lid = Math.max(0, alive.lid - dt / SORT_LID_CLOSE_SECONDS);
+    if (alive.lid === 0 && !alive.gone) {
+      alive.gone = true;
+      audio.playClunk();
+      sortWiggle = 0.6;
+      sortLater(SORT_DEAL_AFTER_CLOSE_MS, dealSort);
+    }
+  } else {
+    alive.lid = Math.min(1, alive.lid + dt / SORT_LID_OPEN_SECONDS);
+  }
+  if (!alive.leaving && alive.age >= Math.min(alive.until, SORT_ALIVE_MOST)) {
+    alive.leaving = true;
+    sortBlocks.forEach(function(block) { block.alive.backIn = block.alive.slot * SORT_BACK_GAP + 0.001; });
+  }
+  sortBlocks.forEach(function(block) { stepSortAliveBlock(block, dt); });
+  if (alive.leaving && !alive.closing && sortBlocks.every(function(block) { return block.seated; })) alive.closing = true;
+}
+
+function sortArc(block, from, to, p) {
+  const peak = Math.max(SORT_ARC_CEILING * sortUnit, Math.min(from.y, to.y) - sortUnit * 1.1);
+  const bend = 2 * peak - (from.y + to.y) / 2;
+  block.x = from.x + (to.x - from.x) * p;
+  block.y = (1 - p) * (1 - p) * from.y + 2 * p * (1 - p) * bend + p * p * to.y;
+}
+
+function stepSortAliveBlock(block, dt) {
+  const a = block.alive;
+  const hole = sortBoard.holes[block.hole];
+  a.age += dt;
+  if (a.jumpIn > 0) {
+    a.jumpIn -= dt;
+    if (a.jumpIn > 0) return;
+    block.seated = false;
+    a.from = { x: block.x, y: block.y };
+    sortAliveSay('pop');
+  }
+  if (a.jump < 1) {
+    a.jump = Math.min(1, a.jump + dt / SORT_JUMP_SECONDS);
+    const p = a.jump;
+    sortArc(block, a.from, block.home, p);
+    block.sink = Math.max(0, 1 - p / SORT_OUT_OF_BOX);
+    block.angle = block.turnTo * (1 - p);
+    if (p === 1) block.hopping = 1;
+    return;
+  }
+  if (block.seated) return;
+  a.eyes = Math.min(1, a.eyes + dt / 0.35);
+  a.happy = Math.max(0, a.happy - dt);
+  a.blink = Math.max(0, a.blink - dt);
+  a.blinkIn -= dt;
+  if (a.blinkIn <= 0) {
+    a.blink = 0.16;
+    a.blinkIn = 1.4 + Math.random() * 2.4;
+  }
+  if (a.leapT > 0) {
+    a.leapT = Math.max(0, a.leapT - dt / SORT_LEAP_SECONDS);
+    a.leap = Math.sin(a.leapT * Math.PI);
+  }
+  if (!a.danced && sortAlive.age >= a.danceAt) {
+    a.danced = true;
+    a.leapT = 1;
+    audio.playPluck(a.slot);
+  }
+  if (block.hopping > 0) {
+    block.hopping = Math.max(0, block.hopping - dt / 0.38);
+    block.hop = Math.sin(block.hopping * Math.PI);
+  }
+  if (!sortAlive.leaving) return;
+  if (a.backIn > 0) {
+    a.backIn -= dt;
+    if (a.backIn > 0) return;
+    a.from = { x: block.x, y: block.y };
+    a.happy = 2;
+    sortAliveSay('pop');
+  }
+  a.back = Math.min(1, a.back + dt / SORT_BACK_SECONDS);
+  const p = a.back;
+  sortArc(block, a.from, hole, p);
+  block.sink = Math.max(0, (p - (1 - SORT_OUT_OF_BOX)) / SORT_OUT_OF_BOX);
+  block.angle = block.turnTo * p;
+  if (p === 1) block.seated = true;
+}
+
+function wakeSortBlocks() {
+  const n = sortBlocks.length;
+  const out = SORT_LID_OPEN_SECONDS * 0.7;
+  const landed = out + (n - 1) * SORT_JUMP_GAP + SORT_JUMP_SECONDS + 0.45;
+  sortAlive = { age: 0, lid: 0, closing: false, until: landed + n * SORT_DANCE_GAP + SORT_ALIVE_LINGER, leaving: false, gone: false };
+  sortAliveSay('boing');
+  sortBoard.trayOrder.forEach(function(holeIndex, slot) {
+    sortBlocks[holeIndex].alive = {
+      slot: slot, age: 0, phase: Math.random() * 6, jumpIn: out + slot * SORT_JUMP_GAP + 0.001, jump: 0, from: null,
+      eyes: 0, happy: 0, blink: 0, blinkIn: 1 + Math.random() * 2.4, leap: 0, leapT: 0,
+      danceAt: landed + slot * SORT_DANCE_GAP, danced: false, backIn: 0, back: 0
+    };
+  });
+  sortStage.wake();
 }
 
 function drawSortHole(ctx, hole, block) {
@@ -399,36 +797,6 @@ function drawSortHoleGlow(ctx, hole) {
   ctx.stroke();
 }
 
-function drawSortBlock(ctx, block) {
-  const u = sortUnit;
-  const points = sortBlockOutline(block);
-  if (block.sink > 0) {
-    ctx.save();
-    tracePolygon(ctx, sortHoleOutline(sortBoard.holes[block.hole]));
-    ctx.clip();
-    paintBlock(ctx, points, block.color, u);
-    tracePolygon(ctx, points);
-    ctx.fillStyle = 'rgba(30, 12, 0, ' + block.sink * 0.24 + ')';
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-  const drop = 3 + block.lift * 15 + block.hop * 10;
-  ctx.fillStyle = 'rgba(20, 40, 60, ' + (0.24 - block.lift * 0.07) + ')';
-  ctx.lineJoin = 'round';
-  tracePolygon(ctx, points.map(function(q) { return [q[0] + drop * 0.45, q[1] + drop]; }));
-  ctx.fill();
-  if (block.glow > 0) {
-    ctx.strokeStyle = 'rgba(255, 235, 59, ' + Math.min(1, block.glow) + ')';
-    ctx.lineWidth = u * 0.2;
-    tracePolygon(ctx, points);
-    ctx.stroke();
-  }
-  paintBlock(ctx, points, block.color, u);
-  drawSortEyes(ctx, block, points);
-  drawSortHat(ctx, block, points);
-}
-
 function drawSortHat(ctx, block, points) {
   if (!SEASON.hat || !block.alive || block.alive.eyes <= 0) return;
   const box = boundsOf(points);
@@ -458,29 +826,6 @@ function drawSortEyes(ctx, block, points) {
     paintAliveEye(ctx, r, open, look);
     ctx.restore();
   });
-}
-
-function drawSortFrame(ctx, w, h, dt) {
-  if (!sortBoard) return false;
-  const busy = stepSort(dt);
-  const lifted = sortBlocks.filter(function(block) { return block.sink === 0; });
-  lifted.sort(function(a, b) { return a.lift - b.lift; });
-  drawSortTray(ctx);
-  ctx.save();
-  if (sortWiggle > 0) {
-    const cx = sortBox.x + sortBox.w / 2;
-    const cy = sortBox.y + sortBox.h;
-    ctx.translate(cx, cy - Math.abs(Math.sin(sortWiggle * 9)) * sortWiggle * sortUnit * 0.18);
-    ctx.rotate(Math.sin(sortWiggle * 24) * sortWiggle * 0.05);
-    ctx.translate(-cx, -cy);
-  }
-  drawSortLid(ctx);
-  sortBoard.holes.forEach(function(hole, i) { drawSortHole(ctx, hole, sortBlocks[i]); });
-  sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
-  sortBoard.holes.forEach(function(hole) { drawSortHoleGlow(ctx, hole); });
-  ctx.restore();
-  lifted.forEach(function(block) { if (block.wait <= 0) drawSortBlock(ctx, block); });
-  return busy;
 }
 
 function stepSort(dt) {
@@ -533,89 +878,6 @@ function stepSort(dt) {
     if ((block.lift > 0.01 && !block.seated) || block.shake > 0 || block.glow > 0 || block.hop > 0.01) busy = true;
   });
   return busy;
-}
-
-function stepSortAlive(dt) {
-  sortAlive.age += dt;
-  if (!sortAlive.leaving && sortAlive.age >= Math.min(sortAlive.until, SORT_ALIVE_MOST)) {
-    sortAlive.leaving = true;
-    sortBlocks.forEach(function(block) { block.alive.leaveIn = block.alive.slot * SORT_LEAVE_GAP; });
-  }
-  sortBlocks.forEach(function(block) { stepSortAliveBlock(block, dt); });
-  const size = sortStage.size();
-  if (sortAlive.leaving && !sortAlive.gone && sortBlocks.every(function(block) { return block.y > size.h + sortUnit * 1.5; })) {
-    sortAlive.gone = true;
-    sortLater(0, dealSort);
-  }
-}
-
-function stepSortAliveBlock(block, dt) {
-  const a = block.alive;
-  a.age += dt;
-  if (a.jumpIn > 0) {
-    a.jumpIn -= dt;
-    if (a.jumpIn > 0) return;
-    block.seated = false;
-    block.sink = 0;
-    a.from = { x: block.x, y: block.y };
-    sortAliveSay('pop');
-  }
-  if (a.jump < 1) {
-    a.jump = Math.min(1, a.jump + dt / SORT_JUMP_SECONDS);
-    const p = a.jump;
-    const peak = Math.min(a.from.y, block.home.y) - sortUnit * 1.1;
-    const bend = 2 * peak - (a.from.y + block.home.y) / 2;
-    block.x = a.from.x + (block.home.x - a.from.x) * p;
-    block.y = (1 - p) * (1 - p) * a.from.y + 2 * p * (1 - p) * bend + p * p * block.home.y;
-    block.angle = block.turnTo * (1 - p);
-    if (p === 1) block.hopping = 1;
-    return;
-  }
-  a.eyes = Math.min(1, a.eyes + dt / 0.35);
-  a.happy = Math.max(0, a.happy - dt);
-  a.blink = Math.max(0, a.blink - dt);
-  a.blinkIn -= dt;
-  if (a.blinkIn <= 0) {
-    a.blink = 0.16;
-    a.blinkIn = 1.4 + Math.random() * 2.4;
-  }
-  if (a.leapT > 0) {
-    a.leapT = Math.max(0, a.leapT - dt / SORT_LEAP_SECONDS);
-    a.leap = Math.sin(a.leapT * Math.PI);
-  }
-  if (!a.danced && sortAlive.age >= a.danceAt) {
-    a.danced = true;
-    a.leapT = 1;
-    audio.playPluck(a.slot);
-  }
-  if (block.hopping > 0) {
-    block.hopping = Math.max(0, block.hopping - dt / 0.38);
-    block.hop = Math.sin(block.hopping * Math.PI);
-  }
-  if (!sortAlive.leaving) return;
-  if (a.leaveIn > 0) {
-    a.leaveIn -= dt;
-    if (a.leaveIn > 0) return;
-    a.fall = -sortUnit * 5;
-    a.happy = 2;
-    return;
-  }
-  a.fall += sortUnit * 32 * dt;
-  block.y += a.fall * dt;
-}
-
-function wakeSortBlocks() {
-  const n = sortBlocks.length;
-  const landed = (n - 1) * SORT_JUMP_GAP + SORT_JUMP_SECONDS + 0.45;
-  sortAlive = { age: 0, until: landed + n * SORT_DANCE_GAP + SORT_ALIVE_LINGER, leaving: false, gone: false };
-  sortBoard.trayOrder.forEach(function(holeIndex, slot) {
-    sortBlocks[holeIndex].alive = {
-      slot: slot, age: 0, phase: Math.random() * 6, jumpIn: slot * SORT_JUMP_GAP + 0.001, jump: 0, from: null,
-      eyes: 0, happy: 0, blink: 0, blinkIn: 1 + Math.random() * 2.4, leap: 0, leapT: 0,
-      danceAt: landed + slot * SORT_DANCE_GAP, danced: false, leaveIn: 0, fall: 0
-    };
-  });
-  sortStage.wake();
 }
 
 function sortAliveSay(name) {
@@ -813,3 +1075,5 @@ sortCanvasEl.addEventListener('pointerdown', onSortDown);
 window.addEventListener('pointermove', onSortMove);
 window.addEventListener('pointerup', onSortUp);
 window.addEventListener('pointercancel', onSortUp);
+if (sortNight.addEventListener) sortNight.addEventListener('change', redressSort);
+else sortNight.addListener(redressSort);
