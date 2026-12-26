@@ -28,6 +28,7 @@ document.addEventListener('visibilitychange', function() {
   if (document.hidden) suspendAllAudio();
 });
 window.addEventListener('pagehide', suspendAllAudio);
+SOUND_SWITCH.onSilence(suspendAllAudio);
 
 // iOS puts a bare AudioContext in the "ambient" audio session, which the
 // iPad's silent mode mutes while the spoken prompts (system speech) carry on
@@ -70,13 +71,20 @@ function createAudioFeedback() {
   // frozen clock plays the sound late and clipped once the context wakes, so
   // notes are laid down only once it is actually running.
   function whenRunning(schedule) {
+    if (!SOUND_SWITCH.mayPlay()) return false;
     const ctx = ensureAudioCtx();
     const resumed = resumeAudioCtx(ctx);
-    if (!resumed) {
-      if (ctx.state === 'running') schedule(ctx);
-      return;
-    }
-    resumed.then(function() { schedule(ctx); }, function() {});
+    if (resumed) resumed.then(function() { schedule(ctx); }, function() {});
+    else if (ctx.state === 'running') schedule(ctx);
+    return true;
+  }
+
+  function decode(data) {
+    const ctx = ensureAudioCtx();
+    return new Promise(function(resolve, reject) {
+      const decoding = ctx.decodeAudioData(data, resolve, reject);
+      if (decoding && typeof decoding.then === 'function') decoding.then(resolve, reject);
+    });
   }
 
   // A shake of sleigh bells over the top of a happy sound, at Christmas.
@@ -314,7 +322,7 @@ function createAudioFeedback() {
   }
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
-  return { getAudioCtx, whenRunning, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playPluck };
+  return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playPluck };
 }
 
 function setupInteractionUnlock(callbacks = []) {

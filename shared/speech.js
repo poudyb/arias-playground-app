@@ -132,6 +132,7 @@ function speakText(text, options = {}) {
   // keep firing while the tab/app is backgrounded, and speaking there is just
   // disruptive noise and wasted cycles.
   if (document.hidden) return null;
+  if (!SOUND_SWITCH.mayPlay()) return null;
   const ahead = queue && activeUtterance && !activeUtterance.__settled ? activeUtterance : null;
   if (!queue) {
     if (activeUtterance && activeUtterance.text === text) return null;
@@ -202,6 +203,7 @@ function speakSequence(parts, options = {}) {
   const synth = window.speechSynthesis;
   if (!synth || parts.length === 0) return;
   if (document.hidden) return;
+  if (!SOUND_SWITCH.mayPlay()) return;
   cancelSpeech();
 
   const utterances = parts.map(function(part, i) {
@@ -253,3 +255,4 @@ document.addEventListener('visibilitychange', function() {
   if (document.hidden) cancelSpeech();
 });
 window.addEventListener('pagehide', cancelSpeech);
+SOUND_SWITCH.onSilence(cancelSpeech);

@@ -76,19 +76,11 @@ const session = createTimedSession({
   renderSummary
 });
 
-function decodeBuffer(ctx, arrayBuffer) {
-  return new Promise(function(resolve, reject) {
-    const ret = ctx.decodeAudioData(arrayBuffer, resolve, reject);
-    if (ret && typeof ret.then === 'function') ret.then(resolve, reject);
-  });
-}
-
 function loadAnimalSounds() {
-  const ctx = audio.getAudioCtx();
   ANIMALS.forEach(function(item, index) {
     fetch('assets/animals/sounds/' + item.key + '.m4a')
       .then(function(r) { return r.arrayBuffer(); })
-      .then(function(buf) { return decodeBuffer(ctx, buf); })
+      .then(function(buf) { return audio.decode(buf); })
       .then(function(decoded) {
         audioBuffers[index] = decoded;
         if (pendingAnimalIndex === index) playAnimalSound(index);
@@ -122,19 +114,22 @@ function playAnimalSound(animalIndex) {
   stopAnimalSound();
   cancelSpeech();
 
-  const ctx = audio.getAudioCtx();
-  const source = ctx.createBufferSource();
-  source.buffer = buffer;
-  source.connect(ctx.destination);
-  source.onended = function() {
-    if (currentSource === source) {
-      currentSource = null;
-      playingAnimalIndex = -1;
-    }
-  };
-  currentSource = source;
   playingAnimalIndex = animalIndex;
-  source.start(0);
+  const playing = audio.whenRunning(function(ctx) {
+    if (playingAnimalIndex !== animalIndex) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.onended = function() {
+      if (currentSource === source) {
+        currentSource = null;
+        playingAnimalIndex = -1;
+      }
+    };
+    currentSource = source;
+    source.start(0);
+  });
+  if (!playing) playingAnimalIndex = -1;
 }
 
 const audio = createAudioFeedback();

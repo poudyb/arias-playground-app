@@ -389,7 +389,7 @@ function setSlosh(speed) {
   if (!slosh) {
     if (speed <= 0) return;
     slosh = { gain: null };
-    audio.whenRunning(function(ctx) {
+    const sloshing = audio.whenRunning(function(ctx) {
       const noise = ctx.createBufferSource();
       noise.buffer = noiseBuffer(ctx);
       noise.loop = true;
@@ -407,8 +407,9 @@ function setSlosh(speed) {
       slosh.band = band;
       slosh.ctx = ctx;
     });
+    if (!sloshing) slosh = null;
   }
-  if (!slosh.gain) return;
+  if (!slosh || !slosh.gain) return;
   slosh.gain.gain.setTargetAtTime(Math.min(0.09, speed * 0.022), slosh.ctx.currentTime, 0.08);
   slosh.band.frequency.setTargetAtTime(280 + Math.min(speed, 5) * 90, slosh.ctx.currentTime, 0.1);
 }
