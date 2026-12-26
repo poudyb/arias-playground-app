@@ -6,14 +6,13 @@ const SORT_LADDER_KEY = 'ariaShapeSortLadder';
 const SORT_PITCH_X = 1.62;
 const SORT_PITCH_Y = 1.58;
 const SORT_LID_MARGIN = 0.4;
-const SORT_RECEDE_X = 0.3;
-const SORT_RECEDE_Y = 0.6;
-const SORT_TALL = 1.45;
+const SORT_SLANT_X = 0.26;
+const SORT_SLANT_Y = 0.9;
+const SORT_TALL = 1.1;
 const SORT_LID_THICK = 0.17;
 const SORT_LID_LIP = 0.06;
 const SORT_WALL = 0.13;
-const SORT_FLOOR = 0.08;
-const SORT_LAY_SHARE = 0.3;
+const SORT_DROP_DEPTH = 0.48;
 const SORT_BLOCK_DEPTH = 0.13;
 const SORT_DEEP = '#2b190d';
 const SORT_HOME_ROOM = 64;
@@ -33,7 +32,7 @@ const SORT_LEAP_SECONDS = 0.42;
 const SORT_ALIVE_LINGER = 2.6;
 const SORT_POKE_MORE = 2.5;
 const SORT_ALIVE_MOST = 15;
-const SORT_LID_SWING = 0.8;
+const SORT_LID_SWING = 0.9;
 const SORT_LID_OVERSHOOT = 1.06;
 const SORT_LID_OPEN_SECONDS = 0.7;
 const SORT_LID_CLOSE_SECONDS = 0.34;
@@ -200,7 +199,7 @@ function sortLidRise(depth, thick) {
   const angle = SORT_LID_SWING * SORT_LID_OVERSHOOT;
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  return Math.max(0, depth * (s - SORT_RECEDE_Y * c) + thick * (c + SORT_RECEDE_Y * s - 1));
+  return Math.max(0, depth * (SORT_SLANT_Y * s - c) + thick * (s + SORT_SLANT_Y * c - SORT_SLANT_Y));
 }
 
 function sortFit(w, h, split, trayRows, share) {
@@ -210,8 +209,8 @@ function sortFit(w, h, split, trayRows, share) {
   const trayH = h - pad * 2 - boxH;
   const cols = Math.max.apply(null, split);
   const deep = split.length * SORT_PITCH_Y + SORT_LID_MARGIN;
-  const across = cols * SORT_PITCH_X + SORT_LID_MARGIN * 2 + SORT_LID_LIP * 2 + SORT_RECEDE_X * (deep + SORT_LID_LIP);
-  const tall = sortLidRise(deep + SORT_LID_LIP, SORT_LID_THICK) + SORT_RECEDE_Y * deep + SORT_TALL;
+  const across = cols * SORT_PITCH_X + SORT_LID_MARGIN * 2 + SORT_LID_LIP + SORT_SLANT_X * SORT_TALL;
+  const tall = sortLidRise(deep + SORT_LID_LIP, SORT_LID_THICK) + deep + SORT_SLANT_Y * SORT_TALL;
   const uBox = Math.min((w - pad * 2) / across, boxH / tall);
   const trayCols = Math.ceil(n / trayRows);
   const uTray = Math.min(
@@ -245,14 +244,14 @@ function layoutSort(w, h) {
   const rise = sortLidRise(deep + lip, SORT_LID_THICK * u);
   const gap = Math.max(SORT_GAP_PX, u * SORT_GAP);
   const trayH = Math.min(best.trayH - gap, (best.trayRows * 1.45 + 0.5) * u);
-  const used = rise + SORT_RECEDE_Y * deep + tall + gap + trayH;
+  const used = rise + deep + SORT_SLANT_Y * tall + gap + trayH;
   const boxTop = Math.max(best.pad, (h - used) / 2) + rise;
-  const across = wide + lip * 2 + SORT_RECEDE_X * (deep + lip);
-  const left = w / 2 - across / 2 + lip * (1 + SORT_RECEDE_X);
+  const across = wide + lip + SORT_SLANT_X * tall;
+  const left = w / 2 - across / 2 + lip;
   sortBox = {
-    x: w / 2 - across / 2, y: boxTop, w: across, h: SORT_RECEDE_Y * deep + tall, rise: rise,
-    ox: left, oy: boxTop + SORT_RECEDE_Y * deep + tall, wide: wide, deep: deep, tall: tall,
-    lid: SORT_LID_THICK * u, lip: lip, wall: SORT_WALL * u, drop: tall - (SORT_FLOOR + SORT_BLOCK_DEPTH) * u
+    x: w / 2 - across / 2, y: boxTop, w: across, h: deep + SORT_SLANT_Y * tall, rise: rise,
+    ox: left, oy: boxTop + deep, bottom: boxTop + deep + SORT_SLANT_Y * tall, wide: wide, deep: deep, tall: tall,
+    lid: SORT_LID_THICK * u, lip: lip, wall: SORT_WALL * u, drop: SORT_DROP_DEPTH * u, floor: tall - (SORT_DROP_DEPTH + SORT_BLOCK_DEPTH) * u
   };
   let at = 0;
   best.split.forEach(function(count, row) {
@@ -267,7 +266,7 @@ function layoutSort(w, h) {
     at += count;
   });
 
-  const trayTop = sortBox.oy + gap;
+  const trayTop = sortBox.bottom + gap;
   const trayCols = Math.ceil(n / best.trayRows);
   const trayW = Math.min(w - best.pad * 2, (trayCols * SORT_TRAY_PITCH + 0.6) * u);
   sortTray = { x: w / 2 - trayW / 2, y: trayTop, w: trayW, h: trayH };
@@ -302,7 +301,8 @@ function layoutSort(w, h) {
 }
 
 function sortAt(x, y, z) {
-  return [sortBox.ox + x + SORT_RECEDE_X * z, sortBox.oy - y - SORT_RECEDE_Y * z];
+  const below = sortBox.tall - y;
+  return [sortBox.ox + x + SORT_SLANT_X * below, sortBox.oy - z + SORT_SLANT_Y * below];
 }
 
 function sortRestingSpot(block) {
@@ -321,9 +321,7 @@ function sortBlockSize(kind) {
 function sortHoleOutline(hole, grow) {
   const size = sortBlockSize(hole.kind);
   const u = sortUnit * SORT_HOLE_GROWTH * (grow || 1);
-  return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) {
-    return [hole.x + p[0] - SORT_RECEDE_X * p[1], hole.y + SORT_RECEDE_Y * p[1]];
-  });
+  return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) { return [hole.x + p[0], hole.y + p[1]]; });
 }
 
 function sortFall(sink) {
@@ -333,19 +331,13 @@ function sortFall(sink) {
 
 function sortBlockOutline(block) {
   const size = sortBlockSize(block.kind);
-  const fall = sortFall(block.sink);
-  const lay = Math.min(1, block.sink / SORT_LAY_SHARE);
-  const flat = lay * lay * (3 - 2 * lay);
-  const lean = SORT_RECEDE_X * flat;
-  const squash = 1 - (1 - SORT_RECEDE_Y) * flat;
+  const fall = sortFall(block.sink) * sortBox.drop;
   const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05);
   const wobble = Math.sin(block.shake * 22) * block.shake * 9;
-  const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06;
+  const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06 + fall * SORT_SLANT_X;
   const leap = block.alive ? block.alive.leap * sortUnit * 0.5 : 0;
-  const y = block.y - block.lift * 8 - block.hop * 12 - leap + fall * sortBox.drop;
-  return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) {
-    return [x + p[0] - lean * p[1], y + squash * p[1]];
-  });
+  const y = block.y - block.lift * 8 - block.hop * 12 - leap + fall * SORT_SLANT_Y;
+  return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) { return [x + p[0], y + p[1]]; });
 }
 
 function paintSortBackdrop(w, h) {
@@ -356,7 +348,7 @@ function paintSortBackdrop(w, h) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const u = sortUnit;
   const b = sortBox;
-  const bottom = b.oy;
+  const bottom = b.bottom;
   const horizon = b.y + Math.min(b.h - b.tall, b.tall) * 0.5;
   const side = b.x;
   const homeScale = Math.max(0.8, Math.min(1.6, side / 110));
@@ -392,13 +384,14 @@ function sortLidAngle(lid) {
 }
 
 function sortLidBehind(angle) {
-  return Math.sin(angle) > SORT_RECEDE_Y * Math.cos(angle);
+  return SORT_SLANT_Y * Math.sin(angle) > Math.cos(angle);
 }
 
 function sortLidAt(x, up, back, angle) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  return sortAt(x, sortBox.tall - sortBox.lid + up * c - back * s, sortBox.deep + back * c + up * s);
+  const y = sortBox.tall - sortBox.lid + up * c - back * s;
+  return [sortBox.ox + x + SORT_SLANT_X * (sortBox.lid - up), sortBox.oy - (sortBox.deep + back * c + up * s) + SORT_SLANT_Y * (sortBox.tall - y)];
 }
 
 function traceSortRounded(ctx, points, radii) {
@@ -426,7 +419,7 @@ function drawSortShadow(ctx) {
   const foot = sortAt(b.wide / 2, 0, b.deep / 2);
   ctx.save();
   ctx.translate(foot[0] + u * 0.3, foot[1] + u * 0.14);
-  ctx.scale((b.wide + SORT_RECEDE_X * b.deep) * 0.6, SORT_RECEDE_Y * b.deep * 0.5 + u * 0.34);
+  ctx.scale(b.wide * 0.6 + u * 0.2, b.deep * 0.5 + u * 0.3);
   const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
   shade.addColorStop(0, 'rgba(30, 50, 20, 0.4)');
   shade.addColorStop(0.7, 'rgba(30, 50, 20, 0.22)');
@@ -618,7 +611,7 @@ function drawSortInside(ctx) {
   const u = sortUnit;
   const b = sortBox;
   const top = b.tall - b.lid;
-  const low = SORT_FLOOR * u;
+  const low = b.floor;
   const near = b.wall;
   const far = b.deep - b.wall;
   const left = b.wall;
@@ -680,7 +673,7 @@ function paintSortBlockSide(ctx, points, color) {
   ctx.fillStyle = color;
   points.forEach(function(a, i) {
     const b = points[(i + 1) % points.length];
-    tracePolygon(ctx, [a, b, [b[0], b[1] + d], [a[0], a[1] + d]]);
+    tracePolygon(ctx, [a, b, [b[0] + d * SORT_SLANT_X, b[1] + d * SORT_SLANT_Y], [a[0] + d * SORT_SLANT_X, a[1] + d * SORT_SLANT_Y]]);
     ctx.fill();
   });
 }
@@ -693,7 +686,11 @@ function drawSortBlock(ctx, block) {
     ctx.save();
     if (sortAlive && sortAlive.lid > 0) clipSortInside(ctx);
     else {
-      tracePolygon(ctx, sortHoleOutline(sortBoard.holes[block.hole]));
+      const hole = sortHoleOutline(sortBoard.holes[block.hole]);
+      const reach = Math.min(fall * sortBox.drop, sortBox.lid);
+      tracePolygon(ctx, hole);
+      ctx.clip();
+      tracePolygon(ctx, hole.map(function(p) { return [p[0] + reach * SORT_SLANT_X, p[1] + reach * SORT_SLANT_Y]; }));
       ctx.clip();
     }
     paintSortBlockSide(ctx, points, mixHexColors(block.color, SORT_DEEP, 0.38 + fall * 0.3));
@@ -729,7 +726,7 @@ function drawSortFrame(ctx, w, h, dt) {
   ctx.save();
   if (sortWiggle > 0) {
     const cx = sortBox.x + sortBox.w / 2;
-    const cy = sortBox.oy;
+    const cy = sortBox.bottom;
     ctx.translate(cx, cy - Math.abs(Math.sin(sortWiggle * 9)) * sortWiggle * sortUnit * 0.18);
     ctx.rotate(Math.sin(sortWiggle * 24) * sortWiggle * 0.05);
     ctx.translate(-cx, -cy);
@@ -872,7 +869,7 @@ function drawSortHole(ctx, hole, block) {
   ctx.clip();
   ctx.fillStyle = sortSlope(ctx, [0, box.top], [0, box.top + sortBox.lid], ['#b07440', '#6e4325']);
   ctx.fill();
-  tracePolygon(ctx, points.map(function(p) { return [p[0], p[1] + sortBox.lid]; }));
+  tracePolygon(ctx, points.map(function(p) { return [p[0] + sortBox.lid * SORT_SLANT_X, p[1] + sortBox.lid * SORT_SLANT_Y]; }));
   ctx.fillStyle = SORT_DEEP;
   ctx.fill();
   const dusk = ctx.createLinearGradient(0, box.top + sortBox.lid, 0, box.top + sortBox.lid + u * 0.25);

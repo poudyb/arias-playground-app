@@ -157,10 +157,11 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return sortBlocks.every(function (b) { return b.seated; }); })).toBe(true);
     expect(await page.evaluate(function () {
       return sortBlocks.every(function (b) {
+        const block = boundsOf(sortBlockOutline(b));
         const hole = boundsOf(sortHoleOutline(sortBoard.holes[b.hole]));
-        return boundsOf(sortBlockOutline(b)).top > hole.top + hole.h;
+        return block.top > hole.top + sortUnit * 0.3 && block.top < hole.top + hole.h - sortUnit * 0.2;
       });
-    }), 'each block dropped through its hole and out of sight').toBe(true);
+    }), 'each block dropped down into the box and still shows in its hole').toBe(true);
     expect(await page.evaluate(function () {
       return played.filter(function (name) { return name === 'playClunk'; }).length;
     })).toBe(count);
