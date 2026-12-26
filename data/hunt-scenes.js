@@ -143,6 +143,30 @@ function huntTeddy() {
     '</g>';
 }
 
+function huntTentRug(w) {
+  const back = w / 2 - 34;
+  const front = w / 2;
+  const fringe = function(y, half, reach) {
+    let d = '';
+    for (let x = -half + 10; x <= half - 10; x += 14) d += 'M' + x + ' ' + y + ' v' + reach + ' ';
+    return d;
+  };
+  const band = function(from, to, color) {
+    const y0 = -34 + 64 * from;
+    const y1 = -34 + 64 * to;
+    const h0 = back + (front - back) * from;
+    const h1 = back + (front - back) * to;
+    return '<path d="M' + -h0 + ' ' + y0 + ' H' + h0 + ' L' + h1 + ' ' + y1 + ' H' + -h1 + ' Z" fill="' + color + '" stroke="none"/>';
+  };
+  const outline = 'M' + -back + ' -34 H' + back + ' L' + front + ' 30 H' + -front + ' Z';
+  return '<ellipse cy="32" rx="' + (front + 12) + '" ry="12" fill="' + HUNT_SHADE + '" opacity="0.2" stroke="none" filter="url(#hunt-soft)"/>' +
+    '<path d="' + fringe(-34, back, -9) + fringe(30, front, 10) + '" stroke="#efe0bf" stroke-width="3"/>' +
+    '<path d="' + outline + '" fill="#4f9d94" stroke="none"/>' +
+    band(0.16, 0.28, '#f3e5c8') + band(0.42, 0.58, '#f2c14e') + band(0.72, 0.84, '#f3e5c8') +
+    '<path d="M' + (-back + 6) + ' -30 H' + (back - 6) + '" stroke="#ffffff" stroke-width="2.5" opacity="0.35"/>' +
+    '<path d="' + outline + '" stroke="#2f6f68" stroke-width="3.5"/>';
+}
+
 function huntCounter(left, top, floorY) {
   const ink = '#5f8f86';
   let seams = '';
@@ -283,7 +307,8 @@ const HUNT_SCENES = [
         huntAt(1020, 470, huntToyShelf(270, 110)) +
         huntAt(1100, 360, huntPlant('#2e7d32'), 0.62) +
         huntAt(260, 490, huntSofa(HUNT_SOFA[0], HUNT_SOFA[1], HUNT_SOFA[2])) +
-        huntAt(350, 394, huntBunny('#9e9e9e')),
+        huntAt(350, 394, huntBunny('#9e9e9e')) +
+        huntAt(1050, 678, huntTentRug(300)),
       glow: huntLampGlow(494, 250)
     },
     tall: {
@@ -292,7 +317,8 @@ const HUNT_SCENES = [
         huntAt(620, 615, huntToyShelf(270, 115)) +
         huntAt(608, 500, huntPlant('#2e7d32'), 0.5) +
         huntAt(220, 650, huntSofa(HUNT_SOFA[0], HUNT_SOFA[1], HUNT_SOFA[2])) +
-        huntAt(300, 556, huntBunny('#9e9e9e'))
+        huntAt(300, 556, huntBunny('#9e9e9e')) +
+        huntAt(640, 958, huntTentRug(330))
     },
     things: [
       {
@@ -437,6 +463,11 @@ const HUNT_SCENES = [
         over: '<path d="M-22 -12 Q-24 -24 -12 -28" stroke="#ffffff" stroke-width="5" opacity="0.85"/>'
       },
       {
+        key: 'kite-magnet', name: 'kite', shape: 'diamond', size: [66, 92], on: [3, 4], wide: [115, 265], tall: [110, 445], fill: '#4fc3f7', act: 'flutter', shadow: ['wall'], ink: '#1f6f99',
+        under: '<path d="M0 46 C10 56 -8 66 4 78" stroke="#5d4037" stroke-width="2.5"/><path d="M-8 58 L0 62 L-8 66 Z M8 58 L0 62 L8 66 Z" fill="#ef5350" stroke="#b71c1c" stroke-width="2"/>',
+        over: '<path d="M0 -46 L33 0 L0 0 Z M0 0 L-33 0 L0 46 Z" fill="#fff176" stroke="none"/><path d="M0 -46 V46 M-33 0 H33" stroke-width="2.5"/>'
+      },
+      {
         key: 'pan', name: 'pan', shape: 'circle', size: [86, 86], on: [0, 1, 2, 3, 4], wide: [285, 130], tall: [285, 300], fill: '#546e7a', act: 'sizzle', ink: '#263238', shadow: ['wall'],
         under: '<path d="M0 -43 V-96" stroke="#263238" stroke-width="14"/><path d="M0 -43 V-96" stroke="#3e2723" stroke-width="8"/><path d="M-7 -110 Q0 -122 7 -110 L0 -100" stroke="#9e9e9e" stroke-width="3"/>',
         over:
@@ -492,11 +523,6 @@ const HUNT_SCENES = [
         behind: '<g transform="translate(0 42)">' + huntPlate(54) + '</g>',
         over: '<path d="M0 -22 L6 -8 L21 -8 L9 2 L13 17 L0 8 L-13 17 L-9 2 L-21 -8 L-6 -8 Z" fill="#fff3e0" stroke="none"/><path d="M-4 -4 l2 3 M5 4 l2 -3 M-2 8 l3 1" stroke="#ef5350" stroke-width="3.5"/>'
       },
-      {
-        key: 'diamond-cookie', name: 'cookie', shape: 'diamond', size: [66, 92], on: [3, 4], wide: [930, 556], tall: [700, 712], fill: '#e0a96d', act: 'hop', ink: '#9a6a3c',
-        behind: '<g transform="translate(0 48)">' + huntPlate(54) + '</g>',
-        over: '<path d="M0 -34 L24 0 L0 34 L-24 0 Z" fill="#f8a5c2" stroke-width="2.5"/><path d="M-6 -12 l3 3 M6 -2 l-2 4 M-4 10 l4 1 M3 20 l2 -3" stroke="#fffaf0" stroke-width="3.5"/>'
-      }
     ]
   },
   {
@@ -509,6 +535,7 @@ const HUNT_SCENES = [
         path: [[930, 318], [900, 400], [720, 470], [700, 720]],
         tufts: [[40, 470], [360, 450], [660, 520], [1150, 470], [20, 690], [560, 690]],
         flowers: [[60, 520], [120, 690], [390, 690], [585, 440], [1000, 455], [1175, 520], [1080, 510]],
+        fence: { y: 432, from: 320, step: 68, gap: [800, 950], beds: [[-30, 400], [985, 1240]] },
         blanket: [820, 545, 1180]
       }
     },
@@ -520,6 +547,7 @@ const HUNT_SCENES = [
         path: [[680, 420], [640, 500], [380, 560], [420, 1020]],
         tufts: [[30, 560], [320, 520], [760, 520], [40, 780], [330, 980], [770, 800]],
         flowers: [[40, 610], [320, 680], [760, 650], [30, 990], [250, 990], [770, 770], [440, 640]],
+        fence: { y: 505, from: 230, step: 68, gap: [580, 725], beds: [[-30, 480]] },
         blanket: [330, 830, 790]
       }
     },
@@ -546,12 +574,12 @@ const HUNT_SCENES = [
       },
       {
         key: 'star-balloon', name: 'balloon', shape: 'star', size: [104, 99], on: [1, 2, 3, 4], wide: [230, 257], tall: [140, 330], fill: '#fff176', act: 'float',
-        under: '<path d="M0 46 C-8 90 30 140 50 222" stroke="#8d8d8d" stroke-width="2.5"/>',
+        under: '<path d="M0 46 C-6 76 60 92 90 119 M83 116 Q90 120 97 116 M83 122 Q90 126 97 122" stroke="#8d8d8d" stroke-width="2.5"/>',
         over: '<path d="M-14 -4 Q-12 -14 -2 -16" stroke="#ffffff" stroke-width="5"/>'
       },
       {
         key: 'heart-balloon', name: 'balloon', shape: 'heart', size: [96, 88], on: [3, 4], wide: [350, 287], tall: [260, 360], fill: '#f06292', act: 'float',
-        under: '<path d="M0 44 C6 90 -40 130 -70 192" stroke="#8d8d8d" stroke-width="2.5"/>',
+        under: '<path d="M0 44 C4 62 -22 72 -30 89 M-37 86 Q-30 90 -23 86 M-37 92 Q-30 96 -23 92" stroke="#8d8d8d" stroke-width="2.5"/>',
         over: '<path d="M-28 -16 Q-30 -30 -18 -36" stroke="#ffffff" stroke-width="6" opacity="0.85"/>'
       },
       {
