@@ -10,6 +10,13 @@ const HUNT_NEXT_ASK_MS = 2400;
 const HUNT_CHEER_MS = 2200;
 const HUNT_NEXT_ROUND_MS = 3600;
 const HUNT_GLOW_MS = 1100;
+const HUNT_WAKE_MS = 650;
+const HUNT_NIGHT_SKY = '#1b2a5c';
+const HUNT_NIGHT_VEIL = '#140f33';
+const HUNT_MOON = '#fff3c4';
+const HUNT_WINDOW_MOON = [0.36, -0.37, 0.075];
+const HUNT_WINDOW_STARS = [[-0.4, -0.4], [-0.1, -0.42], [-0.36, -0.1], [0.1, -0.12], [0.42, -0.12], [0.14, -0.4]];
+const HUNT_PARTY_STEP_MS = 140;
 
 let huntRound = null;
 let huntLayout = null;
@@ -17,6 +24,9 @@ let huntLastScene = null;
 let huntSerial = 0;
 let huntTimers = [];
 let huntLocked = false;
+let huntAliveSound = null;
+const huntActTurns = {};
+const huntNight = window.matchMedia('(prefers-color-scheme: dark)');
 
 const huntLadder = createLadderProgression({
   storageKey: HUNT_LADDER_KEY,
@@ -50,6 +60,7 @@ function huntSaveRound() {
     asks: huntRound.asks,
     at: huntRound.at,
     found: huntRound.found,
+    woke: huntRound.woke,
     misses: huntRound.misses,
     hinted: huntRound.hinted
   });
@@ -77,7 +88,40 @@ function huntFindsAll() {
 }
 
 function huntThing(key) {
-  return huntScene().things.find(function(thing) { return thing.key === key; });
+  return huntLook(huntScene().things.find(function(thing) { return thing.key === key; }), huntNight.matches);
+}
+
+function huntLand() {
+  return SEASON.land ? SEASON.land[1] : HUNT_LAND;
+}
+
+function huntStarsSvg(left, top, w, h, count, r) {
+  let dots = '';
+  for (let i = 0; i < count; i++) {
+    dots += '<circle cx="' + (left + ((i * 0.618034 + 0.31) % 1) * w).toFixed(1) + '" cy="' + (top + ((i * 0.414214 + 0.17) % 1) * h).toFixed(1) +
+      '" r="' + (r * (0.7 + (i % 3) * 0.25)).toFixed(1) + '"/>';
+  }
+  return '<g class="hunt-stars" fill="#ffffff" stroke="none">' + dots + '</g>';
+}
+
+function huntViewSvg(thing, night) {
+  if (!thing.view) return '';
+  const w = thing.size[0];
+  const h = thing.size[1];
+  const land = huntLand();
+  const moon = [HUNT_WINDOW_MOON[0] * w, HUNT_WINDOW_MOON[1] * h, HUNT_WINDOW_MOON[2] * w];
+  const sky = night
+    ? '<rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" fill="' + HUNT_NIGHT_SKY + '"/>' +
+      '<path d="M' + moon[0] + ' ' + (moon[1] - moon[2]) + ' A' + moon[2] + ' ' + moon[2] + ' 0 0 0 ' + moon[0] + ' ' + (moon[1] + moon[2]) +
+      ' A' + moon[2] * 1.3 + ' ' + moon[2] * 1.3 + ' 0 0 1 ' + moon[0] + ' ' + (moon[1] - moon[2]) + ' Z" fill="' + HUNT_MOON + '"/>' +
+      '<g class="hunt-stars" fill="#ffffff">' + HUNT_WINDOW_STARS.map(function(star, i) {
+        return '<circle cx="' + star[0] * w + '" cy="' + star[1] * h + '" r="' + (2 + (i % 2) * 0.8) + '"/>';
+      }).join('') + '</g>'
+    : '';
+  const hill = '<path d="M' + -w / 2 + ' ' + h * 0.3 + ' Q' + -w * 0.18 + ' ' + h * 0.1 + ' ' + w * 0.08 + ' ' + h * 0.26 +
+    ' T' + w / 2 + ' ' + h * 0.18 + ' V' + h / 2 + ' H' + -w / 2 + ' Z" fill="' + (night ? mixHexColors(land, HUNT_NIGHT_SKY, 0.5) : land) + '"/>';
+  return '<clipPath id="hunt-view-' + thing.key + '"><path d="' + huntOutlinePath(thing) + '"/></clipPath>' +
+    '<g clip-path="url(#hunt-view-' + thing.key + ')" stroke="none">' + sky + hill + '</g>';
 }
 
 function huntOutlinePath(thing) {
@@ -90,31 +134,74 @@ function huntIconSvg(shape, fill) {
     '" fill="' + fill + '" stroke="#5d4037" stroke-width="6" stroke-linejoin="round"/></svg>';
 }
 
-function huntThingSvg(thing) {
+function huntEyesSvg(thing, fresh) {
+  if (thing.face === false) return '';
+  const w = thing.size[0];
+  const h = thing.size[1];
+  const small = Math.min(w, h);
+  const spot = thing.eyes || [0, HUNT_EYE_RISE[thing.shape] * h, small * 0.3];
+  const r = Math.max(7, Math.min(12, small * 0.1));
+  const eye = function(x) {
+    return '<g transform="translate(' + x + ' ' + spot[1] + ')"><g class="hunt-eye-pop"><g class="hunt-eye">' +
+      '<circle r="' + r + '" fill="#ffffff" stroke="' + ALIVE_EYE_INK + '" stroke-width="' + r * 0.22 + '"/>' +
+      '<circle cx="' + r * 0.22 + '" cy="' + -r * 0.08 + '" r="' + r * 0.58 + '" fill="' + ALIVE_EYE_INK + '" stroke="none"/>' +
+      '<circle cx="' + r * 0.02 + '" cy="' + -r * 0.32 + '" r="' + r * 0.21 + '" fill="#ffffff" stroke="none"/></g></g></g>';
+  };
+  return '<g class="hunt-eyes' + (fresh ? ' hunt-eyes--fresh' : '') + '" style="--hunt-blink-delay: ' + (-Math.random() * 4).toFixed(2) + 's">' +
+    eye(spot[0] - spot[2] / 2) + eye(spot[0] + spot[2] / 2) + '</g>';
+}
+
+function huntActExtrasSvg(thing) {
+  if (thing.act === 'shine') {
+    return '<clipPath id="hunt-clip-' + thing.key + '"><path d="' + huntOutlinePath(thing) + '"/></clipPath>' +
+      '<g clip-path="url(#hunt-clip-' + thing.key + ')"><rect class="hunt-glint" x="-24" y="' + -thing.size[1] + '" width="22" height="' + thing.size[1] * 2 +
+      '" fill="#ffffff" stroke="none" transform="rotate(24)"/></g>';
+  }
+  if (thing.act === 'ripple') {
+    return [0.5, 0.8].map(function(grow, i) {
+      return '<ellipse class="hunt-ripple hunt-ripple--' + i + '" rx="' + thing.size[0] * grow / 2 + '" ry="' + thing.size[1] * grow / 2 + '" stroke="#e1f5fe" stroke-width="4"/>';
+    }).join('');
+  }
+  return '';
+}
+
+function huntThingSvg(thing, fresh) {
   const at = thing[huntLayout];
-  return '<g class="hunt-thing" data-thing="' + thing.key + '" transform="translate(' + at[0] + ' ' + at[1] + ')">' +
-    (thing.under || '') + '<path class="hunt-thing__shape" d="' + huntOutlinePath(thing) + '" fill="' + thing.fill + '"/>' + (thing.over || '') + '</g>';
+  const awake = huntRound.woke.indexOf(thing.key) >= 0;
+  const found = huntRound.found.indexOf(thing.key) >= 0;
+  const pivot = thing.pivot || [0, -thing.size[1] / 2];
+  return '<g class="hunt-thing' + (awake ? ' hunt-thing--awake' : '') + '" data-thing="' + thing.key + '" data-act="' + thing.act +
+    '" transform="translate(' + at[0] + ' ' + at[1] + ')">' + (thing.behind || '') +
+    '<g class="hunt-body" style="--hunt-foot: ' + thing.size[1] / 2 + 'px; --hunt-hinge: ' + -thing.size[0] / 2 + 'px; --hunt-pivot-x: ' + pivot[0] + 'px; --hunt-pivot-y: ' + pivot[1] + 'px">' +
+    (thing.under || '') + '<path class="hunt-thing__shape" d="' + huntOutlinePath(thing) + '" fill="' + thing.fill + '"/>' +
+    huntViewSvg(thing, huntNight.matches) + (thing.over || '') +
+    huntActExtrasSvg(thing) + (awake ? huntEyesSvg(thing, fresh) : '') + (found ? huntTraceSvg(thing, fresh) : '') + '</g></g>';
 }
 
 function huntTraceSvg(thing, fresh) {
-  const at = thing[huntLayout];
   const d = huntOutlinePath(thing);
-  return '<g class="hunt-trace' + (fresh ? ' hunt-trace--fresh' : '') + '" data-trace="' + thing.key + '" transform="translate(' + at[0] + ' ' + at[1] + ')">' +
+  return '<g class="hunt-trace' + (fresh ? ' hunt-trace--fresh' : '') + '" data-trace="' + thing.key + '">' +
     '<path class="hunt-trace__halo" d="' + d + '" pathLength="1"/><path class="hunt-trace__line" d="' + d + '" pathLength="1"/></g>';
 }
 
 function renderHunt() {
   const scene = huntScene();
+  const layout = scene[huntLayout];
   const view = HUNT_LAYOUTS[huntLayout];
-  const things = huntThingsOn(scene, huntRound.rung);
+  const night = huntNight.matches;
+  const ink = '<g fill="none" stroke="' + HUNT_INK + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">';
   huntStageEl.innerHTML =
     '<svg class="hunt-scene" xmlns="' + HUNT_SVG + '" viewBox="0 0 ' + view.w + ' ' + view.h + '" preserveAspectRatio="xMidYMid meet">' +
     '<defs><filter id="hunt-glow-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>' +
-    scene[huntLayout].backdrop +
-    '<g fill="none" stroke="#5d4037" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">' +
-    scene[huntLayout].decor + things.map(huntThingSvg).join('') + '</g>' +
-    '<g class="hunt-traces">' + huntRound.found.map(function(key) { return huntTraceSvg(huntThing(key), false); }).join('') + '</g>' +
+    layout.backdrop + (night && layout.sky ? huntStarsSvg(0, 16, view.w, layout.sky - 60, 18, 3.6) : '') +
+    ink + layout.decor + '</g>' +
+    (night ? '<rect class="hunt-night" x="-3000" y="-3000" width="7200" height="7000" fill="' + HUNT_NIGHT_VEIL + '" opacity="0.42"/>' : '') +
+    ink + huntThingsOn(scene, huntRound.rung).map(function(thing) { return huntThingSvg(huntLook(thing, night), false); }).join('') + '</g>' +
     '</svg>';
+  const sky = huntStageEl.querySelector('.hunt-sky');
+  if (sky && night) sky.setAttribute('fill', HUNT_NIGHT_SKY);
+  const ground = huntStageEl.querySelector('.hunt-ground');
+  if (ground) ground.setAttribute('fill', huntLand());
   renderHuntRings();
 }
 
@@ -132,6 +219,10 @@ function renderHuntRings() {
       : '<span class="hunt-ring"></span>';
   }
   huntRingsEl.innerHTML = markup;
+}
+
+function redressHunt() {
+  if (huntRound && !huntViewEl.hidden) renderHunt();
 }
 
 function fitHuntLayout() {
@@ -180,7 +271,7 @@ function stopHunt() {
   huntTimers = [];
   huntHint.stop();
   huntWrongPause.stop();
-  if (huntRound && huntRound.done) huntRound = null;
+  if (huntRound?.done) huntRound = null;
 }
 
 function nextHuntAsk() {
@@ -206,8 +297,36 @@ function finishHuntRound() {
     audio.playFanfare();
     spawnConfetti({ count: 90, colors: RAINBOW_PALETTE, minDistance: 120, distanceJitter: 160 });
     speakText('What a great shape finder!', { rate: 0.9 });
+    huntRound.woke.forEach(function(key, i) {
+      huntLater(i * HUNT_PARTY_STEP_MS, function() { actHuntThing(key, false); });
+    });
     huntLater(HUNT_NEXT_ROUND_MS, dealHunt);
   });
+}
+
+function actHuntThing(key, withSound) {
+  const el = huntStageEl.querySelector('.hunt-thing[data-thing="' + key + '"]');
+  const act = HUNT_ACTS[huntThing(key).act];
+  const turn = (huntActTurns[key] || 0) + 1;
+  huntActTurns[key] = turn;
+  el.classList.remove('hunt-thing--acting');
+  el.getBoundingClientRect();
+  el.classList.add('hunt-thing--acting');
+  if (withSound) huntActSound(act.sound);
+  huntLater(act.ms, function() {
+    if (huntActTurns[key] === turn) el.classList.remove('hunt-thing--acting');
+  });
+}
+
+function huntActSound(name) {
+  huntAliveSound = huntAliveSound || createAliveSounds(audio);
+  huntAliveSound(name);
+}
+
+function wakeHuntThing(thing) {
+  if (huntRound.woke.indexOf(thing.key) < 0) huntRound.woke.push(thing.key);
+  huntStageEl.querySelector('.hunt-thing[data-thing="' + thing.key + '"]').outerHTML = huntThingSvg(thing, true);
+  huntLater(HUNT_WAKE_MS, function() { actHuntThing(thing.key, true); });
 }
 
 function huntConfettiAt(el) {
@@ -221,11 +340,11 @@ function huntConfettiAt(el) {
 
 function findHuntThing(thing, el) {
   huntRound.found.push(thing.key);
-  huntStageEl.querySelector('.hunt-traces').insertAdjacentHTML('beforeend', huntTraceSvg(thing, true));
+  huntConfettiAt(el);
+  wakeHuntThing(thing);
   renderHuntRings();
   speakText(huntFoundLine(thing), { rate: 0.9 });
   audio.playChime();
-  huntConfettiAt(el);
   session.mutateStats(function(stats) { stats.huntFinds += 1; });
   if (huntRound.found.length < huntNeeded(huntScene(), huntRound.rung, huntShape())) {
     huntSaveRound();
@@ -264,6 +383,7 @@ function onHuntTap(event) {
   }
   if (huntRound.found.indexOf(thing.key) >= 0) {
     speakText(huntFoundLine(thing), { rate: 0.9 });
+    actHuntThing(thing.key, true);
     huntHint.poke();
     return;
   }
@@ -297,3 +417,5 @@ huntReplayBtn.addEventListener('click', function() {
 });
 
 new ResizeObserver(fitHuntLayout).observe(huntStageEl);
+if (huntNight.addEventListener) huntNight.addEventListener('change', redressHunt);
+else huntNight.addListener(redressHunt);

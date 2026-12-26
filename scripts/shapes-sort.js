@@ -16,6 +16,15 @@ const SORT_GRAB_PX = 22;
 const SORT_SINK_SECONDS = 0.24;
 const SORT_BUMP_SECONDS = 0.5;
 const SORT_SEATED_SCALE = 0.94;
+const SORT_JUMP_SECONDS = 0.6;
+const SORT_JUMP_GAP = 0.14;
+const SORT_DANCE_GAP = 0.2;
+const SORT_LEAP_SECONDS = 0.42;
+const SORT_ALIVE_LINGER = 2.6;
+const SORT_POKE_MORE = 2.5;
+const SORT_ALIVE_MOST = 15;
+const SORT_LEAVE_GAP = 0.07;
+const SORT_NIGHT_SHADE = '#1a1440';
 
 let sortBoard = null;
 let sortBlocks = [];
@@ -27,6 +36,8 @@ let sortSerial = 0;
 let sortTimers = [];
 let sortWiggle = 0;
 let sortLastTried = null;
+let sortAlive = null;
+let sortAliveSound = null;
 
 const sortNight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 
@@ -83,7 +94,7 @@ function makeSortBlock(hole, index) {
     item: item, kind: hole.kind, hole: index, color: item.color,
     x: 0, y: 0, home: { x: 0, y: 0 }, angle: 0, turnTo: 0,
     lift: 0, tilt: 0, shake: 0, hop: 0, hopping: 0, glow: 0, wait: 0, pace: 13,
-    seated: false, sink: 0, sinking: false, bumpAt: null, bumpFor: 0
+    seated: false, sink: 0, sinking: false, bumpAt: null, bumpFor: 0, alive: null
   };
 }
 
@@ -106,6 +117,7 @@ function setUpSortBoard(dealt, seated) {
   });
   sortLastTried = null;
   sortWiggle = 0;
+  sortAlive = null;
 }
 
 function dealSort() {
@@ -156,13 +168,14 @@ function stopSort() {
   sortHint.stop();
   sortStage.stop();
   sortHeld = null;
+  sortAlive = null;
   sortBlocks.forEach(function(block) {
     if (block.sinking) settleSortBlock(block);
     block.bumpAt = null;
     block.bumpFor = 0;
     block.wait = 0;
   });
-  if (sortBoard && sortBoard.done) sortBoard = null;
+  if (sortBoard?.done) sortBoard = null;
 }
 
 function sortFit(w, h, split, trayRows, share) {
@@ -239,7 +252,7 @@ function layoutSort(w, h) {
     sortBlocks[holeIndex].home = slots[slot];
   });
   sortBlocks.forEach(function(block) {
-    if (block === (sortHeld && sortHeld.block) || block.wait > 0) return;
+    if (block === sortHeld?.block || block.wait > 0) return;
     const to = sortRestingSpot(block);
     block.x = to.x;
     block.y = to.y;
@@ -271,7 +284,8 @@ function sortBlockOutline(block) {
   const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05) * (1 - (1 - SORT_SEATED_SCALE) * block.sink);
   const wobble = Math.sin(block.shake * 22) * block.shake * 9;
   const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06;
-  const y = block.y - block.lift * 8 - block.hop * 12 + block.sink * sortUnit * 0.05;
+  const leap = block.alive ? block.alive.leap * sortUnit * 0.5 : 0;
+  const y = block.y - block.lift * 8 - block.hop * 12 - leap + block.sink * sortUnit * 0.05;
   return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) { return [x + p[0], y + p[1]]; });
 }
 
@@ -285,6 +299,10 @@ function drawSortTray(ctx) {
   ctx.stroke();
 }
 
+function sortWood(color) {
+  return sortNight.matches ? mixHexColors(color, SORT_NIGHT_SHADE, 0.3) : color;
+}
+
 function drawSortLid(ctx) {
   const u = sortUnit;
   const b = sortBox;
@@ -294,18 +312,18 @@ function drawSortLid(ctx) {
   ctx.fill();
 
   const front = ctx.createLinearGradient(0, b.y + b.h - r, 0, b.y + b.h + b.face);
-  front.addColorStop(0, '#c47a35');
-  front.addColorStop(1, '#a35f24');
+  front.addColorStop(0, sortWood('#c47a35'));
+  front.addColorStop(1, sortWood('#a35f24'));
   ctx.fillStyle = front;
   drawRounded(ctx, b.x, b.y + b.h - r, b.w, b.face + r, r);
   ctx.fill();
-  ctx.strokeStyle = '#7a4419';
+  ctx.strokeStyle = sortWood('#7a4419');
   ctx.lineWidth = Math.max(2, u * 0.03);
   ctx.stroke();
 
   const top = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-  top.addColorStop(0, '#f7cd84');
-  top.addColorStop(1, '#e9ac5c');
+  top.addColorStop(0, sortWood('#f7cd84'));
+  top.addColorStop(1, sortWood('#e9ac5c'));
   ctx.fillStyle = top;
   drawRounded(ctx, b.x, b.y, b.w, b.h, r);
   ctx.fill();
@@ -328,7 +346,7 @@ function drawSortLid(ctx) {
   ctx.moveTo(b.x + r, b.y + ctx.lineWidth / 2 + 1);
   ctx.lineTo(b.x + b.w - r, b.y + ctx.lineWidth / 2 + 1);
   ctx.stroke();
-  ctx.strokeStyle = '#8a4f1e';
+  ctx.strokeStyle = sortWood('#8a4f1e');
   ctx.lineWidth = Math.max(2, u * 0.03);
   drawRounded(ctx, b.x, b.y, b.w, b.h, r);
   ctx.stroke();
@@ -407,6 +425,39 @@ function drawSortBlock(ctx, block) {
     ctx.stroke();
   }
   paintBlock(ctx, points, block.color, u);
+  drawSortEyes(ctx, block, points);
+  drawSortHat(ctx, block, points);
+}
+
+function drawSortHat(ctx, block, points) {
+  if (!SEASON.hat || !block.alive || block.alive.eyes <= 0) return;
+  const box = boundsOf(points);
+  const s = sortUnit * 0.52 * block.alive.eyes;
+  ctx.save();
+  ctx.translate(box.left + box.w * 0.56, box.top + sortUnit * 0.07);
+  ctx.rotate(0.22);
+  ctx.scale(s, s);
+  SEASON.hat(ctx);
+  ctx.restore();
+}
+
+function drawSortEyes(ctx, block, points) {
+  const a = block.alive;
+  if (!a || a.eyes <= 0) return;
+  const u = sortUnit;
+  const size = sortBlockSize(block.kind);
+  const small = Math.min(size[0], size[1]) * u;
+  const middle = centroidOf(points);
+  const pop = a.eyes < 1 ? 1 + Math.sin(a.eyes * Math.PI) * 0.35 : 1;
+  const r = Math.min(u * 0.1, small * 0.12) * a.eyes * pop;
+  const open = a.happy > 0 ? 0 : a.blink > 0 ? 0.12 : 1;
+  const look = [Math.sin(a.age * 1.1 + a.phase) * r * 0.24, Math.sin(a.age * 0.7 + a.phase) * r * 0.14];
+  [-1, 1].forEach(function(side) {
+    ctx.save();
+    ctx.translate(middle[0] + side * small * 0.17, middle[1] - u * 0.05);
+    paintAliveEye(ctx, r, open, look);
+    ctx.restore();
+  });
 }
 
 function drawSortFrame(ctx, w, h, dt) {
@@ -435,6 +486,10 @@ function drawSortFrame(ctx, w, h, dt) {
 function stepSort(dt) {
   let busy = sortHeld != null || sortWiggle > 0;
   sortWiggle = Math.max(0, sortWiggle - dt / 0.8);
+  if (sortAlive) {
+    stepSortAlive(dt);
+    return true;
+  }
   sortBoard.holes.forEach(function(hole) {
     if (hole.glow > 0) busy = true;
     hole.glow = Math.max(0, hole.glow - dt * 0.8);
@@ -480,6 +535,111 @@ function stepSort(dt) {
   return busy;
 }
 
+function stepSortAlive(dt) {
+  sortAlive.age += dt;
+  if (!sortAlive.leaving && sortAlive.age >= Math.min(sortAlive.until, SORT_ALIVE_MOST)) {
+    sortAlive.leaving = true;
+    sortBlocks.forEach(function(block) { block.alive.leaveIn = block.alive.slot * SORT_LEAVE_GAP; });
+  }
+  sortBlocks.forEach(function(block) { stepSortAliveBlock(block, dt); });
+  const size = sortStage.size();
+  if (sortAlive.leaving && !sortAlive.gone && sortBlocks.every(function(block) { return block.y > size.h + sortUnit * 1.5; })) {
+    sortAlive.gone = true;
+    sortLater(0, dealSort);
+  }
+}
+
+function stepSortAliveBlock(block, dt) {
+  const a = block.alive;
+  a.age += dt;
+  if (a.jumpIn > 0) {
+    a.jumpIn -= dt;
+    if (a.jumpIn > 0) return;
+    block.seated = false;
+    block.sink = 0;
+    a.from = { x: block.x, y: block.y };
+    sortAliveSay('pop');
+  }
+  if (a.jump < 1) {
+    a.jump = Math.min(1, a.jump + dt / SORT_JUMP_SECONDS);
+    const p = a.jump;
+    const peak = Math.min(a.from.y, block.home.y) - sortUnit * 1.1;
+    const bend = 2 * peak - (a.from.y + block.home.y) / 2;
+    block.x = a.from.x + (block.home.x - a.from.x) * p;
+    block.y = (1 - p) * (1 - p) * a.from.y + 2 * p * (1 - p) * bend + p * p * block.home.y;
+    block.angle = block.turnTo * (1 - p);
+    if (p === 1) block.hopping = 1;
+    return;
+  }
+  a.eyes = Math.min(1, a.eyes + dt / 0.35);
+  a.happy = Math.max(0, a.happy - dt);
+  a.blink = Math.max(0, a.blink - dt);
+  a.blinkIn -= dt;
+  if (a.blinkIn <= 0) {
+    a.blink = 0.16;
+    a.blinkIn = 1.4 + Math.random() * 2.4;
+  }
+  if (a.leapT > 0) {
+    a.leapT = Math.max(0, a.leapT - dt / SORT_LEAP_SECONDS);
+    a.leap = Math.sin(a.leapT * Math.PI);
+  }
+  if (!a.danced && sortAlive.age >= a.danceAt) {
+    a.danced = true;
+    a.leapT = 1;
+    audio.playPluck(a.slot);
+  }
+  if (block.hopping > 0) {
+    block.hopping = Math.max(0, block.hopping - dt / 0.38);
+    block.hop = Math.sin(block.hopping * Math.PI);
+  }
+  if (!sortAlive.leaving) return;
+  if (a.leaveIn > 0) {
+    a.leaveIn -= dt;
+    if (a.leaveIn > 0) return;
+    a.fall = -sortUnit * 5;
+    a.happy = 2;
+    return;
+  }
+  a.fall += sortUnit * 32 * dt;
+  block.y += a.fall * dt;
+}
+
+function wakeSortBlocks() {
+  const n = sortBlocks.length;
+  const landed = (n - 1) * SORT_JUMP_GAP + SORT_JUMP_SECONDS + 0.45;
+  sortAlive = { age: 0, until: landed + n * SORT_DANCE_GAP + SORT_ALIVE_LINGER, leaving: false, gone: false };
+  sortBoard.trayOrder.forEach(function(holeIndex, slot) {
+    sortBlocks[holeIndex].alive = {
+      slot: slot, age: 0, phase: Math.random() * 6, jumpIn: slot * SORT_JUMP_GAP + 0.001, jump: 0, from: null,
+      eyes: 0, happy: 0, blink: 0, blinkIn: 1 + Math.random() * 2.4, leap: 0, leapT: 0,
+      danceAt: landed + slot * SORT_DANCE_GAP, danced: false, leaveIn: 0, fall: 0
+    };
+  });
+  sortStage.wake();
+}
+
+function sortAliveSay(name) {
+  sortAliveSound = sortAliveSound || createAliveSounds(audio);
+  sortAliveSound(name);
+}
+
+function sortAliveBlockAt(x, y) {
+  let best = null;
+  sortBlocks.forEach(function(block) {
+    if (!block.alive || block.alive.jump < 1) return;
+    const d = distanceToOutline(sortBlockOutline(block), x, y);
+    if (d < SORT_GRAB_PX && (!best || d < best.d)) best = { block: block, d: d };
+  });
+  return best?.block;
+}
+
+function pokeSortBlock(block) {
+  block.alive.leapT = 1;
+  block.alive.happy = 0.7;
+  speakText(block.item.say, { rate: 0.95 });
+  sortAlive.until = Math.max(sortAlive.until, sortAlive.age + SORT_POKE_MORE);
+}
+
 function sortToward(from, to, dt, pace) {
   return from + (to - from) * (1 - Math.exp(-dt * pace));
 }
@@ -491,11 +651,19 @@ function sortBlockAt(x, y) {
     const d = distanceToOutline(sortBlockOutline(block), x, y);
     if (d < SORT_GRAB_PX && (!best || d < best.d)) best = { block: block, d: d };
   });
-  return best && best.block;
+  return best?.block;
 }
 
 function onSortDown(event) {
-  if (session.isSessionEnded() || sortHeld || !sortBoard || sortBoard.done) return;
+  if (session.isSessionEnded() || sortHeld || !sortBoard) return;
+  if (sortBoard.done) {
+    if (!sortAlive || sortAlive.leaving) return;
+    event.preventDefault();
+    const at = sortStage.at(event);
+    const block = sortAliveBlockAt(at.x, at.y);
+    if (block) pokeSortBlock(block);
+    return;
+  }
   event.preventDefault();
   const at = sortStage.at(event);
   const block = sortBlockAt(at.x, at.y);
@@ -612,8 +780,8 @@ function celebrateSortBoard() {
     audio.playFanfare();
     sortCelebrate();
     speakText('You put them all in!', { rate: 0.9 });
+    wakeSortBlocks();
   });
-  sortLater(4300, dealSort);
 }
 
 function sortCelebrate() {

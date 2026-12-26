@@ -21,7 +21,9 @@ async function listen(page) {
       heard.push(text);
       return say(text, options);
     };
-    ['playBump', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime'].forEach(function (name) {
+    window.acted = [];
+    huntAliveSound = function (name) { acted.push(name); };
+    ['playBump', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime', 'playPluck'].forEach(function (name) {
       const sound = audio[name];
       audio[name] = function () {
         played.push(name);
@@ -91,10 +93,11 @@ function huntAnswers(page) {
   });
 }
 
-function tracesDrawn(page) {
+function tracedAndAwake(page) {
   return page.evaluate(function () {
     return Promise.all(document.getAnimations().filter(function (animation) {
-      return animation.effect && animation.effect.target && animation.effect.target.closest('.hunt-trace, .hunt-ring');
+      return animation.effect && animation.effect.target && animation.effect.getTiming().iterations !== Infinity &&
+        animation.effect.target.closest('.hunt-trace, .hunt-ring, .hunt-eye-pop');
     }).map(function (animation) { return animation.finished; }));
   });
 }
@@ -159,7 +162,26 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return played.indexOf('playBuzzer'); })).toBe(-1);
     expect(await page.evaluate(function () { return JSON.parse(sessionStorage.getItem('ariaShapesStats')).sortBoards; })).toBe(1);
     expect(await page.evaluate(function () { return JSON.parse(localStorage.getItem('ariaShapeSortLadder')).hits; }), 'one bump still counts as a smooth box').toBe(1);
-    await playUntil(page, function () { return !sortBoard.done && sortBlocks.every(function (b) { return !b.seated && b.wait <= 0; }); }, 6000);
+
+    await playUntil(page, function () {
+      return sortBlocks.every(function (b) { return b.alive && !b.seated && b.alive.eyes === 1 && Math.hypot(b.x - b.home.x, b.y - b.home.y) < 1; });
+    }, 3000);
+    await playUntil(page, function () { return played.filter(function (name) { return name === 'playPluck'; }).length === sortBlocks.length; }, 2000);
+    await page.clock.runFor(500);
+    const poked = await page.evaluate(function () {
+      const b = sortBlocks[sortBlocks.length - 1];
+      return { x: b.x, y: b.y, say: b.item.say };
+    });
+    const canvas = await page.locator('#sort-canvas').boundingBox();
+    const heardBefore = await page.evaluate(function () { return heard.length; });
+    await page.mouse.click(canvas.x + poked.x, canvas.y + poked.y);
+    await page.clock.runFor(150);
+    expect(await page.evaluate(function (from) { return heard.slice(from); }, heardBefore), 'a woken block says its name when poked').toEqual([poked.say]);
+    expect(await page.evaluate(function () { return sortBlocks[sortBlocks.length - 1].alive.happy > 0; })).toBe(true);
+    await proof('sort-alive');
+    await playUntil(page, function () { return sortBlocks.some(function (b) { return b.alive && b.alive.fall > 0; }); }, 6000);
+    await proof('sort-alive-leaving');
+    await playUntil(page, function () { return !sortBoard.done && sortBlocks.every(function (b) { return !b.seated && !b.alive && b.wait <= 0; }); }, 4000);
   });
 
   test('Sort: at every rung the whole box and tray fit on the screen', async ({ page, open, press }) => {
@@ -246,6 +268,7 @@ atEverySize(function (test) {
     await expect(page.locator('#hunt-stage')).not.toHaveClass(/choices-resting/);
 
     const asks = await page.evaluate(function () { return huntRound.asks.length; });
+    await page.clock.pauseAt(await page.evaluate(function () { return Date.now() + 1; }));
     for (let ask = 0; ask < asks; ask++) {
       answers = await huntAnswers(page);
       const thing = answers.right[ask % answers.right.length];
@@ -254,13 +277,27 @@ atEverySize(function (test) {
       expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(line);
       expect(await page.evaluate(function () { return played[played.length - 1]; })).toBe('playChime');
       await expect(page.locator('.hunt-trace[data-trace="' + thing + '"]')).toHaveCount(1);
+      await expect(page.locator('.hunt-thing--awake[data-thing="' + thing + '"] .hunt-eye')).toHaveCount(await page.evaluate(function (key) {
+        return huntThing(key).face === false ? 0 : 2;
+      }, thing));
       if (ask === 0) {
-        await tracesDrawn(page);
+        await tracedAndAwake(page);
         await proof('hunt-found');
+        await page.clock.runFor(700);
+        const act = await page.evaluate(function (key) { return huntThing(key).act; }, thing);
+        await expect(page.locator('.hunt-thing--acting[data-thing="' + thing + '"][data-act="' + act + '"]')).toHaveCount(1);
+        expect(await page.evaluate(function () { return acted; }), 'a found thing wakes up with its own sound').toEqual([await page.evaluate(function (act) { return HUNT_ACTS[act].sound; }, act)]);
+        await page.waitForTimeout(300);
+        await proof('hunt-found-acting');
+        await page.clock.runFor(1800);
+      } else {
+        await page.clock.runFor(2500);
       }
-      await page.clock.runFor(2500);
     }
     expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('What a great shape finder!') >= 0; })).toBe(true);
+    expect(await page.evaluate(function () { return huntRound.woke.length; })).toBe(asks);
+    await playUntil(page, function () { return document.querySelectorAll('.hunt-thing--acting').length === huntRound.woke.length; }, 800);
+    await tracedAndAwake(page);
     await proof('hunt-round-done');
     const stats = await page.evaluate(function () { return JSON.parse(sessionStorage.getItem('ariaShapesStats')); });
     expect([stats.huntFinds, stats.huntStruggled.length, stats.visitedHunt]).toEqual([asks, 1, true]);
@@ -279,7 +316,7 @@ atEverySize(function (test) {
     await expect(page.locator('.hunt-ring--found')).toHaveCount(1);
     await tapThing(page, hasTouch, answers.right[0]);
     expect(await page.evaluate(function () { return [huntRound.misses, played.indexOf('playBuzzer')]; }), 'a thing she already found is not a wrong tap').toEqual([0, -1]);
-    await tracesDrawn(page);
+    await tracedAndAwake(page);
     await proof('hunt-find-all-one');
 
     await page.reload();
@@ -288,6 +325,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return huntRound.found; })).toEqual([answers.right[0]]);
     await expect(page.locator('.hunt-ring--found')).toHaveCount(1);
     await expect(page.locator('.hunt-trace[data-trace="' + answers.right[0] + '"]')).toHaveCount(1);
+    await expect(page.locator('.hunt-thing--awake[data-thing="' + answers.right[0] + '"]'), 'what she woke stays awake after a reload').toHaveCount(1);
     await listen(page);
 
     for (const thing of answers.right.slice(1)) {
@@ -295,7 +333,7 @@ atEverySize(function (test) {
       await page.clock.runFor(300);
     }
     await expect(page.locator('.hunt-ring--found')).toHaveCount(answers.right.length);
-    await tracesDrawn(page);
+    await tracedAndAwake(page);
     await proof('hunt-find-all-done');
     await page.clock.runFor(2200);
     answers = await huntAnswers(page);

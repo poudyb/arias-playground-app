@@ -1,6 +1,8 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const hunt = require('../shared/hunt-logic.js');
 const { shapeOutline, boundsOf } = require('../shared/shape-outline.js');
 const { HUNT_SCENES } = require('../data/hunt-scenes.js');
@@ -83,8 +85,8 @@ test('things fit inside both layouts, and on the same rung one only ever sits we
 test('each scene holds six to twelve things on every rung, and gets busier as she climbs', () => {
   HUNT_SCENES.forEach((scene) => {
     const counts = RUNGS.map((rung) => hunt.huntThingsOn(scene, rung).length);
-    counts.forEach((count) => assert.ok(count >= 6 && count <= 12, scene.key + ' has ' + count));
-    counts.slice(1).forEach((count, i) => assert.ok(count >= counts[i], scene.key + ' gets emptier at rung ' + (i + 1)));
+    counts.forEach((count) => { assert.ok(count >= 6 && count <= 12, scene.key + ' has ' + count); });
+    counts.slice(1).forEach((count, i) => { assert.ok(count >= counts[i], scene.key + ' gets emptier at rung ' + (i + 1)); });
   });
 });
 
@@ -93,7 +95,7 @@ test('every rung can fill its round in every scene, and find-all shapes come two
     hunt.HUNT_LEVELS.forEach((level, rung) => {
       const askable = hunt.huntAskable(scene, rung);
       assert.ok(askable.length >= level.asks, scene.key + ' rung ' + rung + ' can ask only ' + askable.join(', '));
-      level.fresh.forEach((shape) => assert.ok(askable.includes(shape), scene.key + ' rung ' + rung + ' never shows a ' + shape));
+      level.fresh.forEach((shape) => { assert.ok(askable.includes(shape), scene.key + ' rung ' + rung + ' never shows a ' + shape); });
       if (level.findAll) {
         askable.forEach((shape) => {
           const count = hunt.huntCount(scene, rung, shape);
@@ -130,7 +132,7 @@ test('a round moves to the next scene and asks only shapes that scene can answer
       assert.strictEqual(new Set(round.asks).size, round.asks.length);
       assert.ok(round.asks.every((shape) => hunt.huntAskable(scene, rung).includes(shape)));
       if (hunt.HUNT_LEVELS[rung].fresh.length) assert.ok(hunt.HUNT_LEVELS[rung].fresh.includes(round.asks[0]), 'a new shape leads');
-      assert.deepStrictEqual([round.at, round.found, round.misses, round.hinted], [0, [], 0, false]);
+      assert.deepStrictEqual([round.at, round.found, round.woke, round.misses, round.hinted], [0, [], [], 0, false]);
       last = round.scene;
     }
   });
@@ -142,12 +144,18 @@ test('a saved round comes back as it was, and a broken one starts fresh', () => 
   const round = hunt.dealHuntRound(2, HUNT_SCENES, null, seeded(4));
   const scene = HUNT_SCENES.find((s) => s.key === round.scene);
   const first = hunt.huntThingsOn(scene, 2).find((thing) => thing.shape === round.asks[0]);
-  const saved = Object.assign({}, round, { found: [first.key, first.key, 'door-that-is-not-there'], misses: 1, hinted: true });
+  const earlier = hunt.huntThingsOn(scene, 2).find((thing) => thing.shape !== round.asks[0]);
+  const saved = Object.assign({}, round, {
+    found: [first.key, first.key, 'door-that-is-not-there'], woke: [earlier.key, 'gone'], misses: 1, hinted: true
+  });
   const back = hunt.restoreHuntRound(JSON.parse(JSON.stringify(saved)), HUNT_SCENES);
-  assert.deepStrictEqual(back, Object.assign({}, round, { found: [first.key], misses: 1, hinted: true }));
+  assert.deepStrictEqual(back, Object.assign({}, round, { found: [first.key], woke: [earlier.key, first.key], misses: 1, hinted: true }));
+  const fromBefore = Object.assign({}, saved);
+  delete fromBefore.woke;
+  assert.deepStrictEqual(hunt.restoreHuntRound(fromBefore, HUNT_SCENES).woke, [first.key], 'a round saved before things woke up wakes what it found');
   [null, 'x', {}, Object.assign({}, round, { rung: 9 }), Object.assign({}, round, { scene: 'moon' }),
     Object.assign({}, round, { at: 2 }), Object.assign({}, round, { asks: ['hexagon'] }), Object.assign({}, round, { asks: [] })]
-    .forEach((bad) => assert.strictEqual(hunt.restoreHuntRound(bad, HUNT_SCENES), null));
+    .forEach((bad) => { assert.strictEqual(hunt.restoreHuntRound(bad, HUNT_SCENES), null); });
 });
 
 test('the voice asks plainly and names what she found', () => {
@@ -179,4 +187,37 @@ test('a tall screen gets the tall picture and a wide one the wide picture', () =
   assert.strictEqual(hunt.huntLayoutFor(818, 860), 'tall');
   assert.strictEqual(hunt.huntLayoutFor(1178, 660), 'wide');
   assert.strictEqual(hunt.huntLayoutFor(1424, 720), 'wide');
+});
+
+test('every thing in every picture knows how it wakes up', () => {
+  for (const scene of HUNT_SCENES) {
+    for (const thing of scene.things) assert.ok(hunt.HUNT_ACTS[thing.act], scene.key + ' ' + thing.key + ' has no way to wake up');
+  }
+  assert.deepStrictEqual(Object.keys(hunt.HUNT_EYE_RISE).sort(), hunt.HUNT_SHAPES.slice().sort(), 'every shape knows where its eyes go');
+  const alive = fs.readFileSync(path.join(__dirname, '..', 'shared', 'come-alive.js'), 'utf8');
+  Object.keys(hunt.HUNT_ACTS).forEach((act) => {
+    const sound = hunt.HUNT_ACTS[act].sound;
+    assert.ok(alive.includes('\n    ' + sound + ': function(ctx'), act + ' asks for ' + sound + ', which come-alive.js does not make');
+  });
+  const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'shapes.css'), 'utf8');
+  Object.keys(hunt.HUNT_ACTS).forEach((act) => {
+    assert.ok(css.includes('[data-act="' + act + '"]'), act + ' has no movement in styles/shapes.css');
+  });
+});
+
+test('at night a thing only changes how it looks and what it is called, and the sun turns into the moon', () => {
+  for (const scene of HUNT_SCENES) {
+    for (const thing of scene.things) {
+      if (!thing.night) {
+        assert.strictEqual(hunt.huntLook(thing, true), thing);
+        continue;
+      }
+      for (const key of Object.keys(thing.night)) assert.ok(hunt.HUNT_NIGHT_LOOK.includes(key), scene.key + ' ' + thing.key + ' changes its ' + key + ' at night');
+      const night = hunt.huntLook(thing, true);
+      assert.deepStrictEqual([night.key, night.shape, night.size, night.wide, night.tall, night.act], [thing.key, thing.shape, thing.size, thing.wide, thing.tall, thing.act]);
+      assert.strictEqual(hunt.huntLook(thing, false), thing);
+    }
+  }
+  const sun = HUNT_SCENES.find((scene) => scene.key === 'garden').things.find((thing) => thing.key === 'sun');
+  assert.strictEqual(hunt.huntFoundLine(hunt.huntLook(sun, true)), 'The moon is a circle!');
 });

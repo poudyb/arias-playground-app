@@ -19,6 +19,7 @@ const ALIVE_MELT_SECONDS = 0.9;
 const ALIVE_ACT_SECONDS = 6.2;
 const ALIVE_OPEN_SECONDS = 1;
 const ALIVE_INK = '#37474f';
+const ALIVE_EYE_INK = '#263238';
 
 function aliveEase(t) {
   const c = Math.max(0, Math.min(1, t));
@@ -726,6 +727,37 @@ function createAliveSounds(audio) {
     step: function(ctx, at) { tone(ctx, at, 'sine', 190, 110, 0.07, 0.07); },
     thud: function(ctx, at) { tone(ctx, at, 'sine', 95, 45, 0.3, 0.2); },
     pop: function(ctx, at) { tone(ctx, at, 'sine', 420, 980, 0.1, 0.09); },
+    tick: function(ctx, at) {
+      [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05].forEach(function(gap, i) { tone(ctx, at + gap, 'triangle', i % 2 ? 1250 : 1750, i % 2 ? 1150 : 1600, 0.1, 0.035); });
+    },
+    hum: function(ctx, at) {
+      const voice = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const level = ctx.createGain();
+      const wobble = ctx.createOscillator();
+      const depth = ctx.createGain();
+      voice.type = 'triangle';
+      voice.frequency.setValueAtTime(330, at);
+      voice.frequency.setValueAtTime(330, at + 0.75);
+      voice.frequency.linearRampToValueAtTime(392, at + 1);
+      filter.type = 'lowpass';
+      filter.frequency.value = 2600;
+      level.gain.setValueAtTime(0, at);
+      level.gain.linearRampToValueAtTime(0.26, at + 0.08);
+      level.gain.setValueAtTime(0.26, at + 0.9);
+      level.gain.linearRampToValueAtTime(0, at + 1.1);
+      wobble.frequency.value = 7;
+      depth.gain.value = 0.09;
+      wobble.connect(depth);
+      depth.connect(level.gain);
+      voice.connect(filter);
+      filter.connect(level);
+      level.connect(ctx.destination);
+      voice.start(at);
+      wobble.start(at);
+      voice.stop(at + 1.15);
+      wobble.stop(at + 1.15);
+    },
     splash: function(ctx, at) { rush(ctx, at, 2600, 380, 0.13, 0.7); },
     whoosh: function(ctx, at) { rush(ctx, at, 500, 2400, 0.1, 0.6); },
     rumble: function(ctx, at) {
@@ -1114,32 +1146,7 @@ function createComeAlive(audio) {
     const open = happy ? 0 : show.blinked > 0 ? 0.12 : 1;
     ctx.save();
     ctx.translate(at[0], at[1]);
-    if (open === 0) {
-      ctx.strokeStyle = '#263238';
-      ctx.lineWidth = r * 0.4;
-      ctx.beginPath();
-      ctx.arc(0, r * 0.4, r * 0.8, Math.PI * 1.1, Math.PI * 1.9);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-    ctx.scale(1, open);
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#263238';
-    ctx.lineWidth = r * 0.22;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    const look = [(show.figure.faces || 1) * r * 0.24 + Math.sin(show.age * 1.1) * r * 0.16, Math.sin(show.age * 0.7) * r * 0.14];
-    ctx.fillStyle = '#263238';
-    ctx.beginPath();
-    ctx.arc(look[0], look[1], r * 0.58, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(look[0] - r * 0.2, look[1] - r * 0.24, r * 0.21, 0, Math.PI * 2);
-    ctx.fill();
+    paintAliveEye(ctx, r, open, [(show.figure.faces || 1) * r * 0.24 + Math.sin(show.age * 1.1) * r * 0.16, Math.sin(show.age * 0.7) * r * 0.14]);
     ctx.restore();
   }
 
@@ -1195,6 +1202,35 @@ function createComeAlive(audio) {
     // Each tap keeps it on a little longer.
     isOver: function() { return !!show && show.act > ALIVE_ACT_SECONDS + Math.min(4, show.poked) * 1.2 && show.trick === 0; }
   };
+}
+
+function paintAliveEye(ctx, r, open, look) {
+  if (open === 0) {
+    ctx.strokeStyle = ALIVE_EYE_INK;
+    ctx.lineWidth = r * 0.4;
+    ctx.beginPath();
+    ctx.arc(0, r * 0.4, r * 0.8, Math.PI * 1.1, Math.PI * 1.9);
+    ctx.stroke();
+    return;
+  }
+  ctx.save();
+  ctx.scale(1, open);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = ALIVE_EYE_INK;
+  ctx.lineWidth = r * 0.22;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = ALIVE_EYE_INK;
+  ctx.beginPath();
+  ctx.arc(look[0], look[1], r * 0.58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(look[0] - r * 0.2, look[1] - r * 0.24, r * 0.21, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function drawHeart(ctx, x, y, r, color) {

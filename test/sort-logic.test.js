@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sort = require('../shared/sort-logic.js');
-const { shapeOutline, boundsOf } = require('../shared/shape-outline.js');
+const { shapeOutline, boundsOf, centroidOf } = require('../shared/shape-outline.js');
 const { SHAPES } = require('../data/shapes.js');
 
 function seeded(seed) {
@@ -85,13 +85,13 @@ test('the top box has five or six holes, two of them turned, and never a turned 
     const turned = board.holes.filter((h) => h.turn !== 0);
     assert.strictEqual(turned.length, 2);
     assert.ok(turned.every((h) => h.kind !== 'circle'));
-    turned.forEach((h) => assert.notStrictEqual(sort.fitTurn(h.kind, h.turn), 0, h.kind + ' turned ' + h.turn + ' must look turned'));
+    turned.forEach((h) => { assert.notStrictEqual(sort.fitTurn(h.kind, h.turn), 0, h.kind + ' turned ' + h.turn + ' must look turned'); });
   });
   assert.deepStrictEqual([...sizes].sort(), [5, 6]);
 });
 
 test('a turned square never turns as far as a diamond', () => {
-  sort.SORT_TURNS.square.forEach((turn) => assert.ok(Math.abs(sort.fitTurn('square', turn)) < 40));
+  sort.SORT_TURNS.square.forEach((turn) => { assert.ok(Math.abs(sort.fitTurn('square', turn)) < 40); });
 });
 
 test('a block turns the short way round to fit its turned hole', () => {
@@ -132,7 +132,7 @@ test('no block starts in the tray right under its own hole', () => {
   for (let seed = 1; seed < 30; seed++) {
     const order = sort.trayOrder(holes, slots, 0.6, seeded(seed));
     assert.deepStrictEqual(order.slice().sort(), [0, 1, 2, 3, 4]);
-    order.forEach((hole, slot) => assert.ok(Math.abs(slots[slot] - holes[hole]) >= 0.6));
+    order.forEach((hole, slot) => { assert.ok(Math.abs(slots[slot] - holes[hole]) >= 0.6); });
   }
   assert.deepStrictEqual(sort.trayOrder([-1, 1], [-1, 1], 0.6, seeded(3)), [1, 0]);
 });
@@ -178,4 +178,17 @@ test('a saved board that cannot be played again is dealt fresh instead', () => {
   assert.strictEqual(sort.restoreSortBoard({ rung: 0, holes: [holes[0], { key: 'teal_parallelogram', turn: 0 }], seated: [] }, SHAPES), null);
   assert.strictEqual(sort.restoreSortBoard({ rung: 0, holes, seated: [0, 1] }, SHAPES), null);
   assert.deepStrictEqual(sort.restoreSortBoard({ rung: 0, holes, seated: [0, 0, 7, 'x'] }, SHAPES).seated, [0]);
+});
+
+test('a woken block wears its eyes in the middle of its body, low in a triangle', () => {
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const square = centroidOf(shapeOutline('square', 2, 2));
+  assert.ok(near(square[0], 0) && near(square[1], 0));
+  const triangle = shapeOutline('triangle', 3, 3);
+  const box = boundsOf(triangle);
+  const middle = centroidOf(triangle);
+  assert.ok(near(middle[1], box.top + box.h * 2 / 3), 'a triangle is heavier at its base');
+  const moved = centroidOf(shapeOutline('heart', 2, 2).map((p) => [p[0] + 10, p[1] - 4]));
+  const still = centroidOf(shapeOutline('heart', 2, 2));
+  assert.ok(near(moved[0], still[0] + 10) && near(moved[1], still[1] - 4));
 });

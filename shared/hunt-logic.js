@@ -23,6 +23,35 @@ const HUNT_LEVELS = [
   }
 ];
 
+const HUNT_ACTS = {
+  bounce: { ms: 1300, sound: 'boing' },
+  hop: { ms: 900, sound: 'boing' },
+  wobble: { ms: 1000, sound: 'pop' },
+  squish: { ms: 900, sound: 'pop' },
+  float: { ms: 2200, sound: 'whoosh' },
+  flutter: { ms: 2000, sound: 'whoosh' },
+  swing: { ms: 1800, sound: 'pop' },
+  tick: { ms: 1500, sound: 'tick' },
+  beat: { ms: 1000, sound: 'thud' },
+  twinkle: { ms: 1300, sound: 'twinkle' },
+  shine: { ms: 1300, sound: 'twinkle' },
+  ripple: { ms: 1600, sound: 'bubbles' },
+  open: { ms: 1900, sound: 'whoosh' },
+  breeze: { ms: 2000, sound: 'tweet' },
+  sizzle: { ms: 1200, sound: 'splash' },
+  hum: { ms: 1200, sound: 'hum' }
+};
+
+const HUNT_NIGHT_LOOK = ['name', 'fill', 'over'];
+
+function huntLook(thing, night) {
+  return night && thing.night ? Object.assign({}, thing, thing.night) : thing;
+}
+
+const HUNT_EYE_RISE = {
+  circle: -0.08, square: -0.06, triangle: 0.14, rectangle: -0.1, star: 0.04, oval: -0.06, heart: -0.04, diamond: 0
+};
+
 const HUNT_ICON_SIZES = {
   circle: [90, 90],
   square: [84, 84],
@@ -85,7 +114,7 @@ function dealHuntRound(rung, scenes, lastScene, random) {
   const fresh = huntShuffled(askable.filter(function(shape) { return level.fresh.indexOf(shape) >= 0; }), roll);
   const rest = huntShuffled(askable.filter(function(shape) { return fresh.indexOf(shape) < 0; }), roll);
   const asks = fresh.slice(0, 1).concat(huntShuffled(fresh.slice(1).concat(rest), roll)).slice(0, level.asks);
-  return { rung: rung, scene: scene.key, asks: asks, at: 0, found: [], misses: 0, hinted: false };
+  return { rung: rung, scene: scene.key, asks: asks, at: 0, found: [], woke: [], misses: 0, hinted: false };
 }
 
 function restoreHuntRound(saved, scenes) {
@@ -100,8 +129,11 @@ function restoreHuntRound(saved, scenes) {
   const found = saved.found.filter(function(key, i) {
     return saved.found.indexOf(key) === i && on.some(function(thing) { return thing.key === key && thing.shape === shape; });
   });
+  const woke = (Array.isArray(saved.woke) ? saved.woke : []).concat(found).filter(function(key, i, all) {
+    return all.indexOf(key) === i && on.some(function(thing) { return thing.key === key; });
+  });
   return {
-    rung: saved.rung, scene: scene.key, asks: saved.asks.slice(), at: saved.at, found: found,
+    rung: saved.rung, scene: scene.key, asks: saved.asks.slice(), at: saved.at, found: found, woke: woke,
     misses: Number.isInteger(saved.misses) && saved.misses > 0 ? saved.misses : 0,
     hinted: saved.hinted === true
   };
@@ -132,6 +164,10 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     HUNT_SHAPES,
     HUNT_LEVELS,
+    HUNT_ACTS,
+    HUNT_EYE_RISE,
+    HUNT_NIGHT_LOOK,
+    huntLook,
     HUNT_ICON_SIZES,
     HUNT_LAYOUTS,
     huntLayoutFor,

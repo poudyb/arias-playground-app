@@ -18,6 +18,20 @@ function boundsOf(points) {
   return { left: left, top: top, w: Math.max.apply(null, xs) - left, h: Math.max.apply(null, ys) - top };
 }
 
+function centroidOf(points) {
+  let area = 0;
+  let x = 0;
+  let y = 0;
+  points.forEach(function(p, i) {
+    const q = points[(i + 1) % points.length];
+    const cross = p[0] * q[1] - q[0] * p[1];
+    area += cross;
+    x += (p[0] + q[0]) * cross;
+    y += (p[1] + q[1]) * cross;
+  });
+  return [x / (3 * area), y / (3 * area)];
+}
+
 function fitInBox(points, w, h) {
   const b = boundsOf(points);
   const scale = Math.min(w / b.w, h / b.h);
@@ -118,5 +132,5 @@ function outlinePath(points, x, y) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { shapeOutline, outlinePath, boundsOf, turnPoints, distanceToOutline };
+  module.exports = { shapeOutline, outlinePath, boundsOf, centroidOf, turnPoints, distanceToOutline };
 }
