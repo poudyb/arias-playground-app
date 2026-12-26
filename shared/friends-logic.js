@@ -106,38 +106,42 @@ const FRIEND_NUMBER_WORDS = [
 ];
 
 const FRIEND_DOTS_MOST = 5;
+const FRIEND_FRAME_SIZE = 10;
 
 function friendFrames(wants) {
-  return wants > FRIEND_DOTS_MOST ? Math.ceil(wants / 10) : 0;
+  return wants > FRIEND_DOTS_MOST ? Math.ceil(wants / FRIEND_FRAME_SIZE) : 0;
 }
 
 function friendFrameSlot(i) {
-  return { frame: Math.floor(i / 10), row: Math.floor((i % 10) / 5), col: i % 5 };
+  return { frame: Math.floor(i / FRIEND_FRAME_SIZE), row: Math.floor((i % FRIEND_FRAME_SIZE) / 5), col: i % 5 };
 }
 
 const COUNT_OVER_FIRST = 0.22;
 const COUNT_OVER_BEAT = 0.62;
 const COUNT_OVER_TEEN_BEAT = 1;
+const COUNT_OVER_FULL_TEN_BEAT = 0.8;
 const COUNT_OVER_LAST_HOLD = 0.13;
 
-function countOverBeat(n) {
+function countOverBeat(n, fullTen) {
+  if (fullTen) return COUNT_OVER_FULL_TEN_BEAT;
   return FRIEND_NUMBER_WORDS[n].endsWith('teen') ? COUNT_OVER_TEEN_BEAT : COUNT_OVER_BEAT;
 }
 
-function countOverTimes(wants) {
-  const say = [];
+function countOverSteps(wants) {
+  const steps = [];
   let at = COUNT_OVER_FIRST;
-  for (let n = 1; n <= wants; n++) {
-    say.push(at);
-    at += countOverBeat(n);
+  for (let n = wants > FRIEND_FRAME_SIZE ? FRIEND_FRAME_SIZE : 1; n <= wants; n++) {
+    steps.push({ count: n, at: at });
+    at += countOverBeat(n, n === FRIEND_FRAME_SIZE && wants > FRIEND_FRAME_SIZE);
   }
-  return { say: say, done: say[wants - 1] + countOverBeat(wants) + COUNT_OVER_LAST_HOLD };
+  const last = steps[steps.length - 1];
+  return { steps: steps, done: last.at + countOverBeat(wants, false) + COUNT_OVER_LAST_HOLD };
 }
 
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST,
-    dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverTimes
+    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+    dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
   };
 }

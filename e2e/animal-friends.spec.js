@@ -34,6 +34,18 @@ async function carry(page, from, to) {
 
 function asked() { return stage === 'ask' && !wrongPause.isResting(); }
 
+async function listen(page) {
+  await page.evaluate(function () {
+    const speak = speakText;
+    window.saidLines = [];
+    speakText = function (text, options) {
+      window.saidLines.push(text);
+      return speak(text, options);
+    };
+  });
+  return function () { return page.evaluate(function () { return window.saidLines; }); };
+}
+
 atEverySize(function (test) {
   test('Homes: the same 8 homes stay, the wrong one gets the X, and at the end they all sleep', async ({ page, open, proof }) => {
     await drawLess(page);
@@ -110,8 +122,10 @@ atEverySize(function (test) {
     await press(page.locator('.mode-btn[data-mode="food"]'));
     await playUntil(page, asked, 5000);
     await page.evaluate(function () { round.wants = 2; });
+    const said = await listen(page);
     const enough = page.getByRole('button', { name: 'All done' });
     const eaten = function () { return page.evaluate(function () { return round.eaten; }); };
+    const face = function () { return page.evaluate(function () { return { mood: subject.mood, cheeks: subject.puff > 0.9, mouth: subject.mouth > 0.5 }; }); };
     const feed = async function () {
       const spot = await place(page, 'answer', true);
       await page.mouse.click(spot[0], spot[1]);
@@ -129,8 +143,14 @@ atEverySize(function (test) {
     await feed();
     expect(await eaten(), 'it takes one too many').toBe(3);
     await press(enough);
-    await page.clock.runFor(1450);
+    await page.clock.runFor(450);
+    expect(await face(), 'cheeks blown out, eyes squeezed shut').toEqual({ mood: 'stuffed', cheeks: true, mouth: false });
     await proof('one-too-many');
+    await page.clock.runFor(550);
+    expect(await face(), 'the burp, and relief').toEqual({ mood: 'happy', cheeks: false, mouth: true });
+    await proof('burp');
+    expect(await said()).toContain('Too many!');
+    expect((await said()).filter(function (line) { return /burp/i.test(line); }), 'the burp is heard, not said').toEqual([]);
     await playUntil(page, asked, 5000);
     expect(await eaten()).toBe(2);
     await expect(page.locator('.celebration-emoji')).toHaveCount(0);
@@ -141,7 +161,7 @@ atEverySize(function (test) {
     await expect(enough).toHaveCount(0);
   });
 
-  test('Food: past ten she counts out thirteen, says when, and two ten frames fill as they count it over', async ({ page, open, press, proof }) => {
+  test('Food: past ten she counts out thirteen, says when, and they count on from a full ten frame', async ({ page, open, press, proof }) => {
     await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 8, hits: 0, misses: 0 })); });
     await drawLess(page);
     await open('animal-friends.html');
@@ -160,12 +180,15 @@ atEverySize(function (test) {
     await expect(enough).toHaveCSS('opacity', '1');
     await proof('thirteen-given');
     await press(enough);
-    await page.clock.runFor(4100);
-    expect(await counted(), 'counting over, at seven').toBe(7);
-    await proof('counting-over');
-    await page.clock.runFor(4100);
-    expect(await counted(), 'counted over to thirteen').toBe(13);
+    await page.clock.runFor(700);
+    expect(await counted(), 'the first ten frame fills all at once').toBe(10);
+    await proof('a-full-ten');
+    await page.clock.runFor(1800);
+    expect(await counted(), 'counted on to thirteen').toBe(13);
     await proof('counted');
+    await playUntil(page, function () { return subject.lickLeft > 0; }, 2000);
+    expect(await page.evaluate(function () { return subject.mood; }), 'it licks its lips, happy').toBe('happy');
+    await proof('licks-its-lips');
     await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 9000);
     expect(await page.evaluate(function () { return settled.length; })).toBe(1);
     await expect(enough).toHaveCount(0);

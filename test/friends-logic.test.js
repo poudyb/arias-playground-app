@@ -1,8 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const {
-  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST,
-  dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverTimes
+  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+  dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
 } = require('../shared/friends-logic.js');
 const { ANIMAL_FRIENDS, FRIEND_HOMES, FRIEND_FOODS } = require('../data/animal-friends.js');
 
@@ -139,19 +139,32 @@ test('more than five shows in ten frames, filled from the top left a row of five
 
 test('counting over up to five keeps its beat', function() {
   for (let wants = 2; wants <= FRIEND_DOTS_MOST; wants++) {
-    const times = countOverTimes(wants);
-    times.say.forEach(function(at, i) { assert.ok(Math.abs(at - ((i + 1) * 0.62 - 0.4)) < 1e-9, 'number ' + (i + 1) + ' of ' + wants); });
-    assert.ok(Math.abs(times.done - (times.say[wants - 1] + 0.75)) < 1e-9, 'fed after ' + wants);
+    const times = countOverSteps(wants);
+    assert.deepEqual(times.steps.map(function(step) { return step.count; }), Array.from({ length: wants }, function(_, i) { return i + 1; }));
+    times.steps.forEach(function(step, i) { assert.ok(Math.abs(step.at - ((i + 1) * 0.62 - 0.4)) < 1e-9, 'number ' + (i + 1) + ' of ' + wants); });
+    assert.ok(Math.abs(times.done - (times.steps[wants - 1].at + 0.75)) < 1e-9, 'fed after ' + wants);
   }
 });
 
+test('up to ten they count every one over, and past ten they count on from the full ten frame', function() {
+  assert.deepEqual(countOverSteps(10).steps.map(function(step) { return step.count; }), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(countOverSteps(13).steps.map(function(step) { return step.count; }), [10, 11, 12, 13]);
+  assert.equal(countOverSteps(20).steps[0].count, FRIEND_FRAME_SIZE);
+  assert.equal(countOverSteps(20).steps.length, 11);
+});
+
 test('counting over lets even a slower voice finish each number before the next, and stays lively to twenty', function() {
-  const macVoiceEnds = { 5: 0.44, 6: 0.53, 7: 0.5, 11: 0.51, 13: 0.71, 14: 0.76, 15: 0.7, 16: 0.8, 17: 0.89, 18: 0.68, 19: 0.74 };
+  const macVoiceEnds = { 5: 0.44, 6: 0.53, 7: 0.5, 10: 0.42, 11: 0.51, 13: 0.71, 14: 0.76, 15: 0.7, 16: 0.8, 17: 0.89, 18: 0.68, 19: 0.74 };
   const tenPercentSlower = 1.1;
-  const times = countOverTimes(20);
-  Object.keys(macVoiceEnds).forEach(function(n) {
-    const gap = times.say[n] - times.say[n - 1];
-    assert.ok(gap > macVoiceEnds[n] * tenPercentSlower, FRIEND_NUMBER_WORDS[n] + ' has ' + gap.toFixed(2) + 's');
+  [10, 20].forEach(function(wants) {
+    const steps = countOverSteps(wants).steps;
+    steps.slice(1).forEach(function(step, i) {
+      const said = steps[i].count;
+      if (!macVoiceEnds[said]) return;
+      const gap = step.at - steps[i].at;
+      assert.ok(gap > macVoiceEnds[said] * tenPercentSlower, FRIEND_NUMBER_WORDS[said] + ' has ' + gap.toFixed(2) + 's');
+    });
   });
-  assert.ok(times.done < 16, 'twenty is counted over in ' + times.done.toFixed(1) + 's');
+  const twenty = countOverSteps(20).done;
+  assert.ok(twenty < 10.5, 'twenty is counted over in ' + twenty.toFixed(1) + 's');
 });

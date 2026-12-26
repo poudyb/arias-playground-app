@@ -196,7 +196,7 @@ function makeActor(key, baby, spot) {
     key: key, baby: !!baby, spot: spot, x: at.x, y: at.y, size: at.size, trip: null, clock: Math.random() * 9,
     step: 0, walk: 0, look: [0, 0], glance: [0, 0], glanceIn: 1, mouth: 0, mouthWanted: 0, mood: null, moodLeft: 0,
     blinkIn: between(1, 4), arms: 0, armsWanted: 0, tilt: 0, tiltWanted: 0, belly: 0, bellyWanted: 0, held: 0, hops: 0, hopAge: 0,
-    shake: 0, glow: 0, shadow: 0, shadowWanted: 0, bubble: swims(key, baby) ? 1 : 0, scale: 1
+    puff: 0, puffWanted: 0, lickLeft: 0, shake: 0, glow: 0, shadow: 0, shadowWanted: 0, bubble: swims(key, baby) ? 1 : 0, scale: 1
   };
 }
 
@@ -287,6 +287,8 @@ function stepActor(a, dt) {
   a.arms = toward(a.arms, a.mood === 'happy' ? 0.85 : a.armsWanted, dt, 9);
   a.tilt = toward(a.tilt, a.tiltWanted, dt, 6);
   a.belly = toward(a.belly, a.bellyWanted, dt, 4);
+  a.puff = toward(a.puff, a.puffWanted, dt, 12);
+  a.lickLeft = Math.max(0, a.lickLeft - dt);
   a.shadow = toward(a.shadow, a.shadowWanted, dt, 5);
 }
 
@@ -295,7 +297,8 @@ function poseOf(a) {
   return {
     t: a.clock, step: a.step, walk: a.walk, look: a.look, mouth: a.mouth,
     eyes: asleep ? 'sleep' : a.mood || 'open', blink: a.blinkIn < 0, arms: asleep ? 0 : a.arms,
-    tilt: asleep ? 0.16 + Math.sin(clock * 1.6 + a.step) * 0.03 : a.tilt, belly: a.belly, held: a.held, hat: SEASON.hat
+    tilt: asleep ? 0.16 + Math.sin(clock * 1.6 + a.step) * 0.03 : a.tilt, belly: a.belly, held: a.held, hat: SEASON.hat,
+    puff: a.puff, lick: a.lickLeft > 0 ? 1 - a.lickLeft / LICK_SECONDS : 0
   };
 }
 
@@ -741,14 +744,27 @@ function drawDots(ctx, number, full, r) {
     return;
   }
   for (let i = 0; i < n; i++) {
+    const x = middle.x + (i - (n - 1) / 2) * r * 2.5;
+    if (i < full) {
+      drawFoodIn(ctx, round.ate[i].key, x, middle.y, r * DOT_FOOD);
+      continue;
+    }
     ctx.beginPath();
-    ctx.arc(middle.x + (i - (n - 1) / 2) * r * 2.5, middle.y, r * (i < full ? 1.1 : 1), 0, Math.PI * 2);
-    ctx.fillStyle = i < full ? '#43a047' : '#e3ebe4';
+    ctx.arc(x, middle.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#e3ebe4';
     ctx.fill();
     ctx.strokeStyle = '#43a047';
     ctx.lineWidth = r * 0.24;
     ctx.stroke();
   }
+}
+
+function drawFoodIn(ctx, key, x, y, across) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(across / 100, across / 100);
+  drawFriendFood(ctx, key, 0, clock);
+  ctx.restore();
 }
 
 let framePopAt = [];
@@ -761,6 +777,10 @@ const FRAME_DOWN = FRAME_EDGE * 2 + FRAME_DOT_STEP + 1;
 const FRAME_GAP = 0.45;
 const FRAME_BUBBLE_EDGE = 0.35;
 const FRAMES_TOP = { beside: 0.11, belowPictureName: 0.15 };
+const FRAME_FOOD = 1.15;
+const DOT_FOOD = 2.6;
+const FRAME_RIPPLE = 0.035;
+const FRAME_FLASH = 0.8;
 
 function drawFrames(ctx, frames, full, r) {
   const s = subject.size;
@@ -782,12 +802,15 @@ function drawFrames(ctx, frames, full, r) {
   else puffsAboveHead(ctx, middle, h, r);
 
   if (full < framesFull) framePopAt = framePopAt.slice(0, full);
-  for (let i = framesFull; i < full; i++) framePopAt[i] = clock;
+  for (let i = framesFull; i < full; i++) framePopAt[i] = clock + (i - framesFull) * FRAME_RIPPLE;
   framesFull = full;
   const x0 = middle.x - w / 2 + FRAME_BUBBLE_EDGE * d;
   const y0 = middle.y - h / 2 + FRAME_BUBBLE_EDGE * d;
   for (let f = 0; f < frames; f++) {
-    ctx.fillStyle = 'rgba(76, 175, 80, 0.12)';
+    const last = (f + 1) * FRIEND_FRAME_SIZE - 1;
+    const since = clock - framePopAt[last];
+    const flash = last < full && since >= 0 ? Math.max(0, 1 - since / FRAME_FLASH) : 0;
+    ctx.fillStyle = 'rgba(76, 175, 80, ' + (0.12 + flash * 0.4) + ')';
     ctx.beginPath();
     ctx.roundRect(x0, y0 + f * (FRAME_DOWN + FRAME_GAP) * d, FRAME_ACROSS * d, FRAME_DOWN * d, d * 0.5);
     ctx.fill();
@@ -796,17 +819,12 @@ function drawFrames(ctx, frames, full, r) {
     const at = friendFrameSlot(i);
     const x = x0 + d * (FRAME_EDGE + 0.5 + at.col * FRAME_DOT_STEP);
     const y = y0 + d * (at.frame * (FRAME_DOWN + FRAME_GAP) + FRAME_EDGE + 0.5 + at.row * FRAME_DOT_STEP);
-    ctx.beginPath();
     if (i < full) {
-      const pop = alivePop((clock - framePopAt[i]) * 2.8);
-      ctx.arc(x, y, d * 0.5 * Math.max(0, pop), 0, Math.PI * 2);
-      const shine = ctx.createRadialGradient(x - d * 0.15, y - d * 0.2, 0, x - d * 0.15, y - d * 0.2, d * 0.955);
-      shine.addColorStop(0, '#a5d6a7');
-      shine.addColorStop(0.55, '#4caf50');
-      shine.addColorStop(1, '#388e3c');
-      ctx.fillStyle = shine;
-      ctx.fill();
-    } else if (i < round.wants) {
+      drawFoodIn(ctx, round.ate[i].key, x, y, d * FRAME_FOOD * Math.max(0, alivePop((clock - framePopAt[i]) * 2.8)));
+      continue;
+    }
+    ctx.beginPath();
+    if (i < round.wants) {
       ctx.arc(x, y, d * 0.44, 0, Math.PI * 2);
       ctx.fillStyle = '#e3ebe4';
       ctx.fill();
@@ -1032,6 +1050,11 @@ function goHome(home, friend) {
 
 const BITE = { flight: 0.45, munches: 3, munchGap: 0.27, swallowed: 0.85 };
 const GULP = { flight: 0.32, munches: 1, munchGap: 0, swallowed: 0.48 };
+const LICK_SECONDS = 0.9;
+const BURP_SWELL = 0.35;
+const TOO_MANY_HOLD = 0.85;
+const PARTY_BURP_HOLD = 0.3;
+const PARTY_BURP_GAP = 0.45;
 
 function eat(food, friend) {
   const actor = subject;
@@ -1106,12 +1129,12 @@ function countOver() {
   stage = 'show';
   hint.stop();
   round.counted = 0;
-  const times = countOverTimes(round.wants);
-  times.say.forEach(function(at, i) {
-    after(at, function() {
-      round.counted = i + 1;
+  const times = countOverSteps(round.wants);
+  times.steps.forEach(function(step) {
+    after(step.at, function() {
+      round.counted = step.count;
       audio.playMatchTone();
-      say(FRIEND_NUMBER_WORDS[i + 1] + '!');
+      say(FRIEND_NUMBER_WORDS[step.count] + '!');
       actor.hops = 1;
     });
   });
@@ -1132,19 +1155,39 @@ function stillHungry() {
   say('Still hungry! It wants ' + FRIEND_NUMBER_WORDS[round.wants] + ', and it had ' + FRIEND_NUMBER_WORDS[round.eaten] + '.');
 }
 
+function burpPitch(key) {
+  return key === 'elephant' ? 0.7 : CRITTERS[key].small ? 1.7 : 1.1;
+}
+
+function burp(actor, hold) {
+  const belly = actor.bellyWanted;
+  feel(actor, 'stuffed', hold);
+  actor.puffWanted = 1;
+  actor.mouthWanted = 0;
+  actor.bellyWanted = belly + BURP_SWELL;
+  after(hold, function() {
+    actor.puffWanted = 0;
+    actor.mouthWanted = 1;
+    actor.bellyWanted = belly;
+    feel(actor, 'happy', 1.2);
+    sound('burp', burpPitch(actor.key));
+    after(0.4, function() { actor.mouthWanted = 0; });
+  });
+}
+
 // It burps, and what was too much hops back to its plate, counting down.
 function tooMany() {
   const actor = subject;
   const extra = round.eaten - round.wants;
+  const back = TOO_MANY_HOLD + 0.75;
   stage = 'show';
   hint.stop();
   miscounted();
-  sound('burp', CRITTERS[actor.key].small ? 1.7 : 1.1);
-  actor.mouthWanted = 1;
-  actor.shake = 0.5;
-  say('Burp! Too many!');
+  say('Too many!');
+  actor.shake = TOO_MANY_HOLD;
+  burp(actor, TOO_MANY_HOLD);
   for (let i = 0; i < extra; i++) {
-    after(1.2 + i * 0.75, function() {
+    after(back + i * 0.75, function() {
       const food = round.ate.pop();
       const m = mouthOf(actor);
       actor.mouthWanted = 1;
@@ -1160,7 +1203,7 @@ function tooMany() {
       after(0.4, function() { actor.mouthWanted = 0; });
     });
   }
-  after(1.5 + extra * 0.75, function() {
+  after(back + 0.3 + extra * 0.75, function() {
     stage = 'ask';
     hint.reset();
   });
@@ -1176,6 +1219,7 @@ function fed(actor, friend, about) {
   const eats = friend.food.length > 5 ? 'anything' : about.eat;
   const many = friend.many.charAt(0).toUpperCase() + friend.many.slice(1);
   say((round.wants > 1 ? FRIEND_NUMBER_WORDS[round.wants] + '! ' : '') + 'Yum! ' + many + ' eat ' + eats + '!');
+  after(0.3, function() { actor.lickLeft = LICK_SECONDS; });
   after(2.6, function() { settle([actor]); });
 }
 
@@ -1308,12 +1352,8 @@ function finishRound() {
   if (mode === 'food') {
     say('Everybody is full!');
     everyone.forEach(function(a, i) {
-      after(2 + i * 0.34, function() {
-        sound('burp', a.key === 'elephant' ? 0.7 : CRITTERS[a.key].small ? 1.7 : 1.1);
-        a.mouthWanted = 1;
-        a.hops = 1;
-        after(0.3, function() { a.mouthWanted = 0; });
-      });
+      after(2 + i * PARTY_BURP_GAP, function() { burp(a, PARTY_BURP_HOLD); });
+      after(2 + i * PARTY_BURP_GAP + PARTY_BURP_HOLD, function() { a.hops = 1; });
     });
   } else {
     say('Every baby is with its mommy!');

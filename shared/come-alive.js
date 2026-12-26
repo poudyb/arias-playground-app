@@ -683,6 +683,44 @@ function createAliveSounds(audio) {
     noise.start(at);
   }
 
+  function throat(ctx, at, from, top, to, length) {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0, beat = 0; i < data.length; beat++) {
+      const t = i / data.length;
+      const pitch = t < 0.15 ? from + (top - from) * t / 0.15 : top * Math.pow(to / top, (t - 0.15) / 0.85);
+      const period = Math.round(ctx.sampleRate / pitch * (0.85 + Math.random() * 0.3));
+      const loud = Math.random() < 0.03 ? 0 : (1 - Math.random() * 0.3) * (beat % 2 ? 0.65 : 1);
+      for (let j = 0; j < period && i + j < data.length; j++) {
+        data[i + j] += loud * (Math.exp(-j / 8) + 0.04 * (Math.random() * 2 - 1) * Math.exp(-j / (period * 0.3)));
+      }
+      i += period;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.start(at);
+    return source;
+  }
+
+  function mouth(ctx, source, at, length, size, volume, opens, shapes) {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    opens.forEach(function(point) { gain.gain.linearRampToValueAtTime(point[1] * volume, at + point[0] * length); });
+    shapes.forEach(function(shape) {
+      const filter = ctx.createBiquadFilter();
+      const level = ctx.createGain();
+      filter.type = shape[0];
+      filter.Q.value = shape[1];
+      level.gain.value = shape[2];
+      filter.frequency.setValueAtTime(shape[3][0][1] * size, at);
+      shape[3].forEach(function(point) { filter.frequency.linearRampToValueAtTime(point[1] * size, at + point[0] * length); });
+      source.connect(filter);
+      filter.connect(level);
+      level.connect(gain);
+    });
+    gain.connect(ctx.destination);
+  }
+
   const made = {
     boing: function(ctx, at) { tone(ctx, at, 'sine', 210, 520, 0.12, 0.17); },
     step: function(ctx, at) { tone(ctx, at, 'sine', 190, 110, 0.07, 0.07); },
@@ -747,7 +785,16 @@ function createAliveSounds(audio) {
       rush(ctx, at, 1700, 500, 0.2, 0.12);
       tone(ctx, at, 'triangle', 190, 110, 0.12, 0.09);
     },
-    burp: function(ctx, at, up) { tone(ctx, at, 'sawtooth', 130 * up, 74 * up, 0.13, 0.42); },
+    burp: function(ctx, at, up) {
+      const length = 0.5 * Math.sqrt(1.1 / up);
+      mouth(ctx, throat(ctx, at, 112 * up, 124 * up, 70 * up, length), at, length, Math.sqrt(up), 1.3, [[0.02, 0.7], [0.1, 1], [0.5, 0.75], [0.85, 0.5], [0.92, 0]], [
+        ['bandpass', 5, 1, [[0, 250], [0.1, 520], [0.8, 480], [0.92, 250]]],
+        ['bandpass', 7, 0.75, [[0, 800], [0.1, 1300], [0.8, 1250], [0.92, 800]]],
+        ['bandpass', 8, 0.35, [[0, 1900], [0.1, 1650], [1, 1650]]],
+        ['lowpass', 0.7, 0.12, [[0, 350]]]
+      ]);
+      rush(ctx, at + length * 0.94, 2500, 800, 0.04, 0.03);
+    },
     snore: function(ctx, at) {
       rush(ctx, at, 260, 700, 0.16, 0.9);
       rush(ctx, at + 1.1, 900, 260, 0.1, 0.9);

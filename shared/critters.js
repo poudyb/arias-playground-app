@@ -8,11 +8,13 @@
 //   step   how far along the walk is, in radians, and `walk` how much of it shows
 //   look   [x, y] from -1 to 1, where the eyes point
 //   mouth  0 shut to 1 wide open
-//   eyes   'open', 'happy', 'sleep' or 'yuck'
+//   eyes   'open', 'happy', 'sleep', 'yuck' or 'stuffed'
 //   blink  true while the eyes are shut for a moment
 //   arms   0 hanging to 1 straight up
 //   tilt   how far the head leans, in radians
 //   belly  0 to 1, how full it is
+//   puff   0 to 1, cheeks blown out
+//   lick   0 to 1, how far through licking its lips or smacking its beak
 //   held   0 to 1, dangling from a finger
 //   hat    draws a hat, its brim 1 wide and centered on (0, 0)
 const CRITTERS = {
@@ -194,9 +196,11 @@ const drawCritter = (function() {
 
   // ---- The face ----------------------------------------------------------------------
 
+  const SHUT_EYES = ['happy', 'sleep', 'yuck', 'stuffed'];
+
   function eye(x, y, r, pose, white) {
-    const eyes = pose.blink && pose.eyes !== 'happy' && pose.eyes !== 'yuck' ? 'sleep' : pose.eyes;
-    if (eyes === 'happy' || eyes === 'sleep' || eyes === 'yuck') {
+    const eyes = pose.blink && SHUT_EYES.indexOf(pose.eyes) < 0 ? 'sleep' : pose.eyes;
+    if (SHUT_EYES.indexOf(eyes) >= 0) {
       c.strokeStyle = white ? '#ffffff' : '#2b1d16';
       c.lineWidth = r * 0.55;
       c.beginPath();
@@ -234,6 +238,17 @@ const drawCritter = (function() {
       ink('#7b1f2b', 1.9);
       inside(trace, function() { spot(x, y + tall * 1.65, across * 0.72, tall * 0.62, '#ff7d90'); });
       return;
+    }
+    if (pose.eyes === 'stuffed') {
+      curve([x - wide * 0.5, y + 1, x - wide * 0.25, y - 2, x, y + 1, x + wide * 0.25, y + 4, x + wide * 0.5, y + 1], line, 2);
+      return;
+    }
+    if (pose.lick > 0) {
+      const out = Math.sin(pose.lick * Math.PI);
+      c.beginPath();
+      c.ellipse(x + Math.sin(pose.lick * Math.PI * 4) * wide * 0.5, y + 1, wide * 0.45, Math.max(0.1, wide * 0.9 * out), 0, 0, Math.PI);
+      c.closePath();
+      ink('#ff7d90', 1.6);
     }
     curve([x - wide * 0.72, y, x - wide * 0.4, y + wide * 0.55, x, y, x + wide * 0.4, y + wide * 0.55, x + wide * 0.72, y], line, 2);
   }
@@ -309,7 +324,8 @@ const drawCritter = (function() {
   };
 
   function beak(look, y, pose) {
-    const open = pose.eyes === 'yuck' ? 0.35 : pose.mouth;
+    const smack = pose.lick > 0 ? Math.abs(Math.sin(pose.lick * Math.PI * 3)) * 0.45 : 0;
+    const open = pose.eyes === 'yuck' ? 0.35 : Math.max(pose.mouth, smack);
     const wide = look.bill ? 14 : 7.5;
     const long = look.bill ? 8 : 9;
     if (open > 0.05) {
@@ -531,6 +547,7 @@ const drawCritter = (function() {
     if (under) [-1, 1].forEach(function(side) { EARS[look.ears](look, h, side, pose.t); });
     if (look.horns) [-1, 1].forEach(function(side) { shape([side * 9, h.y - h.ry + 3, side * 9, h.y - h.ry - 9, side * 17, h.y - h.ry - 13, side * 20, h.y - h.ry - 4, side * 18, h.y - h.ry + 5], look.horns); });
     if (look.eyesUp) [-1, 1].forEach(function(side) { blob(side * 18, h.y - h.ry + 1, 11.5, 11.5, look.fur); });
+    if (pose.puff > 0.02) [-1, 1].forEach(function(side) { blob(side * h.rx * 0.8, h.y + h.ry * 0.4, h.rx * 0.34 * pose.puff, h.ry * 0.38 * pose.puff, look.wool ? look.skin : look.fur); });
 
     const head = function() { oval(0, h.y, h.rx, h.ry); };
     head();
@@ -563,7 +580,8 @@ const drawCritter = (function() {
       else eye(side * apart, eyeY, r, pose, look.eyeWhite);
     });
     const blush = look.wool && !baby ? 'rgba(255, 170, 170, 0.35)' : 'rgba(255, 110, 130, 0.38)';
-    [-1, 1].forEach(function(side) { spot(side * (look.eyesUp ? 25 : 21), h.y + (look.eyesUp ? 4 : 8), 5, 3.2, blush); });
+    const flush = 1 + pose.puff * 0.8;
+    [-1, 1].forEach(function(side) { spot(side * (look.eyesUp ? 25 : 21), h.y + (look.eyesUp ? 4 : 8), 5 * flush, 3.2 * flush, blush); });
     if (look.beak) beak(look, h.y + 3, pose);
     else if (look.wideMouth) mouth(0, h.y + 6, 15, pose);
     else MUZZLES[look.muzzle || 'none'](look, h.y + 3, pose);
@@ -734,7 +752,7 @@ const drawCritter = (function() {
     }
   };
 
-  const REST = { t: 0, step: 0, walk: 0, look: [0, 0], mouth: 0, eyes: 'open', blink: false, arms: 0, tilt: 0, belly: 0, held: 0 };
+  const REST = { t: 0, step: 0, walk: 0, look: [0, 0], mouth: 0, eyes: 'open', blink: false, arms: 0, tilt: 0, belly: 0, puff: 0, lick: 0, held: 0 };
   const looks = {};
 
   return function(ctx, key, pose, baby) {
