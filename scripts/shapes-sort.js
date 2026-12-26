@@ -726,7 +726,7 @@ function dropSortBlock(block, spot) {
   block.bumpFor = SORT_BUMP_SECONDS;
   block.pace = 18;
   block.shake = 1;
-  audio.playBump();
+  audio.playKnock();
   sortBoard.misses += 1;
   sortSaveRound();
   session.mutateStats(function(stats) { pushUniqueStruggle(stats.sortHard, block.item.key); });

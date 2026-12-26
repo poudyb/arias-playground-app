@@ -317,23 +317,44 @@ function createAudioFeedback() {
     });
   }
 
+  function woodTap(ctx, at, volume, modes) {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.012), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+    modes.forEach(function(mode) {
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      filter.type = 'bandpass';
+      filter.frequency.value = mode[0];
+      filter.Q.value = mode[1];
+      gain.gain.setValueAtTime(volume * mode[2], at);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + mode[3]);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start(at);
+      source.stop(at + mode[3] + 0.02);
+    });
+  }
+
   function playClunk() {
     whenRunning(function(ctx) {
-      const at = ctx.currentTime;
-      [[150, 92, 0.34, 0.2], [460, 340, 0.12, 0.08], [1150, 900, 0.05, 0.035]].forEach(function(t) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(t[0], at);
-        osc.frequency.exponentialRampToValueAtTime(t[1], at + t[3]);
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(t[2], at + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + t[3]);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(at);
-        osc.stop(at + t[3] + 0.02);
-      });
+      const at = ctx.currentTime + 0.01;
+      woodTap(ctx, at - 0.008, 0.25, [[3100, 3, 0.9, 0.012], [1700, 6, 2, 0.02]]);
+      woodTap(ctx, at, 1, [[2400, 2, 0.9, 0.03], [680, 12, 5, 0.15], [1290, 10, 3, 0.1], [190, 9, 9, 0.4], [330, 10, 5, 0.3]]);
+      woodTap(ctx, at + 0.1, 0.3, [[2800, 2, 0.9, 0.02], [760, 12, 5, 0.08], [1450, 10, 3, 0.06], [200, 9, 6, 0.16]]);
+      woodTap(ctx, at + 0.17, 0.14, [[2900, 2, 0.9, 0.018], [810, 12, 5, 0.06], [1520, 10, 3, 0.05]]);
+    });
+  }
+
+  function playKnock() {
+    whenRunning(function(ctx) {
+      const at = ctx.currentTime + 0.01;
+      woodTap(ctx, at, 0.6, [[4200, 3, 1.4, 0.012], [3000, 4, 1.2, 0.025], [1150, 10, 5, 0.06], [2350, 9, 3, 0.04]]);
+      woodTap(ctx, at + 0.045, 0.2, [[3600, 3, 1, 0.012], [1320, 10, 5, 0.035], [2600, 9, 3, 0.025]]);
+      woodTap(ctx, at + 0.083, 0.09, [[3900, 3, 1, 0.01], [1240, 10, 5, 0.03]]);
     });
   }
 
@@ -363,7 +384,7 @@ function createAudioFeedback() {
   SOUND_SWITCH.onSound(playSoundOn);
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
-  return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playPluck };
+  return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };
 }
 
 function setupInteractionUnlock(callbacks = []) {

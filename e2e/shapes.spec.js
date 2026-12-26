@@ -23,7 +23,7 @@ async function listen(page) {
     };
     window.acted = [];
     huntAliveSound = function (name) { acted.push(name); };
-    ['playBump', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime', 'playPluck'].forEach(function (name) {
+    ['playKnock', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime', 'playPluck'].forEach(function (name) {
       const sound = audio[name];
       audio[name] = function () {
         played.push(name);
@@ -135,7 +135,7 @@ atEverySize(function (test) {
     await dragBlock(page, 0, wrong);
     await page.clock.runFor(150);
     await proof('sort-bump');
-    expect(await page.evaluate(function () { return { misses: sortBoard.misses, played: played }; })).toEqual({ misses: 1, played: ['playBump'] });
+    expect(await page.evaluate(function () { return { misses: sortBoard.misses, played: played }; })).toEqual({ misses: 1, played: ['playKnock'] });
     await expect(page.locator('.celebration-emoji')).toHaveCount(0);
     await page.clock.runFor(1200);
     expect(await page.evaluate(function () {
