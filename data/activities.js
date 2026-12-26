@@ -57,7 +57,7 @@ const ACTIVITIES = [
       '<span class="game-tile__art__shape">⭐</span>',
     sessionKey: 'ariaShapesSession',
     statsKey: 'ariaShapesStats',
-    defaultStats: function() { return createModeStats('freeShapes'); }
+    defaultStats: createShapesStats
   },
   {
     id: 'colors',

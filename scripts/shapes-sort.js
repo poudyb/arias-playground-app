@@ -1,0 +1,641 @@
+const sortViewEl = document.getElementById('view-sort');
+const sortCanvasEl = document.getElementById('sort-canvas');
+
+const SORT_LADDER_KEY = 'ariaShapeSortLadder';
+const SORT_PITCH_X = 1.62;
+const SORT_PITCH_Y = 1.58;
+const SORT_LID_MARGIN = 0.4;
+const SORT_FACE = 0.46;
+const SORT_TRAY_PITCH = 1.5;
+const SORT_TRAY_APART = 0.6;
+const SORT_TAP_SLACK_PX = 9;
+const SORT_TOUCH_LIFT_PX = 34;
+const SORT_GRAB_PX = 22;
+const SORT_SINK_SECONDS = 0.24;
+const SORT_BUMP_SECONDS = 0.5;
+const SORT_SEATED_SCALE = 0.94;
+
+let sortBoard = null;
+let sortBlocks = [];
+let sortUnit = 80;
+let sortBox = { x: 0, y: 0, w: 0, h: 0, face: 0 };
+let sortTray = { x: 0, y: 0, w: 0, h: 0 };
+let sortHeld = null;
+let sortSerial = 0;
+let sortTimers = [];
+let sortWiggle = 0;
+let sortLastTried = null;
+
+const sortNight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
+
+const sortLadder = createLadderProgression({
+  storageKey: SORT_LADDER_KEY,
+  rungs: SORT_LEVELS.length,
+  promoteAfter: 2,
+  demoteAfter: 2
+});
+
+const sortStage = createPlayCanvas(sortCanvasEl, {
+  onResize: layoutSort,
+  onFrame: drawSortFrame
+});
+
+const sortHint = createHintNudge({
+  idleMs: 9000,
+  onFlash: showSortHint,
+  isActive: function() {
+    return sortBoard != null && !sortBoard.done && !sortHeld && !session.isSessionEnded();
+  }
+});
+
+function sortRoundKey() {
+  return MODE_SESSION_KEY + ':sort';
+}
+
+function sortSaveRound() {
+  if (!sortBoard || sortBoard.done) {
+    saveRoundState(sortRoundKey(), null);
+    return;
+  }
+  saveRoundState(sortRoundKey(), {
+    rung: sortBoard.rung,
+    holes: sortBoard.holes.map(function(hole) { return { key: hole.key, kind: hole.kind, turn: hole.turn }; }),
+    seated: sortBoard.holes.map(function(hole, i) { return hole.filled ? i : -1; }).filter(function(i) { return i >= 0; }),
+    misses: sortBoard.misses,
+    hinted: sortBoard.hinted
+  });
+}
+
+function sortLater(ms, fn) {
+  const serial = sortSerial;
+  const id = window.setTimeout(function() {
+    sortTimers = sortTimers.filter(function(t) { return t !== id; });
+    if (serial === sortSerial && !session.isSessionEnded()) fn();
+  }, ms);
+  sortTimers.push(id);
+}
+
+function makeSortBlock(hole, index) {
+  const item = shapeForKey(hole.key);
+  return {
+    item: item, kind: hole.kind, hole: index, color: item.color,
+    x: 0, y: 0, home: { x: 0, y: 0 }, angle: 0, turnTo: 0,
+    lift: 0, tilt: 0, shake: 0, hop: 0, hopping: 0, glow: 0, wait: 0, pace: 13,
+    seated: false, sink: 0, sinking: false, bumpAt: null, bumpFor: 0
+  };
+}
+
+function setUpSortBoard(dealt, seated) {
+  const level = SORT_LEVELS[dealt.rung];
+  sortBoard = {
+    rung: dealt.rung, level: level, misses: dealt.misses || 0, hinted: !!dealt.hinted, done: false,
+    holes: dealt.holes.map(function(hole, i) {
+      return { key: hole.key, kind: hole.kind, turn: hole.turn, x: 0, y: 0, filled: seated.indexOf(i) >= 0, glow: 0 };
+    }),
+    split: [dealt.holes.length]
+  };
+  sortBlocks = sortBoard.holes.map(makeSortBlock);
+  sortBlocks.forEach(function(block) {
+    if (!sortBoard.holes[block.hole].filled) return;
+    block.seated = true;
+    block.sink = 1;
+    block.angle = fitTurn(block.kind, sortBoard.holes[block.hole].turn);
+    block.turnTo = block.angle;
+  });
+  sortLastTried = null;
+  sortWiggle = 0;
+}
+
+function dealSort() {
+  sortSerial += 1;
+  setUpSortBoard(dealSortBoard(sortLadder.getRung(), SHAPES), []);
+  sortSaveRound();
+  sortStage.start();
+  const size = sortStage.size();
+  layoutSort(size.w, size.h);
+  sortBlocks.forEach(function(block, i) {
+    block.wait = 0.25 + i * 0.08;
+    block.x = block.home.x;
+    block.y = size.h + 160;
+  });
+  sortLater(650, function() { speakText('Put the blocks in the box!', { rate: 0.9 }); });
+  sortHint.reset(12000);
+  sortStage.wake();
+}
+
+function enterSort() {
+  if (session.isSessionEnded()) return;
+  if (sortBoard && !sortBoard.done) {
+    sortStage.start();
+    const size = sortStage.size();
+    layoutSort(size.w, size.h);
+    sortHint.reset();
+    sortStage.wake();
+    return;
+  }
+  const saved = restoreSortBoard(loadRoundState(sortRoundKey()), SHAPES);
+  if (!saved) {
+    dealSort();
+    return;
+  }
+  sortSerial += 1;
+  setUpSortBoard(saved, saved.seated);
+  sortStage.start();
+  const size = sortStage.size();
+  layoutSort(size.w, size.h);
+  sortHint.reset();
+  sortStage.wake();
+}
+
+function stopSort() {
+  sortSerial += 1;
+  sortTimers.forEach(function(id) { clearTimeout(id); });
+  sortTimers = [];
+  sortHint.stop();
+  sortStage.stop();
+  sortHeld = null;
+  sortBlocks.forEach(function(block) {
+    if (block.sinking) settleSortBlock(block);
+    block.bumpAt = null;
+    block.bumpFor = 0;
+    block.wait = 0;
+  });
+  if (sortBoard && sortBoard.done) sortBoard = null;
+}
+
+function sortFit(w, h, split, trayRows, share) {
+  const n = sortBoard.holes.length;
+  const pad = 10;
+  const boxH = (h - pad * 2) * share;
+  const trayH = h - pad * 2 - boxH - 12;
+  const cols = Math.max.apply(null, split);
+  const uBox = Math.min((w - pad * 2) / (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2), boxH / (split.length * SORT_PITCH_Y + SORT_LID_MARGIN + SORT_FACE));
+  const trayCols = Math.ceil(n / trayRows);
+  const uTray = Math.min((w - pad * 2) / (trayCols * SORT_TRAY_PITCH + 0.3), trayH / (trayRows * 1.42 + 0.2));
+  return { u: Math.min(uBox, uTray, Math.min(w, h) * 0.2), split: split, trayRows: trayRows, boxH: boxH, trayH: trayH, pad: pad };
+}
+
+function layoutSort(w, h) {
+  if (!sortBoard || !w || !h) return;
+  const n = sortBoard.holes.length;
+  let best = null;
+  SORT_ROW_SPLITS[n].forEach(function(split) {
+    (n <= 3 ? [1] : [1, 2]).forEach(function(trayRows) {
+      for (let share = 0.5; share <= 0.661; share += 0.02) {
+        const fit = sortFit(w, h, split, trayRows, share);
+        if (!best || fit.u > best.u + 0.5) best = fit;
+      }
+    });
+  });
+  const u = best.u;
+  sortUnit = u;
+  sortBoard.split = best.split;
+  const cols = Math.max.apply(null, best.split);
+  const lidW = (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2) * u;
+  const lidH = (best.split.length * SORT_PITCH_Y + SORT_LID_MARGIN) * u;
+  const trayH = Math.min(best.trayH, (best.trayRows * 1.45 + 0.5) * u);
+  const gap = Math.max(16, u * 0.35);
+  const used = lidH + SORT_FACE * u + gap + trayH;
+  const boxTop = Math.max(best.pad, (h - used) / 2);
+  sortBox = { x: w / 2 - lidW / 2, y: boxTop, w: lidW, h: lidH, face: SORT_FACE * u };
+  let at = 0;
+  best.split.forEach(function(count, row) {
+    for (let i = 0; i < count; i++) {
+      const hole = sortBoard.holes[at + i];
+      hole.x = w / 2 + (i - (count - 1) / 2) * SORT_PITCH_X * u;
+      hole.y = boxTop + (SORT_LID_MARGIN / 2 + (row + 0.5) * SORT_PITCH_Y) * u;
+    }
+    at += count;
+  });
+
+  const trayTop = boxTop + lidH + SORT_FACE * u + gap;
+  const trayCols = Math.ceil(n / best.trayRows);
+  const trayW = Math.min(w - best.pad * 2, (trayCols * SORT_TRAY_PITCH + 0.6) * u);
+  sortTray = { x: w / 2 - trayW / 2, y: trayTop, w: trayW, h: trayH };
+  const slots = [];
+  for (let row = 0; row < best.trayRows; row++) {
+    const count = row < best.trayRows - 1 ? trayCols : n - trayCols * (best.trayRows - 1);
+    const pitch = Math.min(SORT_TRAY_PITCH * 1.25, (trayW / u - 0.3) / count) * u;
+    for (let i = 0; i < count; i++) {
+      slots.push({ x: w / 2 + (i - (count - 1) / 2) * pitch, y: trayTop + (row + 0.5) * trayH / best.trayRows });
+    }
+  }
+  const orderKey = best.split.join(',') + '/' + best.trayRows;
+  if (sortBoard.orderKey !== orderKey) {
+    sortBoard.orderKey = orderKey;
+    sortBoard.trayOrder = trayOrder(
+      sortBoard.holes.map(function(hole) { return hole.x / u; }),
+      slots.map(function(slot) { return slot.x / u; }),
+      SORT_TRAY_APART
+    );
+  }
+  sortBoard.trayOrder.forEach(function(holeIndex, slot) {
+    sortBlocks[holeIndex].home = slots[slot];
+  });
+  sortBlocks.forEach(function(block) {
+    if (block === (sortHeld && sortHeld.block) || block.wait > 0) return;
+    const to = sortRestingSpot(block);
+    block.x = to.x;
+    block.y = to.y;
+  });
+  if (SEASON.restOn) SEASON.restOn(sortCanvasEl, { x: sortBox.x, y: sortBox.y, w: sortBox.w, h: sortBox.h + sortBox.face }, u * 0.22);
+}
+
+function sortRestingSpot(block) {
+  if (block.seated || block.sinking) {
+    const hole = sortBoard.holes[block.hole];
+    return { x: hole.x, y: hole.y };
+  }
+  if (block.bumpFor > 0) return block.bumpAt;
+  return block.home;
+}
+
+function sortBlockSize(kind) {
+  return SORT_BLOCK_SIZES[kind];
+}
+
+function sortHoleOutline(hole, grow) {
+  const size = sortBlockSize(hole.kind);
+  const u = sortUnit * SORT_HOLE_GROWTH * (grow || 1);
+  return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) { return [hole.x + p[0], hole.y + p[1]]; });
+}
+
+function sortBlockOutline(block) {
+  const size = sortBlockSize(block.kind);
+  const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05) * (1 - (1 - SORT_SEATED_SCALE) * block.sink);
+  const wobble = Math.sin(block.shake * 22) * block.shake * 9;
+  const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06;
+  const y = block.y - block.lift * 8 - block.hop * 12 + block.sink * sortUnit * 0.05;
+  return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) { return [x + p[0], y + p[1]]; });
+}
+
+function drawSortTray(ctx) {
+  const night = sortNight.matches;
+  ctx.fillStyle = night ? 'rgba(40, 30, 60, 0.82)' : 'rgba(255, 255, 255, 0.78)';
+  drawRounded(ctx, sortTray.x, sortTray.y, sortTray.w, sortTray.h, 26);
+  ctx.fill();
+  ctx.strokeStyle = night ? 'rgba(255, 255, 255, 0.16)' : 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+}
+
+function drawSortLid(ctx) {
+  const u = sortUnit;
+  const b = sortBox;
+  const r = u * 0.22;
+  ctx.fillStyle = 'rgba(60, 30, 10, 0.22)';
+  drawRounded(ctx, b.x + u * 0.06, b.y + u * 0.14, b.w, b.h + b.face, r);
+  ctx.fill();
+
+  const front = ctx.createLinearGradient(0, b.y + b.h - r, 0, b.y + b.h + b.face);
+  front.addColorStop(0, '#c47a35');
+  front.addColorStop(1, '#a35f24');
+  ctx.fillStyle = front;
+  drawRounded(ctx, b.x, b.y + b.h - r, b.w, b.face + r, r);
+  ctx.fill();
+  ctx.strokeStyle = '#7a4419';
+  ctx.lineWidth = Math.max(2, u * 0.03);
+  ctx.stroke();
+
+  const top = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+  top.addColorStop(0, '#f7cd84');
+  top.addColorStop(1, '#e9ac5c');
+  ctx.fillStyle = top;
+  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.fill();
+  ctx.save();
+  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(150, 84, 30, 0.16)';
+  ctx.lineWidth = Math.max(1.2, u * 0.018);
+  for (let i = 1; i < 7; i++) {
+    const y = b.y + (b.h * i) / 7;
+    ctx.beginPath();
+    ctx.moveTo(b.x, y);
+    ctx.bezierCurveTo(b.x + b.w * 0.3, y - u * 0.05 * (i % 2 ? 1 : -1), b.x + b.w * 0.65, y + u * 0.06 * (i % 2 ? 1 : -1), b.x + b.w, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255, 245, 220, 0.7)';
+  ctx.lineWidth = Math.max(2, u * 0.035);
+  ctx.beginPath();
+  ctx.moveTo(b.x + r, b.y + ctx.lineWidth / 2 + 1);
+  ctx.lineTo(b.x + b.w - r, b.y + ctx.lineWidth / 2 + 1);
+  ctx.stroke();
+  ctx.strokeStyle = '#8a4f1e';
+  ctx.lineWidth = Math.max(2, u * 0.03);
+  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
+  ctx.stroke();
+}
+
+function drawSortHole(ctx, hole, block) {
+  const u = sortUnit;
+  const points = sortHoleOutline(hole);
+  if (sortBoard.level.rims === 'color') {
+    tracePolygon(ctx, sortHoleOutline(hole, 1.11));
+    ctx.fillStyle = block.color;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.lineWidth = Math.max(1.5, u * 0.02);
+    ctx.stroke();
+  } else {
+    tracePolygon(ctx, sortHoleOutline(hole, 1.07));
+    ctx.fillStyle = 'rgba(255, 240, 210, 0.55)';
+    ctx.fill();
+  }
+  ctx.save();
+  tracePolygon(ctx, points);
+  ctx.clip();
+  ctx.fillStyle = '#6e4325';
+  ctx.fill();
+  tracePolygon(ctx, points.map(function(p) { return [p[0] - u * 0.04, p[1] - u * 0.07]; }));
+  ctx.fillStyle = '#2b190d';
+  ctx.fill();
+  ctx.beginPath();
+  points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+  ctx.closePath();
+  points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0] + u * 0.07, p[1] + u * 0.11); });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.fill('evenodd');
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(70, 35, 10, 0.75)';
+  ctx.lineWidth = Math.max(1.5, u * 0.022);
+  tracePolygon(ctx, points);
+  ctx.stroke();
+}
+
+function drawSortHoleGlow(ctx, hole) {
+  if (hole.glow <= 0) return;
+  tracePolygon(ctx, sortHoleOutline(hole, 1.04));
+  ctx.fillStyle = 'rgba(255, 241, 118, ' + Math.min(0.7, hole.glow * 0.7) + ')';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 179, 0, ' + Math.min(1, hole.glow) + ')';
+  ctx.lineWidth = sortUnit * 0.08;
+  ctx.stroke();
+}
+
+function drawSortBlock(ctx, block) {
+  const u = sortUnit;
+  const points = sortBlockOutline(block);
+  if (block.sink > 0) {
+    ctx.save();
+    tracePolygon(ctx, sortHoleOutline(sortBoard.holes[block.hole]));
+    ctx.clip();
+    paintBlock(ctx, points, block.color, u);
+    tracePolygon(ctx, points);
+    ctx.fillStyle = 'rgba(30, 12, 0, ' + block.sink * 0.24 + ')';
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  const drop = 3 + block.lift * 15 + block.hop * 10;
+  ctx.fillStyle = 'rgba(20, 40, 60, ' + (0.24 - block.lift * 0.07) + ')';
+  ctx.lineJoin = 'round';
+  tracePolygon(ctx, points.map(function(q) { return [q[0] + drop * 0.45, q[1] + drop]; }));
+  ctx.fill();
+  if (block.glow > 0) {
+    ctx.strokeStyle = 'rgba(255, 235, 59, ' + Math.min(1, block.glow) + ')';
+    ctx.lineWidth = u * 0.2;
+    tracePolygon(ctx, points);
+    ctx.stroke();
+  }
+  paintBlock(ctx, points, block.color, u);
+}
+
+function drawSortFrame(ctx, w, h, dt) {
+  if (!sortBoard) return false;
+  const busy = stepSort(dt);
+  const lifted = sortBlocks.filter(function(block) { return block.sink === 0; });
+  lifted.sort(function(a, b) { return a.lift - b.lift; });
+  drawSortTray(ctx);
+  ctx.save();
+  if (sortWiggle > 0) {
+    const cx = sortBox.x + sortBox.w / 2;
+    const cy = sortBox.y + sortBox.h;
+    ctx.translate(cx, cy - Math.abs(Math.sin(sortWiggle * 9)) * sortWiggle * sortUnit * 0.18);
+    ctx.rotate(Math.sin(sortWiggle * 24) * sortWiggle * 0.05);
+    ctx.translate(-cx, -cy);
+  }
+  drawSortLid(ctx);
+  sortBoard.holes.forEach(function(hole, i) { drawSortHole(ctx, hole, sortBlocks[i]); });
+  sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
+  sortBoard.holes.forEach(function(hole) { drawSortHoleGlow(ctx, hole); });
+  ctx.restore();
+  lifted.forEach(function(block) { if (block.wait <= 0) drawSortBlock(ctx, block); });
+  return busy;
+}
+
+function stepSort(dt) {
+  let busy = sortHeld != null || sortWiggle > 0;
+  sortWiggle = Math.max(0, sortWiggle - dt / 0.8);
+  sortBoard.holes.forEach(function(hole) {
+    if (hole.glow > 0) busy = true;
+    hole.glow = Math.max(0, hole.glow - dt * 0.8);
+  });
+  sortBlocks.forEach(function(block) {
+    if (block.wait > 0) {
+      block.wait -= dt;
+      busy = true;
+      return;
+    }
+    const mine = sortHeld && sortHeld.block === block;
+    const to = mine ? { x: sortHeld.x + sortHeld.dx, y: sortHeld.y + sortHeld.dy - sortHeld.lift * block.lift } : sortRestingSpot(block);
+    const x = sortToward(block.x, to.x, dt, mine ? 30 : block.pace);
+    const lean = mine ? Math.max(-9, Math.min(9, (x - block.x) / dt * 0.012)) : 0;
+    if (Math.hypot(to.x - block.x, to.y - block.y) > 0.3) busy = true;
+    block.x = x;
+    block.y = sortToward(block.y, to.y, dt, mine ? 30 : block.pace);
+    block.tilt = sortToward(block.tilt, lean, dt, 12);
+    const liftTo = mine ? 1 : block.bumpFor > 0 ? 0.45 : block.sinking && block.sink === 0 ? 0.35 : 0;
+    block.lift = sortToward(block.lift, liftTo, dt, 16);
+    block.shake = Math.max(0, block.shake - dt * 2.2);
+    block.glow = Math.max(0, block.glow - dt * 0.8);
+    if (block.hopping > 0) {
+      block.hopping = Math.max(0, block.hopping - dt / 0.38);
+      block.hop = Math.sin(block.hopping * Math.PI);
+    }
+    if (block.bumpFor > 0) {
+      block.bumpFor = Math.max(0, block.bumpFor - dt);
+      if (block.bumpFor === 0) block.pace = 9;
+      busy = true;
+    }
+    if (block.sinking) {
+      busy = true;
+      const over = Math.hypot(to.x - block.x, to.y - block.y) < Math.max(2, sortUnit * 0.04);
+      if (over || block.sink > 0) {
+        block.sink = Math.min(1, block.sink + dt / SORT_SINK_SECONDS);
+        block.angle = block.turnTo * block.sink + block.angle * (1 - block.sink);
+        if (block.sink === 1) landSortBlock(block);
+      }
+    }
+    if ((block.lift > 0.01 && !block.seated) || block.shake > 0 || block.glow > 0 || block.hop > 0.01) busy = true;
+  });
+  return busy;
+}
+
+function sortToward(from, to, dt, pace) {
+  return from + (to - from) * (1 - Math.exp(-dt * pace));
+}
+
+function sortBlockAt(x, y) {
+  let best = null;
+  sortBlocks.forEach(function(block) {
+    if (block.seated || block.sinking || block.wait > 0) return;
+    const d = distanceToOutline(sortBlockOutline(block), x, y);
+    if (d < SORT_GRAB_PX && (!best || d < best.d)) best = { block: block, d: d };
+  });
+  return best && best.block;
+}
+
+function onSortDown(event) {
+  if (session.isSessionEnded() || sortHeld || !sortBoard || sortBoard.done) return;
+  event.preventDefault();
+  const at = sortStage.at(event);
+  const block = sortBlockAt(at.x, at.y);
+  if (!block) {
+    sortHint.poke();
+    return;
+  }
+  sortHeld = {
+    id: event.pointerId, block: block, x: at.x, y: at.y, x0: at.x, y0: at.y,
+    dx: block.x - at.x, dy: block.y - at.y,
+    lift: event.pointerType === 'touch' ? SORT_TOUCH_LIFT_PX : 0, moved: false
+  };
+  block.bumpAt = null;
+  block.bumpFor = 0;
+  sortStage.wake();
+}
+
+function onSortMove(event) {
+  if (!sortHeld || event.pointerId !== sortHeld.id) return;
+  const at = sortStage.at(event);
+  sortHeld.x = at.x;
+  sortHeld.y = at.y;
+  if (!sortHeld.moved && Math.hypot(at.x - sortHeld.x0, at.y - sortHeld.y0) >= SORT_TAP_SLACK_PX) sortHeld.moved = true;
+}
+
+function onSortUp(event) {
+  if (!sortHeld || event.pointerId !== sortHeld.id) return;
+  const was = sortHeld;
+  const block = was.block;
+  sortHeld = null;
+  if (!was.moved || event.type === 'pointercancel') {
+    if (!was.moved) tapSortBlock(block);
+    sortStage.wake();
+    return;
+  }
+  dropSortBlock(block, { x: was.x + was.dx, y: was.y + was.dy - was.lift });
+  sortStage.wake();
+}
+
+function tapSortBlock(block) {
+  block.hopping = 1;
+  speakText(block.item.say, { rate: 0.95 });
+  sortHint.poke();
+}
+
+function dropSortBlock(block, spot) {
+  sortLastTried = block;
+  const target = sortDropTarget(sortBoard.holes, block.kind, spot, sortUnit);
+  if (!target) {
+    block.pace = 9;
+    sortHint.poke();
+    return;
+  }
+  const hole = sortBoard.holes[target.index];
+  if (target.fits) {
+    seatSortBlock(block, target.index);
+    return;
+  }
+  block.bumpAt = { x: hole.x, y: hole.y };
+  block.bumpFor = SORT_BUMP_SECONDS;
+  block.pace = 18;
+  block.shake = 1;
+  audio.playBump();
+  sortBoard.misses += 1;
+  sortSaveRound();
+  session.mutateStats(function(stats) { pushUniqueStruggle(stats.sortHard, block.item.key); });
+  sortHint.registerMiss();
+}
+
+function seatSortBlock(block, holeIndex) {
+  const hole = sortBoard.holes[holeIndex];
+  hole.filled = true;
+  hole.glow = 0;
+  block.sinking = true;
+  block.pace = 22;
+  block.turnTo = fitTurn(block.kind, hole.turn);
+  if (sortBoard.holes.every(function(h) { return h.filled; })) {
+    recordSortBoard();
+    return;
+  }
+  sortSaveRound();
+  sortHint.reset();
+}
+
+function recordSortBoard() {
+  sortBoard.done = true;
+  sortHint.stop();
+  sortLadder.recordRound(sortBoardOutcome(sortBoard.misses, sortBoard.hinted));
+  saveRoundState(sortRoundKey(), null);
+  session.mutateStats(function(stats) { stats.sortBoards += 1; });
+}
+
+function settleSortBlock(block) {
+  block.sinking = false;
+  block.seated = true;
+  block.sink = 1;
+  block.angle = block.turnTo;
+}
+
+function landSortBlock(block) {
+  settleSortBlock(block);
+  audio.playClunk();
+  speakText(block.item.say, { rate: 0.95 });
+  BLUE_FIFTEEN.met(block.item.key);
+  if (sortBoard.done && sortBlocks.every(function(b) { return b.seated; })) celebrateSortBoard();
+}
+
+function celebrateSortBoard() {
+  sortLater(700, function() {
+    sortWiggle = 1;
+    sortStage.wake();
+  });
+  sortLater(1500, function() {
+    audio.playFanfare();
+    sortCelebrate();
+    speakText('You put them all in!', { rate: 0.9 });
+  });
+  sortLater(4300, dealSort);
+}
+
+function sortCelebrate() {
+  const rect = sortCanvasEl.getBoundingClientRect();
+  spawnConfetti({
+    count: 70,
+    originLeft: ((rect.left + sortBox.x + sortBox.w / 2) / window.innerWidth) * 100 + 'vw',
+    originTop: ((rect.top + sortBox.y + sortBox.h / 2) / window.innerHeight) * 100 + 'vh',
+    minDistance: 24,
+    distanceJitter: 48
+  });
+}
+
+function showSortHint(speak) {
+  if (!sortBoard || sortBoard.done) return;
+  sortBoard.hinted = true;
+  const waiting = sortBlocks.filter(function(b) { return !b.seated && !b.sinking; });
+  const block = waiting.indexOf(sortLastTried) >= 0 ? sortLastTried : waiting[0];
+  if (!block) return;
+  sortBoard.holes[block.hole].glow = 1.4;
+  block.glow = 1.6;
+  block.hopping = 1;
+  if (speak) speakText('Put the ' + block.item.say.toLowerCase() + ' here!', { rate: 0.9 });
+  sortSaveRound();
+  sortStage.wake();
+}
+
+sortCanvasEl.addEventListener('pointerdown', onSortDown);
+window.addEventListener('pointermove', onSortMove);
+window.addEventListener('pointerup', onSortUp);
+window.addEventListener('pointercancel', onSortUp);

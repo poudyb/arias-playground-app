@@ -159,5 +159,5 @@ initGamePage({
   session: session,
   stop: stopColorsGame,
   start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
-  onResume: function() { activity.setMode(activity.getMode()); }
+  onResume: function() { activity.resume(); }
 });

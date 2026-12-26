@@ -270,6 +270,6 @@ initGamePage({
   start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
   onResume: function() {
     stopSymbolsGame();
-    activity.setMode(activity.getMode());
+    activity.resume();
   }
 });

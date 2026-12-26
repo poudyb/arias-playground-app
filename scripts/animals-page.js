@@ -217,5 +217,5 @@ initGamePage({
   session: session,
   stop: stopAnimalsGame,
   start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
-  onResume: function() { activity.setMode(activity.getMode()); }
+  onResume: function() { activity.resume(); }
 });

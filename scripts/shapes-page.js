@@ -59,7 +59,29 @@ function renderSummary(board, stats) {
       renderPill: renderShapePill
     }
   }));
+  renderSortSummary(board, stats);
   cancelSpeech();
+}
+
+function plural(count, word) {
+  return count + ' ' + word + (count === 1 ? '' : 's');
+}
+
+function renderSortSummary(board, stats) {
+  if (!stats.visitedSort) {
+    appendMutedSection(board, { modClass: 'score-section--sort', icon: '📦', title: 'Shape Sorter', body: COMMON_NOT_VISITED });
+    return;
+  }
+  const body = createIntroBody(stats.sortBoards === 0
+    ? 'Drop each block in its hole next time!'
+    : 'You filled the toy box ' + plural(stats.sortBoards, 'time') + '!');
+  appendBodyNote(body, 'Now on boxes with ' + SORT_LEVELS[sortLadder.getRung()].about + '. ' +
+    'Two in a row without much trouble move her up; two hard ones move her back.');
+  if (stats.sortHard.length) {
+    appendBodyNote(body, 'These blocks tried a wrong hole first:');
+    body.appendChild(createPillWrap(stats.sortHard, renderShapePill));
+  }
+  appendScoreSection(board, { modClass: 'score-section--sort', icon: '📦', title: 'Shape Sorter', body: body });
 }
 
 function stopShapesGame() {
@@ -69,8 +91,8 @@ function stopShapesGame() {
 const session = createTimedSession({
   sessionKey: MODE_SESSION_KEY,
   statsKey: 'ariaShapesStats',
-  defaultStats: function() { return createModeStats('freeShapes'); },
-  normalizeStats: function(parsed) { return normalizeModeStats(parsed, 'freeShapes', ['freeAnimals']); },
+  defaultStats: createShapesStats,
+  normalizeStats: normalizeShapesStats,
   stopGame: stopShapesGame,
   renderSummary
 });
@@ -144,6 +166,9 @@ activity = createCollectionActivity({
   thumbsDown,
   confetti: { colors: RAINBOW_PALETTE },
   modeSessionKey: MODE_SESSION_KEY,
+  pageModes: {
+    sort: { view: sortViewEl, visitedField: 'visitedSort', enter: enterSort, stop: stopSort }
+  },
   dom: {
     modeBtns,
     viewFreeplay,
@@ -160,5 +185,5 @@ initGamePage({
   session: session,
   stop: stopShapesGame,
   start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
-  onResume: function() { activity.setMode(activity.getMode()); }
+  onResume: function() { activity.resume(); }
 });

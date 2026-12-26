@@ -144,25 +144,12 @@ function drawnCorners(p, u) {
   });
 }
 
-function distanceTo(points, x, y) {
-  let inside = false;
-  let nearest = Infinity;
-  points.forEach(function(p, i) {
-    const q = points[(i + 1) % points.length];
-    if ((p[1] > y) !== (q[1] > y) && x < (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]) + p[0]) inside = !inside;
-    const long = Math.pow(q[0] - p[0], 2) + Math.pow(q[1] - p[1], 2);
-    const t = Math.max(0, Math.min(1, ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / long));
-    nearest = Math.min(nearest, Math.hypot(p[0] + (q[0] - p[0]) * t - x, p[1] + (q[1] - p[1]) * t - y));
-  });
-  return inside ? 0 : nearest;
-}
-
 // The piece under her finger, or just beside it: small fingers miss small corners.
 function pieceAt(x, y) {
   let best = null;
   pieces.forEach(function(p, i) {
     if (p.seat && mode === 'puzzle' && puzzle.level.outline !== 'whole') return;
-    const d = distanceTo(drawnCorners(p, view.u), x, y);
+    const d = distanceToOutline(drawnCorners(p, view.u), x, y);
     if (d < 22 && (!best || d < best.d || (d === best.d && i > best.i))) best = { p: p, d: d, i: i };
   });
   return best && best.p;
@@ -323,35 +310,6 @@ function sparkleAround(points, color) {
 
 // ---- Drawing ------------------------------------------------------------------------------
 
-function tracePolygon(ctx, points) {
-  ctx.beginPath();
-  points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
-  ctx.closePath();
-}
-
-// The same shape, every edge moved in by `by`.
-function shrunk(points, by) {
-  const turn = areaOf(points) < 0 ? -1 : 1;
-  const n = points.length;
-  const lines = points.map(function(p, i) {
-    const q = points[(i + 1) % n];
-    const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    const nx = -(q[1] - p[1]) / long * turn;
-    const ny = (q[0] - p[0]) / long * turn;
-    return { x: p[0] + nx * by, y: p[1] + ny * by, dx: q[0] - p[0], dy: q[1] - p[1], nx: nx, ny: ny };
-  });
-  return {
-    normals: lines,
-    points: lines.map(function(b, i) {
-      const a = lines[(i + n - 1) % n];
-      const cross = a.dx * b.dy - a.dy * b.dx;
-      if (Math.abs(cross) < 1e-6) return [b.x, b.y];
-      const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / cross;
-      return [a.x + a.dx * t, a.y + a.dy * t];
-    })
-  };
-}
-
 // A chunky painted block, lit from the top left whichever way it is turned.
 function drawPiece(ctx, p, u) {
   const points = drawnCorners(p, u);
@@ -368,28 +326,7 @@ function drawPiece(ctx, p, u) {
     ctx.stroke();
   }
 
-  tracePolygon(ctx, points);
-  ctx.fillStyle = p.color;
-  ctx.fill();
-  ctx.strokeStyle = p.color;
-  ctx.lineWidth = Math.max(1.5, u * 0.03);
-  ctx.stroke();
-  const inner = shrunk(points, u * 0.085);
-  points.forEach(function(a, i) {
-    const b = points[(i + 1) % points.length];
-    const light = (inner.normals[i].nx * 0.55 + inner.normals[i].ny * 0.83);
-    ctx.fillStyle = light > 0 ? 'rgba(255, 255, 255, ' + light * 0.5 + ')' : 'rgba(0, 0, 0, ' + -light * 0.24 + ')';
-    tracePolygon(ctx, [a, b, inner.points[(i + 1) % points.length], inner.points[i]]);
-    ctx.fill();
-  });
-  const box = boxAround([points]);
-  const shine = ctx.createLinearGradient(box.x, box.y, box.x + box.w * 0.7, box.y + box.h);
-  shine.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
-  shine.addColorStop(0.55, 'rgba(255, 255, 255, 0.02)');
-  shine.addColorStop(1, 'rgba(0, 0, 0, 0.06)');
-  ctx.fillStyle = shine;
-  tracePolygon(ctx, inner.points);
-  ctx.fill();
+  paintBlock(ctx, points, p.color, u);
 
   if (p.parked && needsTurning(p)) drawTurnArrow(ctx, p.x, p.y, u * 0.2);
 }
@@ -409,16 +346,6 @@ function drawTurnArrow(ctx, x, y, r) {
   const end = [x + Math.cos(1.9) * r, y + Math.sin(1.9) * r];
   tracePolygon(ctx, [[end[0] - r * 0.75, end[1] - r * 0.1], [end[0] + r * 0.2, end[1] - r * 0.6], [end[0] + r * 0.15, end[1] + r * 0.62]]);
   ctx.fill();
-}
-
-function drawRounded(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
 
 function drawTable(ctx, w, h) {
@@ -666,7 +593,7 @@ function freePlaces() {
 
 function isOverPicture(middle) {
   const u = view.u;
-  return puzzle.shapes.some(function(shape) { return distanceTo(shape.map(toPx), view.x + middle[0] * u, view.y + middle[1] * u) < u * 0.3; });
+  return puzzle.shapes.some(function(shape) { return distanceToOutline(shape.map(toPx), view.x + middle[0] * u, view.y + middle[1] * u) < u * 0.3; });
 }
 
 // Tries to settle a piece where it is. Returns 'in', 'turn' (right spot, wrong
@@ -786,7 +713,7 @@ function celebrate() {
 function wakingFigure(figure) {
   const parts = puzzle.shapes.map(function(shape, i) {
     const m = middleOf(shape);
-    const mine = pieces.find(function(p) { return p.seat && distanceTo(tanCorners(p.seat), m[0], m[1]) === 0; }) || pieces[i];
+    const mine = pieces.find(function(p) { return p.seat && distanceToOutline(tanCorners(p.seat), m[0], m[1]) === 0; }) || pieces[i];
     return { points: shape, fill: mine.color, coat: figure.pieces[i][6], on: i };
   });
   const details = (figure.details || []).map(function(part) { return Object.assign({ detail: true }, part); });
@@ -948,9 +875,9 @@ function onDown(event) {
   let isNew = false;
   if (!p && mode === 'freeplay') {
     const stock = freeStock.slice().sort(function(a, b) {
-      return distanceTo(drawnCorners(a, view.u), at.x, at.y) - distanceTo(drawnCorners(b, view.u), at.x, at.y);
+      return distanceToOutline(drawnCorners(a, view.u), at.x, at.y) - distanceToOutline(drawnCorners(b, view.u), at.x, at.y);
     })[0];
-    if (distanceTo(drawnCorners(stock, view.u), at.x, at.y) > 24 || pieces.length >= MOST_FREE_PIECES) return;
+    if (distanceToOutline(drawnCorners(stock, view.u), at.x, at.y) > 24 || pieces.length >= MOST_FREE_PIECES) return;
     p = makePiece(stock.piece, stock.turn, stock.flip, stock.color);
     p.x = stock.x;
     p.y = stock.y;

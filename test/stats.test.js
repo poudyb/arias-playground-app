@@ -58,8 +58,20 @@ test('normalizeModeStats prefers the current field over the legacy one', () => {
   assert.strictEqual(out.freeShapes, 3);
 });
 
+test('Shapes stats from before Sort gain its fields and keep the rest', () => {
+  const out = stats.normalizeShapesStats({ freeAnimals: 4, quizCorrect: 2, visitedChase: true });
+  assert.strictEqual(out.freeShapes, 4);
+  assert.strictEqual(out.quizCorrect, 2);
+  assert.strictEqual(out.visitedChase, true);
+  assert.strictEqual(out.sortBoards, 0);
+  assert.deepStrictEqual(out.sortHard, []);
+  assert.strictEqual(out.visitedSort, false);
+  assert.deepStrictEqual(stats.normalizeShapesStats(null), stats.createShapesStats());
+});
+
 test('normalize* round-trips a full valid stats object unchanged', () => {
   const pairs = [
+    [stats.createShapesStats, stats.normalizeShapesStats],
     [stats.createSameAsStats, stats.normalizeSameAsStats],
     [stats.createMemoryStats, stats.normalizeMemoryStats],
     [stats.createWalkStats, stats.normalizeWalkStats],

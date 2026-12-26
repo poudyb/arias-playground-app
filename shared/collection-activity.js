@@ -169,12 +169,17 @@ function createCollectionActivity(options) {
     onFreeplayInteract,
     onQuizStart,
     onQuizRoundResolved,
-    onModeEnter
+    onModeEnter,
+    pageModes = {}
   } = options;
 
   const { audio, showCelebrationEmojis, spawnConfetti } = feedback;
   const { modeBtns, grid, modeHint, chaseArena, viewFreeplay, appMain, quizTop, quizReplayBtn } = dom;
   const modeNames = Array.prototype.map.call(modeBtns, function(btn) { return btn.dataset.mode; });
+  const gridModes = ['freeplay', 'quiz', 'chase'];
+  modeNames.forEach(function(name) {
+    if (gridModes.indexOf(name) === -1 && !pageModes[name]) throw new Error('No mode called ' + name + ' on this page');
+  });
 
   const chaseHitMargin = 30;
   const chaseRepromptMs = 5000;
@@ -266,11 +271,40 @@ function createCollectionActivity(options) {
     if (idx >= 0) promptItem(idx);
   }
 
+  function pageModeFor(name) {
+    const pageMode = pageModes[name];
+    if (!pageMode) throw new Error('No mode called ' + name + ' on this page');
+    return pageMode;
+  }
+
+  function visitedFieldFor(name) {
+    switch (name) {
+      case 'freeplay': return 'visitedFreeplay';
+      case 'quiz': return 'visitedQuiz';
+      case 'chase': return 'visitedChase';
+      default: return pageModeFor(name).visitedField;
+    }
+  }
+
+  function leaveMode(name) {
+    switch (name) {
+      case null:
+      case 'freeplay':
+      case 'quiz':
+        return;
+      case 'chase':
+        stopChase();
+        return;
+      default:
+        pageModeFor(name).stop();
+    }
+  }
+
   function setMode(newMode) {
     if (session.isSessionEnded()) return;
     if (modeNames.indexOf(newMode) === -1) newMode = 'freeplay';
     if (mode === newMode) return;
-    if (mode === 'chase') stopChase();
+    leaveMode(mode);
     if (stopPrompt) stopPrompt();
 
     mode = newMode;
@@ -284,12 +318,18 @@ function createCollectionActivity(options) {
     quizLocked = false;
 
     const inChase = mode === 'chase';
+    const inGrid = mode === 'freeplay' || mode === 'quiz';
     document.body.classList.toggle('chase-active', inChase);
     grid.style.display = inChase ? 'none' : '';
     chaseArena.style.display = inChase ? 'block' : 'none';
     chaseArena.setAttribute('aria-hidden', inChase ? 'false' : 'true');
     if (appMain) appMain.hidden = inChase;
     if (modeHint) modeHint.hidden = mode !== 'freeplay';
+    if (viewFreeplay) viewFreeplay.hidden = !inGrid;
+    Object.keys(pageModes).forEach(function(name) {
+      pageModes[name].view.hidden = mode !== name;
+      if (appMain) appMain.classList.toggle('app-main--' + name, mode === name);
+    });
 
     if (gridQuizClass) {
       grid.classList.toggle(gridQuizClass, mode === 'quiz');
@@ -298,19 +338,24 @@ function createCollectionActivity(options) {
     if (appMain) appMain.classList.toggle('app-main--quiz', mode === 'quiz');
     if (quizTop) quizTop.hidden = mode !== 'quiz';
 
-    if (mode === 'quiz') {
-      startQuizRound();
-    } else if (mode === 'chase') {
-      startChaseRound();
-    } else if (mode === 'freeplay' && modeHint && freeplayHintText) {
-      modeHint.textContent = freeplayHintText;
+    switch (mode) {
+      case 'freeplay':
+        if (modeHint && freeplayHintText) modeHint.textContent = freeplayHintText;
+        break;
+      case 'quiz':
+        startQuizRound();
+        break;
+      case 'chase':
+        startChaseRound();
+        break;
+      default:
+        pageModeFor(mode).enter();
     }
 
     if (session.shouldTrackStats()) {
+      const visitedField = visitedFieldFor(mode);
       session.mutateStats(function(stats) {
-        if (mode === 'freeplay') stats.visitedFreeplay = true;
-        else if (mode === 'quiz') stats.visitedQuiz = true;
-        else stats.visitedChase = true;
+        stats[visitedField] = true;
       });
     }
 
@@ -318,7 +363,7 @@ function createCollectionActivity(options) {
   }
 
   function handleItemClick(item, index) {
-    if (session.isSessionEnded() || mode === 'chase') return;
+    if (session.isSessionEnded() || (mode !== 'freeplay' && mode !== 'quiz')) return;
 
     if (mode === 'freeplay') {
       session.mutateStats(function(stats) {
@@ -625,7 +670,23 @@ function createCollectionActivity(options) {
     stop: function() {
       hint.stop();
       wrongPause.stop();
-      stopChase();
+      leaveMode(mode);
+    },
+    resume: function() {
+      if (session.isSessionEnded()) return;
+      switch (mode) {
+        case null:
+        case 'freeplay':
+          return;
+        case 'quiz':
+          if (!quizLocked) hint.reset();
+          return;
+        case 'chase':
+          startChaseRound();
+          return;
+        default:
+          pageModeFor(mode).enter();
+      }
     },
     reset: function() {
       stopChase();

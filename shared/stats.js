@@ -59,6 +59,20 @@ function normalizeModeStats(parsed, freeField, legacyFreeFields = []) {
   return out;
 }
 
+function createShapesStats() {
+  return {
+    ...createModeStats('freeShapes'),
+    sortBoards: 0,
+    sortHard: [],
+    visitedSort: false
+  };
+}
+
+function normalizeShapesStats(parsed) {
+  const out = normalizeModeStats(parsed, 'freeShapes', ['freeAnimals']);
+  return normalizeStatsBySchema(out, createShapesStats());
+}
+
 function createSameAsStats() {
   return {
     matchCorrect: 0,
@@ -273,6 +287,8 @@ if (typeof module !== 'undefined' && module.exports) {
     pushUniqueStruggle,
     createModeStats,
     normalizeModeStats,
+    createShapesStats,
+    normalizeShapesStats,
     createSameAsStats,
     normalizeSameAsStats,
     createMemoryStats,

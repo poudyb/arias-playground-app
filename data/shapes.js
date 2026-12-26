@@ -51,44 +51,30 @@ function makeShapeSvg(kind, fill) {
 }
 
 const SHAPES = [
-  { key: 'red_circle', name: 'Red circle', emoji: '🔴', say: 'Red circle' },
-  { key: 'blue_circle', name: 'Blue circle', emoji: '🔵', say: 'Blue circle' },
-  { key: 'red_square', name: 'Red square', emoji: '🟥', say: 'Red square' },
-  { key: 'blue_square', name: 'Blue square', emoji: '🟦', say: 'Blue square' },
-  { key: 'yellow_square', name: 'Yellow square', emoji: '🟨', say: 'Yellow square' },
-  { key: 'red_triangle', name: 'Red triangle', emoji: '🔺', say: 'Red triangle' },
-  { key: 'orange_diamond', name: 'Orange diamond', emoji: '🔶', say: 'Orange diamond' },
-  { key: 'yellow_star', name: 'Yellow star', emoji: '⭐', say: 'Yellow star' },
-  {
-    key: 'green_pentagon',
-    name: 'Green pentagon',
-    emoji: '🟢',
-    say: 'Green pentagon',
-    svgMarkup: makeShapeSvg('pentagon', '#43a047')
-  },
-  {
-    key: 'purple_hexagon',
-    name: 'Purple hexagon',
-    emoji: '🟣',
-    say: 'Purple hexagon',
-    svgMarkup: makeShapeSvg('hexagon', '#8e24aa')
-  },
-  {
-    key: 'teal_parallelogram',
-    name: 'Teal parallelogram',
-    emoji: '🔷',
-    say: 'Teal parallelogram',
-    svgMarkup: makeShapeSvg('parallelogram', '#00897b')
-  },
-  {
-    key: 'pink_trapezoid',
-    name: 'Pink trapezoid',
-    emoji: '💗',
-    say: 'Pink trapezoid',
-    svgMarkup: makeShapeSvg('trapezoid', '#d81b60')
-  }
+  { key: 'red_circle', name: 'Red circle', emoji: '🔴', say: 'Red circle', shape: 'circle', color: '#e53935' },
+  { key: 'blue_circle', name: 'Blue circle', emoji: '🔵', say: 'Blue circle', shape: 'circle', color: '#1e88e5' },
+  { key: 'red_square', name: 'Red square', emoji: '🟥', say: 'Red square', shape: 'square', color: '#e53935' },
+  { key: 'blue_square', name: 'Blue square', emoji: '🟦', say: 'Blue square', shape: 'square', color: '#1e88e5' },
+  { key: 'yellow_square', name: 'Yellow square', emoji: '🟨', say: 'Yellow square', shape: 'square', color: '#fdd835' },
+  { key: 'red_triangle', name: 'Red triangle', emoji: '🔺', say: 'Red triangle', shape: 'triangle', color: '#e53935' },
+  { key: 'orange_diamond', name: 'Orange diamond', emoji: '🔶', say: 'Orange diamond', shape: 'diamond', color: '#fb8c00' },
+  { key: 'yellow_star', name: 'Yellow star', emoji: '⭐', say: 'Yellow star', shape: 'star', color: '#fdd835' },
+  { key: 'green_pentagon', name: 'Green pentagon', emoji: '🟢', say: 'Green pentagon', shape: 'pentagon', color: '#43a047' },
+  { key: 'purple_hexagon', name: 'Purple hexagon', emoji: '🟣', say: 'Purple hexagon', shape: 'hexagon', color: '#8e24aa' },
+  { key: 'teal_parallelogram', name: 'Teal parallelogram', emoji: '🔷', say: 'Teal parallelogram', shape: 'parallelogram', color: '#00897b' },
+  { key: 'pink_trapezoid', name: 'Pink trapezoid', emoji: '💗', say: 'Pink trapezoid', shape: 'trapezoid', color: '#d81b60' }
 ];
+
+const SHAPES_WITHOUT_EMOJI = ['pentagon', 'hexagon', 'parallelogram', 'trapezoid'];
+
+SHAPES.forEach(function(item) {
+  if (SHAPES_WITHOUT_EMOJI.indexOf(item.shape) >= 0) item.svgMarkup = makeShapeSvg(item.shape, item.color);
+});
 
 function shapeForKey(key) {
   return SHAPES.find(function(item) { return item.key === key; });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { SHAPES, shapeForKey };
 }
