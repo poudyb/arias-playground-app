@@ -5,6 +5,7 @@ const gameGrid = document.getElementById('games');
 const gameGridBelow = document.getElementById('games-below');
 const lockOverlay = document.getElementById('session-end-overlay');
 const grownUpsButton = document.getElementById('grown-ups');
+const audio = createAudioFeedback();
 let watchedEndsAt = null;
 let deadlineTimer = null;
 

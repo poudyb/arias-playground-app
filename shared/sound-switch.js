@@ -21,6 +21,7 @@ function createSoundSwitch(storage) {
   const home = document.getElementById('link-home');
   const button = document.createElement('button');
   const silencers = [];
+  const sounders = [];
   let wiggleRestsUntil = 0;
 
   function isOn() {
@@ -57,7 +58,7 @@ function createSoundSwitch(storage) {
     const on = !isOn();
     rememberSound(storage, on);
     show();
-    if (!on) silencers.forEach(function (silence) { silence(); });
+    (on ? sounders : silencers).forEach(function (tell) { tell(); });
   });
   window.addEventListener('pageshow', show);
   show();
@@ -77,7 +78,8 @@ function createSoundSwitch(storage) {
       wiggle();
       return false;
     },
-    onSilence: function (silence) { silencers.push(silence); }
+    onSilence: function (silence) { silencers.push(silence); },
+    onSound: function (sound) { sounders.push(sound); }
   };
 }
 

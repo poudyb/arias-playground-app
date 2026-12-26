@@ -216,6 +216,25 @@ function createAudioFeedback() {
     });
   }
 
+  function playSoundOn() {
+    whenRunning(function(ctx) {
+      [523.25, 783.99].forEach(function(freq, index) {
+        const at = ctx.currentTime + index * 0.11;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.09, at + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.32);
+      });
+    });
+  }
+
   // A big, bright fanfare for clearing a whole memory board - a rising run that
   // lands on a held major chord. Reserved for level-ups so it feels like a real
   // reward, distinct from the smaller per-match chime.
@@ -340,6 +359,8 @@ function createAudioFeedback() {
       });
     });
   }
+
+  SOUND_SWITCH.onSound(playSoundOn);
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
   return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playPluck };

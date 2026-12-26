@@ -1,61 +1,9 @@
-const { atEverySize, playUntil, expect } = require('./play');
+const { atEverySize, playUntil, standInVoice, expect } = require('./play');
 
 const DEVICE_WORD_MS = 500;
 
-async function listen(page) {
-  await page.addInitScript(function (wordMs) {
-    window.heard = { asked: 0, said: 0, played: 0, wiggles: 0 };
-    const voice = new EventTarget();
-    let waiting = [];
-    let saying = null;
-    let timer = null;
-    function sayNext() {
-      timer = null;
-      saying = waiting.shift() || null;
-      if (!saying) return;
-      const utterance = saying;
-      window.heard.said += 1;
-      utterance.dispatchEvent(new Event('start'));
-      timer = setTimeout(function () {
-        saying = null;
-        timer = null;
-        utterance.dispatchEvent(new Event('end'));
-        if (!saying && timer == null) sayNext();
-      }, wordMs);
-    }
-    voice.paused = false;
-    voice.resume = function () {};
-    voice.getVoices = function () { return [{ name: 'Device voice', lang: 'en-US', default: true }]; };
-    voice.speak = function (utterance) {
-      window.heard.asked += 1;
-      waiting.push(utterance);
-      if (!saying && timer == null) timer = setTimeout(sayNext, 0);
-    };
-    voice.cancel = function () {
-      clearTimeout(timer);
-      timer = null;
-      waiting = [];
-      if (!saying) return;
-      const cut = saying;
-      saying = null;
-      setTimeout(function () { cut.dispatchEvent(new Event('error')); }, 0);
-    };
-    Object.defineProperty(window, 'speechSynthesis', { value: voice, configurable: true });
-    [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype].filter(function (node) {
-      return Object.prototype.hasOwnProperty.call(node, 'start');
-    }).forEach(function (node) {
-      const start = node.start;
-      node.start = function () {
-        window.heard.played += 1;
-        return start.apply(this, arguments);
-      };
-    });
-    const add = DOMTokenList.prototype.add;
-    DOMTokenList.prototype.add = function () {
-      if (Array.prototype.includes.call(arguments, 'is-wiggling')) window.heard.wiggles += 1;
-      return add.apply(this, arguments);
-    };
-  }, DEVICE_WORD_MS);
+function listen(page) {
+  return standInVoice(page, DEVICE_WORD_MS);
 }
 
 function heard(page) {
@@ -108,7 +56,7 @@ atEverySize(function (test) {
     await open('memory.html');
     await expect(speaker).toHaveAttribute('aria-pressed', 'false');
     await page.clock.runFor(1000);
-    expect(await heard(page)).toEqual({ asked: 0, said: 0, played: 0, wiggles: 1 });
+    expect(await heard(page)).toEqual({ asked: 0, said: 0, played: 0, wiggles: 1, texts: [] });
     await proof('memory-sound-off');
 
     await page.clock.runFor(1000);
@@ -185,5 +133,24 @@ atEverySize(function (test) {
     await page.clock.runFor(5000);
     expect(await counting(page)).toEqual({ counted: 7, busy: false });
     expect((await heard(page)).said).toBe(saidBefore);
+  });
+
+  test('switching the sound back on answers with a soft chime, at home and in a game', async ({ page, open, press }) => {
+    const speaker = page.locator('#sound-switch');
+    await listen(page);
+    await page.reload();
+    await press(speaker);
+    await page.clock.runFor(500);
+    expect((await heard(page)).played).toBe(0);
+    await press(speaker);
+    await expect.poll(async function () { return (await heard(page)).played; }).toBe(2);
+
+    await open('memory.html');
+    await page.clock.runFor(1000);
+    await press(speaker);
+    await page.clock.runFor(500);
+    const quiet = (await heard(page)).played;
+    await press(speaker);
+    await expect.poll(async function () { return (await heard(page)).played; }).toBe(quiet + 2);
   });
 });

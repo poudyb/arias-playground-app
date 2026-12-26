@@ -69,6 +69,63 @@ async function playUntil(page, isTrue, most) {
   base.expect(await page.evaluate(isTrue), 'within ' + most + ' ms: ' + isTrue).toBe(true);
 }
 
+async function standInVoice(page, wordMs) {
+  await page.addInitScript(function (wordMs) {
+    window.heard = { asked: 0, said: 0, played: 0, wiggles: 0, texts: [] };
+    const voice = new EventTarget();
+    let waiting = [];
+    let saying = null;
+    let timer = null;
+    function sayNext() {
+      timer = null;
+      saying = waiting.shift() || null;
+      if (!saying) return;
+      const utterance = saying;
+      window.heard.said += 1;
+      utterance.dispatchEvent(new Event('start'));
+      timer = setTimeout(function () {
+        saying = null;
+        timer = null;
+        utterance.dispatchEvent(new Event('end'));
+        if (!saying && timer == null) sayNext();
+      }, wordMs);
+    }
+    voice.paused = false;
+    voice.resume = function () {};
+    voice.getVoices = function () { return [{ name: 'Device voice', lang: 'en-US', default: true }]; };
+    voice.speak = function (utterance) {
+      window.heard.asked += 1;
+      window.heard.texts.push(utterance.text);
+      waiting.push(utterance);
+      if (!saying && timer == null) timer = setTimeout(sayNext, 0);
+    };
+    voice.cancel = function () {
+      clearTimeout(timer);
+      timer = null;
+      waiting = [];
+      if (!saying) return;
+      const cut = saying;
+      saying = null;
+      setTimeout(function () { cut.dispatchEvent(new Event('error')); }, 0);
+    };
+    Object.defineProperty(window, 'speechSynthesis', { value: voice, configurable: true });
+    [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype].filter(function (node) {
+      return Object.prototype.hasOwnProperty.call(node, 'start');
+    }).forEach(function (node) {
+      const start = node.start;
+      node.start = function () {
+        window.heard.played += 1;
+        return start.apply(this, arguments);
+      };
+    });
+    const add = DOMTokenList.prototype.add;
+    DOMTokenList.prototype.add = function () {
+      if (Array.prototype.includes.call(arguments, 'is-wiggling')) window.heard.wiggles += 1;
+      return add.apply(this, arguments);
+    };
+  }, wordMs);
+}
+
 function atEverySize(checks) {
   Object.keys(SIZES).forEach(function (name) {
     test.describe(name, function () {
@@ -78,4 +135,4 @@ function atEverySize(checks) {
   });
 }
 
-module.exports = { atEverySize, drawLess, playUntil, expect: base.expect };
+module.exports = { atEverySize, drawLess, playUntil, standInVoice, expect: base.expect };
