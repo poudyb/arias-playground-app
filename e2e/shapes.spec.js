@@ -146,16 +146,21 @@ atEverySize(function (test) {
     const count = await page.evaluate(function () { return sortBlocks.length; });
     for (let i = 0; i < count; i++) {
       await dropInOwnHole(page, i);
+      if (i === 0) {
+        for (let waited = 0; waited < 1000 && await page.evaluate(function () { return sortBlocks[0].sink < 0.3; }); waited += 32) await page.clock.runFor(32);
+        expect(await page.evaluate(function () { return sortBlocks[0].sink; }), 'the block is partway down its hole').toBeLessThan(1);
+        await proof('sort-dropping-in');
+      }
       await page.clock.runFor(700);
       if (i === 0) await proof('sort-midplay');
     }
     expect(await page.evaluate(function () { return sortBlocks.every(function (b) { return b.seated; }); })).toBe(true);
     expect(await page.evaluate(function () {
       return sortBlocks.every(function (b) {
-        const box = boundsOf(sortBlockOutline(b));
-        return box.top + box.h / 2 > sortBoard.holes[b.hole].y + sortUnit * 0.3;
+        const hole = boundsOf(sortHoleOutline(sortBoard.holes[b.hole]));
+        return boundsOf(sortBlockOutline(b)).top > hole.top + hole.h;
       });
-    }), 'each block dropped down into the box, below its hole').toBe(true);
+    }), 'each block dropped through its hole and out of sight').toBe(true);
     expect(await page.evaluate(function () {
       return played.filter(function (name) { return name === 'playClunk'; }).length;
     })).toBe(count);
@@ -208,7 +213,7 @@ atEverySize(function (test) {
           layoutSort(size.w, size.h);
           const reach = sortBlocks.map(function (b) { return boundsOf(sortBlockOutline(Object.assign({}, b, { x: b.home.x, y: b.home.y }))); });
           const low = Math.max.apply(null, reach.map(function (r) { return r.top + r.h; }).concat([sortTray.y + sortTray.h]));
-          if (sortBox.y < 0 || low > size.h || sortBox.x < 0 || sortBox.x + sortBox.w > size.w) out.push(rung + ': ' + Math.round(low) + ' of ' + Math.round(size.h));
+          if (sortBox.y - sortBox.rise < 0 || low > size.h || sortBox.x < 0 || sortBox.x + sortBox.w > size.w) out.push(rung + ': ' + Math.round(low) + ' of ' + Math.round(size.h));
         }
       });
       return out;

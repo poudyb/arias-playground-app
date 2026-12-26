@@ -6,15 +6,15 @@ const SORT_LADDER_KEY = 'ariaShapeSortLadder';
 const SORT_PITCH_X = 1.62;
 const SORT_PITCH_Y = 1.58;
 const SORT_LID_MARGIN = 0.4;
-const SORT_FACE = 0.82;
-const SORT_LID_ROOM = 0.42;
-const SORT_LID_EDGE = 0.13;
-const SORT_BODY_INSET = 0.06;
-const SORT_BODY_TAPER = 0.04;
-const SORT_RIM = 0.11;
+const SORT_RECEDE_X = 0.3;
+const SORT_RECEDE_Y = 0.6;
+const SORT_TALL = 1.45;
+const SORT_LID_THICK = 0.17;
+const SORT_LID_LIP = 0.06;
+const SORT_WALL = 0.13;
+const SORT_FLOOR = 0.08;
+const SORT_LAY_SHARE = 0.3;
 const SORT_BLOCK_DEPTH = 0.13;
-const SORT_DROP_DEPTH = 0.42;
-const SORT_DROP_SHRINK = 0.2;
 const SORT_DEEP = '#2b190d';
 const SORT_HOME_ROOM = 64;
 const SORT_TRAY_PITCH = 1.5;
@@ -33,7 +33,8 @@ const SORT_LEAP_SECONDS = 0.42;
 const SORT_ALIVE_LINGER = 2.6;
 const SORT_POKE_MORE = 2.5;
 const SORT_ALIVE_MOST = 15;
-const SORT_LID_SWING = 1.75;
+const SORT_LID_SWING = 0.8;
+const SORT_LID_OVERSHOOT = 1.06;
 const SORT_LID_OPEN_SECONDS = 0.7;
 const SORT_LID_CLOSE_SECONDS = 0.34;
 const SORT_OUT_OF_BOX = 0.3;
@@ -46,7 +47,7 @@ const SORT_NIGHT_SHADE = '#1a1440';
 let sortBoard = null;
 let sortBlocks = [];
 let sortUnit = 80;
-let sortBox = { x: 0, y: 0, w: 0, h: 0, face: 0 };
+let sortBox = null;
 let sortTray = { x: 0, y: 0, w: 0, h: 0 };
 let sortHeld = null;
 let sortSerial = 0;
@@ -195,13 +196,23 @@ function stopSort() {
   if (sortBoard?.done) sortBoard = null;
 }
 
+function sortLidRise(depth, thick) {
+  const angle = SORT_LID_SWING * SORT_LID_OVERSHOOT;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return Math.max(0, depth * (s - SORT_RECEDE_Y * c) + thick * (c + SORT_RECEDE_Y * s - 1));
+}
+
 function sortFit(w, h, split, trayRows, share) {
   const n = sortBoard.holes.length;
   const pad = 10;
   const boxH = (h - pad * 2) * share;
   const trayH = h - pad * 2 - boxH;
   const cols = Math.max.apply(null, split);
-  const uBox = Math.min((w - pad * 2) / (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2), boxH / (split.length * SORT_PITCH_Y + SORT_LID_MARGIN + SORT_FACE + SORT_LID_ROOM));
+  const deep = split.length * SORT_PITCH_Y + SORT_LID_MARGIN;
+  const across = cols * SORT_PITCH_X + SORT_LID_MARGIN * 2 + SORT_LID_LIP * 2 + SORT_RECEDE_X * (deep + SORT_LID_LIP);
+  const tall = sortLidRise(deep + SORT_LID_LIP, SORT_LID_THICK) + SORT_RECEDE_Y * deep + SORT_TALL;
+  const uBox = Math.min((w - pad * 2) / across, boxH / tall);
   const trayCols = Math.ceil(n / trayRows);
   const uTray = Math.min(
     (w - pad * 2) / (trayCols * SORT_TRAY_PITCH + 0.3),
@@ -227,24 +238,36 @@ function layoutSort(w, h) {
   sortUnit = u;
   sortBoard.split = best.split;
   const cols = Math.max.apply(null, best.split);
-  const lidW = (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2) * u;
-  const lidH = (best.split.length * SORT_PITCH_Y + SORT_LID_MARGIN) * u;
+  const wide = (cols * SORT_PITCH_X + SORT_LID_MARGIN * 2) * u;
+  const deep = (best.split.length * SORT_PITCH_Y + SORT_LID_MARGIN) * u;
+  const tall = SORT_TALL * u;
+  const lip = SORT_LID_LIP * u;
+  const rise = sortLidRise(deep + lip, SORT_LID_THICK * u);
   const gap = Math.max(SORT_GAP_PX, u * SORT_GAP);
   const trayH = Math.min(best.trayH - gap, (best.trayRows * 1.45 + 0.5) * u);
-  const used = SORT_LID_ROOM * u + lidH + SORT_FACE * u + gap + trayH;
-  const boxTop = Math.max(best.pad, (h - used) / 2) + SORT_LID_ROOM * u;
-  sortBox = { x: w / 2 - lidW / 2, y: boxTop, w: lidW, h: lidH, face: SORT_FACE * u };
+  const used = rise + SORT_RECEDE_Y * deep + tall + gap + trayH;
+  const boxTop = Math.max(best.pad, (h - used) / 2) + rise;
+  const across = wide + lip * 2 + SORT_RECEDE_X * (deep + lip);
+  const left = w / 2 - across / 2 + lip * (1 + SORT_RECEDE_X);
+  sortBox = {
+    x: w / 2 - across / 2, y: boxTop, w: across, h: SORT_RECEDE_Y * deep + tall, rise: rise,
+    ox: left, oy: boxTop + SORT_RECEDE_Y * deep + tall, wide: wide, deep: deep, tall: tall,
+    lid: SORT_LID_THICK * u, lip: lip, wall: SORT_WALL * u, drop: tall - (SORT_FLOOR + SORT_BLOCK_DEPTH) * u
+  };
   let at = 0;
   best.split.forEach(function(count, row) {
     for (let i = 0; i < count; i++) {
       const hole = sortBoard.holes[at + i];
-      hole.x = w / 2 + (i - (count - 1) / 2) * SORT_PITCH_X * u;
-      hole.y = boxTop + (SORT_LID_MARGIN / 2 + (row + 0.5) * SORT_PITCH_Y) * u;
+      hole.cx = wide / 2 + (i - (count - 1) / 2) * SORT_PITCH_X * u;
+      hole.cz = deep - (SORT_LID_MARGIN / 2 + (row + 0.5) * SORT_PITCH_Y) * u;
+      const spot = sortAt(hole.cx, tall, hole.cz);
+      hole.x = spot[0];
+      hole.y = spot[1];
     }
     at += count;
   });
 
-  const trayTop = boxTop + lidH + SORT_FACE * u + gap;
+  const trayTop = sortBox.oy + gap;
   const trayCols = Math.ceil(n / best.trayRows);
   const trayW = Math.min(w - best.pad * 2, (trayCols * SORT_TRAY_PITCH + 0.6) * u);
   sortTray = { x: w / 2 - trayW / 2, y: trayTop, w: trayW, h: trayH };
@@ -274,8 +297,12 @@ function layoutSort(w, h) {
     block.x = to.x;
     block.y = to.y;
   });
-  if (SEASON.restOn) SEASON.restOn(sortCanvasEl, { x: sortBox.x, y: sortBox.y, w: sortBox.w, h: sortBox.h + sortBox.face }, u * 0.22);
+  if (SEASON.restOn) SEASON.restOn(sortCanvasEl, { x: sortAt(0, tall, deep)[0], y: boxTop, w: wide, h: sortBox.h }, u * 0.22);
   paintSortBackdrop(w, h);
+}
+
+function sortAt(x, y, z) {
+  return [sortBox.ox + x + SORT_RECEDE_X * z, sortBox.oy - y - SORT_RECEDE_Y * z];
 }
 
 function sortRestingSpot(block) {
@@ -294,7 +321,9 @@ function sortBlockSize(kind) {
 function sortHoleOutline(hole, grow) {
   const size = sortBlockSize(hole.kind);
   const u = sortUnit * SORT_HOLE_GROWTH * (grow || 1);
-  return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) { return [hole.x + p[0], hole.y + p[1]]; });
+  return shapeOutline(hole.kind, size[0] * u, size[1] * u, hole.turn).map(function(p) {
+    return [hole.x + p[0] - SORT_RECEDE_X * p[1], hole.y + SORT_RECEDE_Y * p[1]];
+  });
 }
 
 function sortFall(sink) {
@@ -305,12 +334,18 @@ function sortFall(sink) {
 function sortBlockOutline(block) {
   const size = sortBlockSize(block.kind);
   const fall = sortFall(block.sink);
-  const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05) * (1 - SORT_DROP_SHRINK * fall);
+  const lay = Math.min(1, block.sink / SORT_LAY_SHARE);
+  const flat = lay * lay * (3 - 2 * lay);
+  const lean = SORT_RECEDE_X * flat;
+  const squash = 1 - (1 - SORT_RECEDE_Y) * flat;
+  const scale = sortUnit * (1 + block.lift * 0.06 + block.hop * 0.05);
   const wobble = Math.sin(block.shake * 22) * block.shake * 9;
   const x = block.x + Math.sin(block.shake * 30) * block.shake * sortUnit * 0.06;
   const leap = block.alive ? block.alive.leap * sortUnit * 0.5 : 0;
-  const y = block.y - block.lift * 8 - block.hop * 12 - leap + fall * SORT_DROP_DEPTH * sortUnit;
-  return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) { return [x + p[0], y + p[1]]; });
+  const y = block.y - block.lift * 8 - block.hop * 12 - leap + fall * sortBox.drop;
+  return shapeOutline(block.kind, size[0] * scale, size[1] * scale, block.angle + block.tilt + wobble).map(function(p) {
+    return [x + p[0] - lean * p[1], y + squash * p[1]];
+  });
 }
 
 function paintSortBackdrop(w, h) {
@@ -321,8 +356,8 @@ function paintSortBackdrop(w, h) {
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   const u = sortUnit;
   const b = sortBox;
-  const bottom = b.y + b.h + b.face;
-  const horizon = b.y + b.h * 0.42;
+  const bottom = b.oy;
+  const horizon = b.y + Math.min(b.h - b.tall, b.tall) * 0.5;
   const side = b.x;
   const homeScale = Math.max(0.8, Math.min(1.6, side / 110));
   const besideBox = [-1, 1].map(function(way) { return w / 2 + way * (b.w / 2 + side * 0.5); });
@@ -356,228 +391,286 @@ function sortLidAngle(lid) {
   return SORT_LID_SWING * (1 + 2.2 * back * back * back + 1.2 * back * back);
 }
 
-function traceSortBody() {
-  const u = sortUnit;
-  const b = sortBox;
-  const top = b.y + b.h;
-  const bottom = b.y + b.h + b.face;
-  const left = b.x + SORT_BODY_INSET * u;
-  const right = b.x + b.w - SORT_BODY_INSET * u;
-  const taper = SORT_BODY_TAPER * u;
-  const r = u * 0.14;
-  return function(ctx) {
-    ctx.beginPath();
-    ctx.moveTo(left, top);
-    ctx.lineTo(right, top);
-    ctx.lineTo(right - taper, bottom - r);
-    ctx.quadraticCurveTo(right - taper, bottom, right - taper - r, bottom);
-    ctx.lineTo(left + taper + r, bottom);
-    ctx.quadraticCurveTo(left + taper, bottom, left + taper, bottom - r);
-    ctx.closePath();
-  };
+function sortLidBehind(angle) {
+  return Math.sin(angle) > SORT_RECEDE_Y * Math.cos(angle);
 }
 
-function drawSortBody(ctx) {
+function sortLidAt(x, up, back, angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return sortAt(x, sortBox.tall - sortBox.lid + up * c - back * s, sortBox.deep + back * c + up * s);
+}
+
+function traceSortRounded(ctx, points, radii) {
+  const n = points.length;
+  ctx.beginPath();
+  const start = points[n - 1];
+  const first = points[0];
+  ctx.moveTo((start[0] + first[0]) / 2, (start[1] + first[1]) / 2);
+  points.forEach(function(p, i) {
+    const next = points[(i + 1) % n];
+    ctx.arcTo(p[0], p[1], (p[0] + next[0]) / 2, (p[1] + next[1]) / 2, radii[i]);
+  });
+  ctx.closePath();
+}
+
+function sortSlope(ctx, from, to, stops) {
+  const fill = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
+  stops.forEach(function(color, i) { fill.addColorStop(i / (stops.length - 1), sortWood(color)); });
+  return fill;
+}
+
+function drawSortShadow(ctx) {
   const u = sortUnit;
   const b = sortBox;
-  const r = u * 0.22;
-  const top = b.y + b.h;
-  const edge = SORT_LID_EDGE * u;
-  const bottom = b.y + b.h + b.face;
-  const left = b.x + SORT_BODY_INSET * u;
-  const right = b.x + b.w - SORT_BODY_INSET * u;
+  const foot = sortAt(b.wide / 2, 0, b.deep / 2);
   ctx.save();
-  ctx.translate(b.x + b.w / 2, bottom);
-  ctx.scale(b.w * 0.58, u * 0.22);
+  ctx.translate(foot[0] + u * 0.3, foot[1] + u * 0.14);
+  ctx.scale((b.wide + SORT_RECEDE_X * b.deep) * 0.6, SORT_RECEDE_Y * b.deep * 0.5 + u * 0.34);
   const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  shade.addColorStop(0, 'rgba(30, 50, 20, 0.36)');
+  shade.addColorStop(0, 'rgba(30, 50, 20, 0.4)');
+  shade.addColorStop(0.7, 'rgba(30, 50, 20, 0.22)');
   shade.addColorStop(1, 'rgba(30, 50, 20, 0)');
   ctx.fillStyle = shade;
   ctx.beginPath();
   ctx.arc(0, 0, 1, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
 
-  const body = traceSortBody();
-  body(ctx);
-  const front = ctx.createLinearGradient(0, top, 0, bottom);
-  front.addColorStop(0, sortWood('#c98340'));
-  front.addColorStop(1, sortWood('#a5622a'));
-  ctx.fillStyle = front;
+function drawSortBody(ctx) {
+  const u = sortUnit;
+  const b = sortBox;
+  const top = b.tall - b.lid;
+  const round = u * 0.12;
+  const line = Math.max(2, u * 0.03);
+  drawSortShadow(ctx);
+  ctx.lineJoin = 'round';
+
+  const side = [sortAt(b.wide, 0, 0), sortAt(b.wide, 0, b.deep), sortAt(b.wide, top, b.deep), sortAt(b.wide, top, 0)];
+  traceSortRounded(ctx, side, [0, round * 0.6, 0, 0]);
+  ctx.fillStyle = sortSlope(ctx, side[3], side[0], ['#b8763a', '#93552a']);
   ctx.fill();
   ctx.save();
   ctx.clip();
-  const ends = ctx.createLinearGradient(left, 0, right, 0);
-  ends.addColorStop(0, 'rgba(60, 25, 5, 0.34)');
-  ends.addColorStop(0.09, 'rgba(60, 25, 5, 0)');
-  ends.addColorStop(0.91, 'rgba(60, 25, 5, 0)');
-  ends.addColorStop(1, 'rgba(60, 25, 5, 0.34)');
+  ctx.strokeStyle = 'rgba(80, 38, 10, 0.3)';
+  ctx.lineWidth = Math.max(1.5, u * 0.025);
+  ctx.beginPath();
+  [1, 2].forEach(function(i) {
+    const a = sortAt(b.wide, top * i / 3, 0);
+    const z = sortAt(b.wide, top * i / 3, b.deep);
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(z[0], z[1]);
+  });
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = sortWood('#7a4419');
+  ctx.lineWidth = line;
+  traceSortRounded(ctx, side, [0, round * 0.6, 0, 0]);
+  ctx.stroke();
+
+  const front = [sortAt(0, 0, 0), sortAt(b.wide, 0, 0), sortAt(b.wide, top, 0), sortAt(0, top, 0)];
+  traceSortRounded(ctx, front, [round, round, 0, 0]);
+  ctx.fillStyle = sortSlope(ctx, front[3], front[0], ['#d08a45', '#a8652c']);
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  const ends = ctx.createLinearGradient(front[0][0], 0, front[1][0], 0);
+  ends.addColorStop(0, 'rgba(60, 25, 5, 0.3)');
+  ends.addColorStop(0.07, 'rgba(60, 25, 5, 0)');
+  ends.addColorStop(0.95, 'rgba(255, 230, 190, 0)');
+  ends.addColorStop(1, 'rgba(255, 230, 190, 0.22)');
   ctx.fillStyle = ends;
-  ctx.fillRect(left, top, right - left, bottom - top);
+  ctx.fillRect(front[0][0], front[3][1], front[1][0] - front[0][0], front[0][1] - front[3][1]);
   ctx.strokeStyle = 'rgba(110, 55, 15, 0.32)';
   ctx.lineWidth = Math.max(1.5, u * 0.025);
   ctx.beginPath();
   [1, 2].forEach(function(i) {
-    const y = top + edge + (bottom - top - edge) * i / 3;
-    ctx.moveTo(left, y);
-    ctx.lineTo(right, y);
+    const y = front[3][1] + (front[0][1] - front[3][1]) * i / 3;
+    ctx.moveTo(front[0][0], y);
+    ctx.lineTo(front[1][0], y);
   });
   ctx.stroke();
-  const under = ctx.createLinearGradient(0, top + edge, 0, top + edge + u * 0.18);
-  under.addColorStop(0, 'rgba(50, 20, 0, 0.38)');
+  const under = ctx.createLinearGradient(0, front[3][1], 0, front[3][1] + u * 0.2);
+  under.addColorStop(0, 'rgba(50, 20, 0, 0.42)');
   under.addColorStop(1, 'rgba(50, 20, 0, 0)');
   ctx.fillStyle = under;
-  ctx.fillRect(left, top + edge, right - left, u * 0.18);
+  ctx.fillRect(front[0][0], front[3][1], front[1][0] - front[0][0], u * 0.2);
   ctx.restore();
-  body(ctx);
   ctx.strokeStyle = sortWood('#7a4419');
-  ctx.lineWidth = Math.max(2, u * 0.03);
-  ctx.stroke();
-
-  const band = ctx.createLinearGradient(0, top, 0, top + edge);
-  band.addColorStop(0, sortWood('#dc9b53'));
-  band.addColorStop(1, sortWood('#b26e30'));
-  ctx.fillStyle = band;
-  drawRounded(ctx, b.x, top - r, b.w, edge + r, r);
-  ctx.fill();
+  ctx.lineWidth = line;
+  traceSortRounded(ctx, front, [round, round, 0, 0]);
   ctx.stroke();
 }
 
-function paintSortLidTop(ctx) {
+function sortLidHoles(angle, up) {
+  const g = sortUnit * SORT_HOLE_GROWTH;
+  return sortBoard.holes.map(function(hole) {
+    const size = sortBlockSize(hole.kind);
+    return shapeOutline(hole.kind, size[0] * g, size[1] * g, hole.turn).map(function(p) {
+      return sortLidAt(hole.cx + p[0], up, hole.cz - p[1] - sortBox.deep, angle);
+    });
+  });
+}
+
+function drawSortLid(ctx, angle) {
   const u = sortUnit;
   const b = sortBox;
-  const r = u * 0.22;
-  const top = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
-  top.addColorStop(0, sortWood('#f7cd84'));
-  top.addColorStop(1, sortWood('#e9ac5c'));
-  ctx.fillStyle = top;
-  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
-  ctx.fill();
+  const t = b.lid;
+  const left = -b.lip;
+  const right = b.wide + b.lip;
+  const front = -(b.deep + b.lip);
+  const under = sortLidBehind(angle);
+  const up = under ? 0 : t;
+  const at = function(x, rise, back) { return sortLidAt(x, rise, back, angle); };
+  const line = Math.max(2, u * 0.03);
+  const round = u * 0.1;
   ctx.save();
-  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(150, 84, 30, 0.16)';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = sortWood('#8a4f1e');
+  ctx.lineWidth = line;
+
+  const end = [at(right, 0, front), at(right, 0, 0), at(right, t, 0), at(right, t, front)];
+  tracePolygon(ctx, end);
+  ctx.fillStyle = sortWood('#b5733a');
+  ctx.fill();
+  ctx.stroke();
+
+  const edge = [at(left, 0, front), at(right, 0, front), at(right, t, front), at(left, t, front)];
+  traceSortRounded(ctx, edge, [round * 0.5, 0, 0, round * 0.5]);
+  ctx.fillStyle = sortSlope(ctx, edge[3], edge[0], ['#e7aa62', '#c27c3a']);
+  ctx.fill();
+  ctx.stroke();
+
+  const corners = [at(left, up, front), at(right, up, front), at(right, up, 0), at(left, up, 0)];
+  const holes = sortLidHoles(angle, up);
+  const trace = function() {
+    traceSortRounded(ctx, corners, [round, 0, 0, round]);
+    holes.forEach(function(points) {
+      points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+      ctx.closePath();
+    });
+  };
+  const nearMid = [(corners[0][0] + corners[1][0]) / 2, (corners[0][1] + corners[1][1]) / 2];
+  const farMid = [(corners[2][0] + corners[3][0]) / 2, (corners[2][1] + corners[3][1]) / 2];
+  trace();
+  ctx.fillStyle = under ? sortSlope(ctx, farMid, nearMid, ['#a8692f', '#c88b4c']) : sortSlope(ctx, farMid, nearMid, ['#f9d391', '#eab062']);
+  ctx.fill('evenodd');
+  ctx.save();
+  trace();
+  ctx.clip('evenodd');
+  ctx.strokeStyle = under ? 'rgba(90, 45, 12, 0.18)' : 'rgba(150, 84, 30, 0.16)';
   ctx.lineWidth = Math.max(1.2, u * 0.018);
   for (let i = 1; i < 7; i++) {
-    const y = b.y + (b.h * i) / 7;
+    const back = front * i / 7;
+    const swing = u * 0.06 * (i % 2 ? 1 : -1);
+    const p0 = at(left, up, back);
+    const p1 = at(left + (right - left) * 0.3, up, back - swing);
+    const p2 = at(left + (right - left) * 0.65, up, back + swing);
+    const p3 = at(right, up, back);
     ctx.beginPath();
-    ctx.moveTo(b.x, y);
-    ctx.bezierCurveTo(b.x + b.w * 0.3, y - u * 0.05 * (i % 2 ? 1 : -1), b.x + b.w * 0.65, y + u * 0.06 * (i % 2 ? 1 : -1), b.x + b.w, y);
+    ctx.moveTo(p0[0], p0[1]);
+    ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
     ctx.stroke();
   }
   ctx.restore();
-  ctx.strokeStyle = 'rgba(255, 245, 220, 0.7)';
-  ctx.lineWidth = Math.max(2, u * 0.035);
-  ctx.beginPath();
-  ctx.moveTo(b.x + r, b.y + ctx.lineWidth / 2 + 1);
-  ctx.lineTo(b.x + b.w - r, b.y + ctx.lineWidth / 2 + 1);
-  ctx.stroke();
-  ctx.strokeStyle = sortWood('#8a4f1e');
-  ctx.lineWidth = Math.max(2, u * 0.03);
-  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
-  ctx.stroke();
-}
-
-function drawSortLidFace(ctx, lid) {
-  const b = sortBox;
-  const turn = Math.cos(sortLidAngle(lid));
-  if (lid > 0 && turn <= 0) return;
-  ctx.save();
-  if (lid > 0) {
-    ctx.translate(0, b.y);
-    ctx.scale(1, turn);
-    ctx.translate(0, -b.y);
+  if (!under) {
+    const shine = [at(left + round, up, front + u * 0.05), at(right - u * 0.05, up, front + u * 0.05)];
+    ctx.strokeStyle = 'rgba(255, 248, 225, 0.75)';
+    ctx.lineWidth = Math.max(2, u * 0.035);
+    ctx.beginPath();
+    ctx.moveTo(shine[0][0], shine[0][1]);
+    ctx.lineTo(shine[1][0], shine[1][1]);
+    ctx.stroke();
   }
-  paintSortLidTop(ctx);
-  sortBoard.holes.forEach(function(hole, i) { drawSortHole(ctx, hole, sortBlocks[i]); });
-  if (lid === 0) {
-    sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
-    sortBoard.holes.forEach(function(hole) { drawSortHoleGlow(ctx, hole); });
-  }
-  ctx.restore();
-}
-
-function drawSortLidUnder(ctx, rise) {
-  const u = sortUnit;
-  const b = sortBox;
-  ctx.save();
-  ctx.translate(0, b.y);
-  ctx.scale(1, -rise);
-  ctx.translate(0, -b.y);
-  ctx.fillStyle = sortWood('#d39a57');
-  drawRounded(ctx, b.x, b.y, b.w, b.h, u * 0.22);
-  ctx.fill();
   ctx.strokeStyle = sortWood('#8a4f1e');
-  ctx.lineWidth = Math.max(2, u * 0.03);
+  ctx.lineWidth = line;
+  traceSortRounded(ctx, corners, [round, 0, 0, round]);
   ctx.stroke();
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillStyle = '#000000';
-  sortBoard.holes.forEach(function(hole) {
-    tracePolygon(ctx, sortHoleOutline(hole));
-    ctx.fill();
+  ctx.strokeStyle = 'rgba(70, 35, 10, 0.75)';
+  ctx.lineWidth = Math.max(1.5, u * 0.022);
+  holes.forEach(function(points) {
+    tracePolygon(ctx, points);
+    ctx.stroke();
   });
   ctx.restore();
 }
 
+function sortOpening() {
+  const b = sortBox;
+  const top = b.tall - b.lid;
+  return [sortAt(b.wall, top, b.wall), sortAt(b.wide - b.wall, top, b.wall), sortAt(b.wide - b.wall, top, b.deep - b.wall), sortAt(b.wall, top, b.deep - b.wall)];
+}
+
 function clipSortInside(ctx) {
-  const rim = SORT_RIM * sortUnit;
+  const mouth = sortOpening();
   ctx.beginPath();
-  ctx.rect(sortBox.x + rim, -sortBox.h, sortBox.w - rim * 2, sortBox.y + sortBox.h * 2 - rim);
+  ctx.moveTo(mouth[0][0], mouth[0][1]);
+  ctx.lineTo(mouth[1][0], mouth[1][1]);
+  ctx.lineTo(mouth[2][0], mouth[2][1]);
+  ctx.lineTo(mouth[2][0], -sortBox.h * 4);
+  ctx.lineTo(mouth[0][0], -sortBox.h * 4);
+  ctx.closePath();
   ctx.clip();
 }
 
-function drawSortInside(ctx, lid) {
+function drawSortInside(ctx) {
   const u = sortUnit;
   const b = sortBox;
-  const r = u * 0.22;
-  const rim = SORT_RIM * u;
-  const turn = Math.cos(sortLidAngle(lid));
-  if (turn < 0) drawSortLidUnder(ctx, -turn);
-  const inner = { left: b.x + rim, top: b.y + rim, right: b.x + b.w - rim, bottom: b.y + b.h - rim };
-  const floor = { left: inner.left + u * 0.26, top: inner.top + u * 0.5, right: inner.right - u * 0.26, bottom: inner.bottom };
+  const top = b.tall - b.lid;
+  const low = SORT_FLOOR * u;
+  const near = b.wall;
+  const far = b.deep - b.wall;
+  const left = b.wall;
+  const right = b.wide - b.wall;
+  const mouth = sortOpening();
   ctx.save();
-  drawRounded(ctx, inner.left, inner.top, inner.right - inner.left, inner.bottom - inner.top, r * 0.6);
+  tracePolygon(ctx, mouth);
   ctx.clip();
-  const ground = ctx.createLinearGradient(0, floor.top, 0, floor.bottom);
-  ground.addColorStop(0, sortWood('#7b4720'));
-  ground.addColorStop(1, sortWood('#93582a'));
-  ctx.fillStyle = ground;
-  ctx.fillRect(inner.left, inner.top, inner.right - inner.left, inner.bottom - inner.top);
-  const wall = ctx.createLinearGradient(0, inner.top, 0, floor.top);
-  wall.addColorStop(0, sortWood('#d39a57'));
-  wall.addColorStop(1, sortWood('#b47439'));
-  ctx.fillStyle = wall;
-  tracePolygon(ctx, [[inner.left, inner.top], [inner.right, inner.top], [floor.right, floor.top], [floor.left, floor.top]]);
+  const ground = [sortAt(left, low, near), sortAt(right, low, near), sortAt(right, low, far), sortAt(left, low, far)];
+  tracePolygon(ctx, ground);
+  ctx.fillStyle = sortSlope(ctx, ground[3], ground[0], ['#6f3f1c', '#93582a']);
   ctx.fill();
-  ctx.fillStyle = sortWood('#9c5f2c');
-  tracePolygon(ctx, [[inner.left, inner.top], [floor.left, floor.top], [floor.left, floor.bottom], [inner.left, inner.bottom]]);
+  const back = [sortAt(left, low, far), sortAt(right, low, far), sortAt(right, top, far), sortAt(left, top, far)];
+  tracePolygon(ctx, back);
+  ctx.fillStyle = sortSlope(ctx, back[3], back[0], ['#dca565', '#b1713a']);
   ctx.fill();
-  tracePolygon(ctx, [[inner.right, inner.top], [floor.right, floor.top], [floor.right, floor.bottom], [inner.right, inner.bottom]]);
+  const wall = [sortAt(left, low, near), sortAt(left, low, far), sortAt(left, top, far), sortAt(left, top, near)];
+  tracePolygon(ctx, wall);
+  ctx.fillStyle = sortSlope(ctx, wall[3], wall[0], ['#a6672f', '#83491f']);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(60, 28, 8, 0.35)';
+  const shade = ctx.createLinearGradient(ground[0][0], 0, ground[0][0] + u * 0.7, 0);
+  shade.addColorStop(0, 'rgba(40, 18, 4, 0.35)');
+  shade.addColorStop(1, 'rgba(40, 18, 4, 0)');
+  ctx.fillStyle = shade;
+  tracePolygon(ctx, ground);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60, 28, 8, 0.4)';
   ctx.lineWidth = Math.max(1.5, u * 0.022);
   ctx.beginPath();
-  ctx.moveTo(inner.left, inner.top);
-  ctx.lineTo(floor.left, floor.top);
-  ctx.lineTo(floor.right, floor.top);
-  ctx.lineTo(inner.right, inner.top);
-  ctx.moveTo(floor.left, floor.top);
-  ctx.lineTo(floor.left, floor.bottom);
-  ctx.moveTo(floor.right, floor.top);
-  ctx.lineTo(floor.right, floor.bottom);
+  ctx.moveTo(ground[0][0], ground[0][1]);
+  ctx.lineTo(ground[3][0], ground[3][1]);
+  ctx.lineTo(ground[2][0], ground[2][1]);
+  ctx.moveTo(ground[3][0], ground[3][1]);
+  ctx.lineTo(back[3][0], back[3][1]);
   ctx.stroke();
   ctx.restore();
+
+  const rim = [sortAt(0, top, 0), sortAt(b.wide, top, 0), sortAt(b.wide, top, b.deep), sortAt(0, top, b.deep)];
   ctx.beginPath();
-  ctx.roundRect(b.x, b.y, b.w, b.h, r);
-  ctx.roundRect(b.x + rim, b.y + rim, b.w - rim * 2, b.h - rim * 2, r * 0.6);
+  [rim, mouth].forEach(function(points) {
+    points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+    ctx.closePath();
+  });
   ctx.fillStyle = sortWood('#f2c681');
   ctx.fill('evenodd');
+  ctx.lineJoin = 'round';
   ctx.strokeStyle = sortWood('#8a4f1e');
   ctx.lineWidth = Math.max(2, u * 0.03);
-  drawRounded(ctx, b.x, b.y, b.w, b.h, r);
+  tracePolygon(ctx, rim);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(70, 35, 10, 0.6)';
-  drawRounded(ctx, b.x + rim, b.y + rim, b.w - rim * 2, b.h - rim * 2, r * 0.6);
+  tracePolygon(ctx, mouth);
   ctx.stroke();
   sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
 }
@@ -604,7 +697,7 @@ function drawSortBlock(ctx, block) {
       ctx.clip();
     }
     paintSortBlockSide(ctx, points, mixHexColors(block.color, SORT_DEEP, 0.38 + fall * 0.3));
-    paintBlock(ctx, points, mixHexColors(block.color, SORT_DEEP, fall * 0.45), u);
+    paintBlock(ctx, points, mixHexColors(block.color, SORT_DEEP, fall * 0.4), u);
     ctx.restore();
     return;
   }
@@ -631,17 +724,25 @@ function drawSortFrame(ctx, w, h, dt) {
   const lifted = sortBlocks.filter(function(block) { return block.sink === 0; });
   lifted.sort(function(a, b) { return a.lift - b.lift; });
   const lid = sortAlive ? sortAlive.lid : 0;
+  const angle = sortLidAngle(lid);
+  const behind = sortLidBehind(angle);
   ctx.save();
   if (sortWiggle > 0) {
     const cx = sortBox.x + sortBox.w / 2;
-    const cy = sortBox.y + sortBox.h + sortBox.face;
+    const cy = sortBox.oy;
     ctx.translate(cx, cy - Math.abs(Math.sin(sortWiggle * 9)) * sortWiggle * sortUnit * 0.18);
     ctx.rotate(Math.sin(sortWiggle * 24) * sortWiggle * 0.05);
     ctx.translate(-cx, -cy);
   }
+  if (behind) drawSortLid(ctx, angle);
   drawSortBody(ctx);
-  if (lid > 0) drawSortInside(ctx, lid);
-  drawSortLidFace(ctx, lid);
+  if (lid > 0) drawSortInside(ctx);
+  if (!behind) drawSortLid(ctx, angle);
+  if (lid === 0) {
+    sortBoard.holes.forEach(function(hole, i) { drawSortHole(ctx, hole, sortBlocks[i]); });
+    sortBlocks.forEach(function(block) { if (block.sink > 0 && block.wait <= 0) drawSortBlock(ctx, block); });
+    sortBoard.holes.forEach(function(hole) { drawSortHoleGlow(ctx, hole); });
+  }
   ctx.restore();
   lifted.forEach(function(block) { if (block.wait <= 0) drawSortBlock(ctx, block); });
   return busy;
@@ -765,21 +866,20 @@ function drawSortHole(ctx, hole, block) {
     ctx.fillStyle = 'rgba(255, 240, 210, 0.55)';
     ctx.fill();
   }
+  const box = boundsOf(points);
   ctx.save();
   tracePolygon(ctx, points);
   ctx.clip();
-  ctx.fillStyle = '#6e4325';
+  ctx.fillStyle = sortSlope(ctx, [0, box.top], [0, box.top + sortBox.lid], ['#b07440', '#6e4325']);
   ctx.fill();
-  tracePolygon(ctx, points.map(function(p) { return [p[0] - u * 0.04, p[1] - u * 0.07]; }));
-  ctx.fillStyle = '#2b190d';
+  tracePolygon(ctx, points.map(function(p) { return [p[0], p[1] + sortBox.lid]; }));
+  ctx.fillStyle = SORT_DEEP;
   ctx.fill();
-  ctx.beginPath();
-  points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
-  ctx.closePath();
-  points.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0] + u * 0.07, p[1] + u * 0.11); });
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
-  ctx.fill('evenodd');
+  const dusk = ctx.createLinearGradient(0, box.top + sortBox.lid, 0, box.top + sortBox.lid + u * 0.25);
+  dusk.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+  dusk.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = dusk;
+  ctx.fill();
   ctx.restore();
   ctx.strokeStyle = 'rgba(70, 35, 10, 0.75)';
   ctx.lineWidth = Math.max(1.5, u * 0.022);
