@@ -17,7 +17,11 @@ const FRIEND_LEVELS = {
     { about: 'more animals', steps: [0, 1], fresh: 4, many: 6, counts: [1] },
     { about: 'counting out 2 or 3 of the right food', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3] },
     { about: 'counting out 3 to 5 of the right food', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] },
-    { about: 'counting out 2 to 5 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], decides: true }
+    { about: 'counting out 2 to 5 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], decides: true },
+    { about: 'counting out 6 to 10 of the right food, shown in a ten frame', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10] },
+    { about: 'counting out 6 to 10 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10], decides: true },
+    { about: 'counting out 11 to 20 of the right food, shown in two ten frames', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
+    { about: 'counting out 11 to 20 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], decides: true }
   ],
   babies: [
     { about: '3 babies that look a lot like their mothers', steps: [0], fresh: 3, many: 3 },
@@ -94,7 +98,46 @@ function friendSlot(taken, wanted, slots) {
   return best;
 }
 
+const FRIEND_TOO_MANY = 3;
+const FRIEND_NUMBER_WORDS = [
+  'no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
+  'twenty-one', 'twenty-two'
+];
+
+const FRIEND_DOTS_MOST = 5;
+
+function friendFrames(wants) {
+  return wants > FRIEND_DOTS_MOST ? Math.ceil(wants / 10) : 0;
+}
+
+function friendFrameSlot(i) {
+  return { frame: Math.floor(i / 10), row: Math.floor((i % 10) / 5), col: i % 5 };
+}
+
+const COUNT_OVER_FIRST = 0.22;
+const COUNT_OVER_BEAT = 0.62;
+const COUNT_OVER_TEEN_BEAT = 1;
+const COUNT_OVER_LAST_HOLD = 0.13;
+
+function countOverBeat(n) {
+  return FRIEND_NUMBER_WORDS[n].endsWith('teen') ? COUNT_OVER_TEEN_BEAT : COUNT_OVER_BEAT;
+}
+
+function countOverTimes(wants) {
+  const say = [];
+  let at = COUNT_OVER_FIRST;
+  for (let n = 1; n <= wants; n++) {
+    say.push(at);
+    at += countOverBeat(n);
+  }
+  return { say: say, done: say[wants - 1] + countOverBeat(wants) + COUNT_OVER_LAST_HOLD };
+}
+
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { FRIEND_LEVELS, FRIEND_STEP_NAMES, dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot };
+  module.exports = {
+    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST,
+    dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverTimes
+  };
 }

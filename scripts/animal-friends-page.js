@@ -13,9 +13,6 @@ const NIGHT = '#16224f';
 const GAMES = ['homes', 'food', 'babies'];
 // They come in a bubble, having no legs to walk on.
 const SWIMMERS = ['whale', 'fish', 'octopus'];
-const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
-// It can't hold more than this many too many.
-const TOO_MANY = 3;
 
 const letterFont = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
 const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
@@ -689,42 +686,141 @@ function drawFood(ctx, f) {
   ctx.restore();
 }
 
-// How many it wants, as dots that fill in. Where she decides when it has had
-// enough it is a number, and the dots come after, to count it over together.
 function drawCount(ctx) {
   const number = round.level.decides && round.counted == null;
-  const n = number ? 2 : round.wants;
   const full = round.counted == null ? round.eaten : round.counted;
   const r = subject.size * 7.5;
-  const x = subject.x + subject.size * 62;
-  const y = subject.y - subject.size * 92;
-  const wide = r * (n * 2.6 + 1.6);
+  const frames = number ? 0 : friendFrames(round.wants);
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(x + wide * 0.32, y, wide * 0.62, r * 2.7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  [[-0.38, 2.5, 0.75], [-0.52, 3.9, 0.45]].forEach(function(p) {
+  if (frames) drawFrames(ctx, frames, full, r);
+  else drawDots(ctx, number, full, r);
+}
+
+function aboveHead(w, h) {
+  const margin = land.w * 0.02;
+  return {
+    x: Math.max(margin + w / 2, Math.min(land.w - margin - w / 2, subject.x + subject.size * 16)),
+    y: subject.y - subject.size * 138 - h / 2
+  };
+}
+
+function drawPuffs(ctx, from, to, r) {
+  [[0.3, 0.75], [0.72, 0.45]].forEach(function(p) {
     ctx.beginPath();
-    ctx.arc(x + p[0] * wide * 0.7, y + p[1] * r, r * p[2], 0, Math.PI * 2);
+    ctx.arc(from.x + (to.x - from.x) * p[0], from.y + (to.y - from.y) * p[0], r * p[1], 0, Math.PI * 2);
     ctx.fill();
   });
+}
+
+function puffsAboveHead(ctx, middle, h, r) {
+  drawPuffs(ctx, { x: middle.x + r * 1.5, y: middle.y + h / 2 }, { x: subject.x + subject.size * 30, y: subject.y - subject.size * 112 }, r);
+}
+
+function drawDots(ctx, number, full, r) {
+  const n = number ? 2 : round.wants;
+  const wide = r * (n * 2.6 + 1.6);
+  const middle = land.wide ? { x: subject.x + subject.size * 62 + wide * 0.32, y: subject.y - subject.size * 92 } : aboveHead(wide * 1.24, r * 5.4);
+  ctx.beginPath();
+  ctx.ellipse(middle.x, middle.y, wide * 0.62, r * 2.7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (land.wide) {
+    [[-0.38, 2.5, 0.75], [-0.52, 3.9, 0.45]].forEach(function(p) {
+      ctx.beginPath();
+      ctx.arc(middle.x - wide * 0.32 + p[0] * wide * 0.7, middle.y + p[1] * r, r * p[2], 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else {
+    puffsAboveHead(ctx, middle, r * 5.4, r);
+  }
   if (number) {
     ctx.fillStyle = '#2e7d32';
-    ctx.font = '700 ' + r * 4.4 + 'px Andika, sans-serif';
+    ctx.font = '700 ' + r * 4.4 + 'px ' + letterFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(round.wants, x + wide * 0.32, y + r * 0.2);
+    ctx.fillText(round.wants, middle.x, middle.y + r * 0.2);
     return;
   }
   for (let i = 0; i < n; i++) {
     ctx.beginPath();
-    ctx.arc(x + wide * 0.32 + (i - (n - 1) / 2) * r * 2.5, y, r * (i < full ? 1.1 : 1), 0, Math.PI * 2);
+    ctx.arc(middle.x + (i - (n - 1) / 2) * r * 2.5, middle.y, r * (i < full ? 1.1 : 1), 0, Math.PI * 2);
     ctx.fillStyle = i < full ? '#43a047' : '#e3ebe4';
     ctx.fill();
     ctx.strokeStyle = '#43a047';
     ctx.lineWidth = r * 0.24;
     ctx.stroke();
   }
+}
+
+let framePopAt = [];
+let framesFull = 0;
+
+const FRAME_EDGE = 0.25;
+const FRAME_DOT_STEP = 1.22;
+const FRAME_ACROSS = FRAME_EDGE * 2 + FRAME_DOT_STEP * 4 + 1;
+const FRAME_DOWN = FRAME_EDGE * 2 + FRAME_DOT_STEP + 1;
+const FRAME_GAP = 0.45;
+const FRAME_BUBBLE_EDGE = 0.35;
+const FRAMES_TOP = { beside: 0.11, belowPictureName: 0.15 };
+
+function drawFrames(ctx, frames, full, r) {
+  const s = subject.size;
+  const margin = land.w * 0.02;
+  const across = FRAME_ACROSS + FRAME_BUBBLE_EDGE * 2;
+  const down = frames * FRAME_DOWN + (frames - 1) * FRAME_GAP + FRAME_BUBBLE_EDGE * 2;
+  const left = subject.x + s * 58;
+  const bottom = land.wide ? subject.y - s * 72 : subject.y - s * 138;
+  const roomAcross = land.wide ? land.w - margin - left : land.w - margin * 2;
+  const top = land.h * (land.wide ? FRAMES_TOP.beside : FRAMES_TOP.belowPictureName);
+  const d = Math.min(r * 2, roomAcross / across, (bottom - top) / down);
+  const w = across * d;
+  const h = down * d;
+  const middle = land.wide ? { x: left + w / 2, y: bottom - h / 2 } : aboveHead(w, h);
+  ctx.beginPath();
+  ctx.roundRect(middle.x - w / 2, middle.y - h / 2, w, h, d * 1.1);
+  ctx.fill();
+  if (land.wide) drawPuffs(ctx, { x: middle.x - w / 2 + d * 0.4, y: middle.y + h / 2 }, { x: subject.x + s * 30, y: subject.y - s * 60 }, r);
+  else puffsAboveHead(ctx, middle, h, r);
+
+  if (full < framesFull) framePopAt = framePopAt.slice(0, full);
+  for (let i = framesFull; i < full; i++) framePopAt[i] = clock;
+  framesFull = full;
+  const x0 = middle.x - w / 2 + FRAME_BUBBLE_EDGE * d;
+  const y0 = middle.y - h / 2 + FRAME_BUBBLE_EDGE * d;
+  for (let f = 0; f < frames; f++) {
+    ctx.fillStyle = 'rgba(76, 175, 80, 0.12)';
+    ctx.beginPath();
+    ctx.roundRect(x0, y0 + f * (FRAME_DOWN + FRAME_GAP) * d, FRAME_ACROSS * d, FRAME_DOWN * d, d * 0.5);
+    ctx.fill();
+  }
+  for (let i = 0; i < frames * 10; i++) {
+    const at = friendFrameSlot(i);
+    const x = x0 + d * (FRAME_EDGE + 0.5 + at.col * FRAME_DOT_STEP);
+    const y = y0 + d * (at.frame * (FRAME_DOWN + FRAME_GAP) + FRAME_EDGE + 0.5 + at.row * FRAME_DOT_STEP);
+    ctx.beginPath();
+    if (i < full) {
+      const pop = alivePop((clock - framePopAt[i]) * 2.8);
+      ctx.arc(x, y, d * 0.5 * Math.max(0, pop), 0, Math.PI * 2);
+      const shine = ctx.createRadialGradient(x - d * 0.15, y - d * 0.2, 0, x - d * 0.15, y - d * 0.2, d * 0.955);
+      shine.addColorStop(0, '#a5d6a7');
+      shine.addColorStop(0.55, '#4caf50');
+      shine.addColorStop(1, '#388e3c');
+      ctx.fillStyle = shine;
+      ctx.fill();
+    } else if (i < round.wants) {
+      ctx.arc(x, y, d * 0.44, 0, Math.PI * 2);
+      ctx.fillStyle = '#e3ebe4';
+      ctx.fill();
+      ctx.strokeStyle = '#43a047';
+      ctx.lineWidth = d * 0.12;
+      ctx.stroke();
+    } else {
+      ctx.arc(x, y, d * 0.46, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(69, 90, 100, 0.25)';
+      ctx.lineWidth = d * 0.08;
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#ffffff';
 }
 
 // ---- A frame ------------------------------------------------------------------------------------------
@@ -865,7 +961,7 @@ function ask() {
 function sayQuestion() {
   const name = ANIMAL_FRIENDS[subject.key].name;
   if (mode === 'homes') say(round.level.shadow ? 'Who is this? Where does it live?' : 'Where does the ' + name + ' live?');
-  else if (mode === 'food') say('What does the ' + name + ' eat?' + (round.wants > 1 ? ' It wants ' + NUMBER_WORDS[round.wants] + '!' : ''));
+  else if (mode === 'food') say('What does the ' + name + ' eat?' + (round.wants > 1 ? ' It wants ' + FRIEND_NUMBER_WORDS[round.wants] + '!' : ''));
   else say('Where is the ' + name + '\'s baby?');
 }
 
@@ -934,27 +1030,32 @@ function goHome(home, friend) {
   countRight('homesFound', 'homesHard');
 }
 
+const BITE = { flight: 0.45, munches: 3, munchGap: 0.27, swallowed: 0.85 };
+const GULP = { flight: 0.32, munches: 1, munchGap: 0, swallowed: 0.48 };
+
 function eat(food, friend) {
   const actor = subject;
   const about = FRIEND_FOODS[food.key];
+  const bite = round.wants > FRIEND_DOTS_MOST ? GULP : BITE;
   actor.mouthWanted = 1;
   sendFood(food, function() {
     const m = mouthOf(actor);
     return { x: m.x, y: m.y + actor.size * 6, size: actor.size * 0.42 };
   }, {
     stay: true,
+    time: bite.flight,
     then: function() {
-      [0, 1, 2].forEach(function(i) {
-        after(i * 0.27, function() {
-          food.bites = (i + 1) * 0.32;
+      for (let i = 0; i < bite.munches; i++) {
+        after(i * bite.munchGap, function() {
+          food.bites = (i + 1) / bite.munches * 0.96;
           sound('munch');
           actor.mouthWanted = 0.15;
-          after(0.12, function() { actor.mouthWanted = i < 2 ? 0.8 : 0; });
+          after(0.12, function() { actor.mouthWanted = i < bite.munches - 1 ? 0.8 : 0; });
           const m = mouthOf(actor);
           throwBits('drop', m.x, m.y + actor.size * 8, 6, actor.size * 34, about.crumb);
         });
-      });
-      after(0.85, function() {
+      }
+      after(bite.swallowed, function() {
         // There is always another one on the plate.
         food.trip = null;
         food.bites = 0;
@@ -962,14 +1063,14 @@ function eat(food, friend) {
         round.eaten += 1;
         round.ate.push(food);
         actor.bellyWanted = round.eaten / round.wants;
-        if (round.level.decides && round.eaten >= round.wants + TOO_MANY) {
+        if (round.level.decides && round.eaten >= round.wants + FRIEND_TOO_MANY) {
           tooMany();
           return;
         }
         if (round.level.decides || round.eaten < round.wants) {
           stage = 'ask';
           audio.playMatchTone();
-          say(NUMBER_WORDS[round.eaten] + '!');
+          say(FRIEND_NUMBER_WORDS[round.eaten] + '!');
           feel(actor, 'happy', 0.6);
           hint.reset();
           return;
@@ -988,7 +1089,7 @@ function placeEnough() {
   enoughBtn.disabled = !shown || stage !== 'ask';
   if (!shown) return;
   enoughBtn.style.left = subject.x - subject.size * 92 + 'px';
-  enoughBtn.style.top = subject.y - subject.size * 52 + 'px';
+  enoughBtn.style.top = subject.y - subject.size * (land.wide ? 80 : 30) + 'px';
 }
 
 function onEnough() {
@@ -1005,15 +1106,16 @@ function countOver() {
   stage = 'show';
   hint.stop();
   round.counted = 0;
-  for (let i = 1; i <= round.wants; i++) {
-    after(i * 0.62 - 0.4, function() {
-      round.counted = i;
+  const times = countOverTimes(round.wants);
+  times.say.forEach(function(at, i) {
+    after(at, function() {
+      round.counted = i + 1;
       audio.playMatchTone();
-      say(NUMBER_WORDS[i] + '!');
+      say(FRIEND_NUMBER_WORDS[i + 1] + '!');
       actor.hops = 1;
     });
-  }
-  after(round.wants * 0.62 + 0.35, function() { fed(actor, ANIMAL_FRIENDS[actor.key], FRIEND_FOODS[round.ate[0].key]); });
+  });
+  after(times.done, function() { fed(actor, ANIMAL_FRIENDS[actor.key], FRIEND_FOODS[round.ate[0].key]); });
 }
 
 // Too few or too many is a step she carries on from, not a wrong answer: no X.
@@ -1027,7 +1129,7 @@ function stillHungry() {
   sound('munch');
   subject.shake = 0.5;
   subject.mouthWanted = 1;
-  say('Still hungry! It wants ' + NUMBER_WORDS[round.wants] + ', and it had ' + NUMBER_WORDS[round.eaten] + '.');
+  say('Still hungry! It wants ' + FRIEND_NUMBER_WORDS[round.wants] + ', and it had ' + FRIEND_NUMBER_WORDS[round.eaten] + '.');
 }
 
 // It burps, and what was too much hops back to its plate, counting down.
@@ -1054,7 +1156,7 @@ function tooMany() {
       sendFood(food, null, { time: 0.6, arc: land.h * 0.14 });
       round.eaten -= 1;
       actor.bellyWanted = round.eaten / round.wants;
-      say(NUMBER_WORDS[round.eaten] + '.');
+      say(FRIEND_NUMBER_WORDS[round.eaten] + '.');
       after(0.4, function() { actor.mouthWanted = 0; });
     });
   }
@@ -1073,7 +1175,7 @@ function fed(actor, friend, about) {
   showName(about.word);
   const eats = friend.food.length > 5 ? 'anything' : about.eat;
   const many = friend.many.charAt(0).toUpperCase() + friend.many.slice(1);
-  say((round.wants > 1 ? NUMBER_WORDS[round.wants] + '! ' : '') + 'Yum! ' + many + ' eat ' + eats + '!');
+  say((round.wants > 1 ? FRIEND_NUMBER_WORDS[round.wants] + '! ' : '') + 'Yum! ' + many + ' eat ' + eats + '!');
   after(2.6, function() { settle([actor]); });
 }
 

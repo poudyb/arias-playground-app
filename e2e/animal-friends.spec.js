@@ -141,6 +141,36 @@ atEverySize(function (test) {
     await expect(enough).toHaveCount(0);
   });
 
+  test('Food: past ten she counts out thirteen, says when, and two ten frames fill as they count it over', async ({ page, open, press, proof }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 8, hits: 0, misses: 0 })); });
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="food"]'));
+    await playUntil(page, asked, 5000);
+    await page.evaluate(function () { round.wants = 13; });
+    const enough = page.getByRole('button', { name: 'All done' });
+    const counted = function () { return page.evaluate(function () { return round.counted; }); };
+    for (let i = 0; i < 13; i++) {
+      const spot = await place(page, 'answer', true);
+      await page.mouse.click(spot[0], spot[1]);
+      await page.clock.runFor(1000);
+      expect(await page.evaluate(asked), 'ready again within a second of bite ' + (i + 1)).toBe(true);
+      expect(await page.evaluate(function () { return round.eaten; })).toBe(i + 1);
+    }
+    await expect(enough).toHaveCSS('opacity', '1');
+    await proof('thirteen-given');
+    await press(enough);
+    await page.clock.runFor(4100);
+    expect(await counted(), 'counting over, at seven').toBe(7);
+    await proof('counting-over');
+    await page.clock.runFor(4100);
+    expect(await counted(), 'counted over to thirteen').toBe(13);
+    await proof('counted');
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 9000);
+    expect(await page.evaluate(function () { return settled.length; })).toBe(1);
+    await expect(enough).toHaveCount(0);
+  });
+
   test('Babies: the baby she carries to its mother stays with her', async ({ page, open, press, proof }) => {
     await page.evaluate(function () { localStorage.setItem('ariaFriends_babies', JSON.stringify({ rung: 3, hits: 0, misses: 0 })); });
     await drawLess(page);

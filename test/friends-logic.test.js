@@ -1,6 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { FRIEND_LEVELS, FRIEND_STEP_NAMES, dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot } = require('../shared/friends-logic.js');
+const {
+  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST,
+  dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverTimes
+} = require('../shared/friends-logic.js');
 const { ANIMAL_FRIENDS, FRIEND_HOMES, FRIEND_FOODS } = require('../data/animal-friends.js');
 
 // The same rolls every run, so a failure can be looked at again.
@@ -88,4 +91,67 @@ test('an animal gets its own place at home, or the emptiest', function() {
   assert.strictEqual(friendSlot([2], 2, 3), 0);
   assert.strictEqual(friendSlot([0, 1], undefined, 3), 2);
   assert.strictEqual(friendSlot([0, 1, 2, 0], 1, 3), 1);
+});
+
+function span(level) {
+  return [Math.min.apply(null, level.counts), Math.max.apply(null, level.counts)];
+}
+
+test('food climbs to twenty: each new span first stops at the number, then she says when', function() {
+  const above = FRIEND_LEVELS.food.filter(function(level) { return span(level)[1] > FRIEND_DOTS_MOST; });
+  assert.deepStrictEqual(above.map(function(level) { return span(level).concat(!!level.decides); }), [
+    [6, 10, false], [6, 10, true], [11, 20, false], [11, 20, true]
+  ]);
+  FRIEND_LEVELS.food.forEach(function(level, rung) {
+    const [least, most] = span(level);
+    assert.strictEqual(level.counts.length, most - least + 1, 'every number from ' + least + ' to ' + most + ' at level ' + rung);
+    if (rung === 0) return;
+    const before = span(FRIEND_LEVELS.food[rung - 1]);
+    assert.ok(most >= before[1], 'level ' + rung + ' asks for no fewer than the level before');
+  });
+});
+
+test('every number she can hear has its word', function() {
+  FRIEND_LEVELS.food.forEach(function(level, rung) {
+    const loudest = span(level)[1] + (level.decides ? FRIEND_TOO_MANY - 1 : 0);
+    for (let n = 1; n <= loudest; n++) assert.ok(FRIEND_NUMBER_WORDS[n], n + ' at level ' + rung);
+  });
+  assert.strictEqual(FRIEND_NUMBER_WORDS[13], 'thirteen');
+  assert.strictEqual(FRIEND_NUMBER_WORDS[20], 'twenty');
+  assert.strictEqual(FRIEND_NUMBER_WORDS[22], 'twenty-two');
+});
+
+test('more than five shows in ten frames, filled from the top left a row of five at a time', function() {
+  [1, 2, 5].forEach(function(n) { assert.strictEqual(friendFrames(n), 0, n + ' stays as dots'); });
+  [6, 9, 10].forEach(function(n) { assert.strictEqual(friendFrames(n), 1, n + ' fits one frame'); });
+  [11, 15, 20].forEach(function(n) { assert.strictEqual(friendFrames(n), 2, n + ' needs two frames'); });
+  assert.deepStrictEqual(friendFrameSlot(0), { frame: 0, row: 0, col: 0 });
+  assert.deepStrictEqual(friendFrameSlot(4), { frame: 0, row: 0, col: 4 });
+  assert.deepStrictEqual(friendFrameSlot(5), { frame: 0, row: 1, col: 0 });
+  assert.deepStrictEqual(friendFrameSlot(10), { frame: 1, row: 0, col: 0 });
+  assert.deepStrictEqual(friendFrameSlot(19), { frame: 1, row: 1, col: 4 });
+  const order = Array.from({ length: 20 }, function(_, i) {
+    const slot = friendFrameSlot(i);
+    return slot.frame * 100 + slot.row * 10 + slot.col;
+  });
+  order.forEach(function(place, i) { if (i) assert.ok(place > order[i - 1], 'slot ' + i + ' comes after slot ' + (i - 1)); });
+});
+
+test('counting over up to five keeps its beat', function() {
+  for (let wants = 2; wants <= FRIEND_DOTS_MOST; wants++) {
+    const times = countOverTimes(wants);
+    times.say.forEach(function(at, i) { assert.ok(Math.abs(at - ((i + 1) * 0.62 - 0.4)) < 1e-9, 'number ' + (i + 1) + ' of ' + wants); });
+    assert.ok(Math.abs(times.done - (times.say[wants - 1] + 0.75)) < 1e-9, 'fed after ' + wants);
+  }
+});
+
+test('counting over lets even a slower voice finish each number before the next, and stays lively to twenty', function() {
+  const macVoiceEnds = { 5: 0.44, 6: 0.53, 7: 0.5, 11: 0.51, 13: 0.71, 14: 0.76, 15: 0.7, 16: 0.8, 17: 0.89, 18: 0.68, 19: 0.74 };
+  const tenPercentSlower = 1.1;
+  const times = countOverTimes(20);
+  Object.keys(macVoiceEnds).forEach(function(n) {
+    const gap = times.say[n] - times.say[n - 1];
+    assert.ok(gap > macVoiceEnds[n] * tenPercentSlower, FRIEND_NUMBER_WORDS[n] + ' has ' + gap.toFixed(2) + 's');
+  });
+  assert.ok(times.done < 16, 'twenty is counted over in ' + times.done.toFixed(1) + 's');
 });
