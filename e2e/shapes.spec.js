@@ -260,15 +260,15 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return [huntRound.misses, played.length, document.querySelectorAll('.celebration-emoji').length]; })).toEqual([0, 0, 0]);
 
     await tapThing(page, hasTouch, answers.wrong[0]);
+    const wrongAt = await page.evaluate(function () { return Date.now(); });
     expect(await page.evaluate(function () { return played; })).toEqual(['playBuzzer']);
     await expect(page.locator('.celebration-emoji')).toHaveText('❌');
     await expect(page.locator('#hunt-stage')).toHaveClass(/choices-resting/);
     await proof('hunt-wrong');
-    await page.clock.runFor(1700);
+    await page.clock.pauseAt(wrongAt + 1700);
     await expect(page.locator('#hunt-stage')).not.toHaveClass(/choices-resting/);
 
     const asks = await page.evaluate(function () { return huntRound.asks.length; });
-    await page.clock.pauseAt(await page.evaluate(function () { return Date.now() + 1; }));
     for (let ask = 0; ask < asks; ask++) {
       answers = await huntAnswers(page);
       const thing = answers.right[ask % answers.right.length];
@@ -345,6 +345,34 @@ atEverySize(function (test) {
     }
     await page.clock.runFor(2500);
     expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0; })).toBe(true);
+  });
+
+  test('Hunt: a found tent opens its flap and a friend peeks out, and a found present pops its lid', async ({ page, open, press, proof, hasTouch }) => {
+    const visits = [
+      { scene: 'playroom', shape: 'triangle', thing: 'tent', part: '.hunt-peeker', at: 1100 },
+      { scene: 'garden', shape: 'square', thing: 'present', part: '.hunt-lid', at: 400 }
+    ];
+    for (const visit of visits) {
+      await page.goto('/index.html');
+      await page.evaluate(function (visit) {
+        sessionStorage.setItem('ariaShapesSession:hunt', JSON.stringify({ rung: 0, scene: visit.scene, asks: [visit.shape], at: 0, found: [], woke: [] }));
+      }, visit);
+      await openHunt(page, open, press, 0);
+      expect(await page.evaluate(function () { return [huntRound.scene, huntShape()]; })).toEqual([visit.scene, visit.shape]);
+      await tapThing(page, hasTouch, visit.thing);
+      await tracedAndAwake(page);
+      await playUntil(page, function () { return document.querySelector('.hunt-thing--acting') !== null; }, 2000);
+      const rise = await page.evaluate(function (visit) {
+        const part = document.querySelector('.hunt-thing--acting[data-thing="' + visit.thing + '"] ' + visit.part);
+        const moves = part.getAnimations();
+        moves.forEach(function (move) { move.pause(); move.currentTime = 0; });
+        const before = part.getBoundingClientRect().top;
+        moves.forEach(function (move) { move.currentTime = visit.at; });
+        return before - part.getBoundingClientRect().top;
+      }, visit);
+      expect(rise, 'the ' + visit.part + ' rises as the ' + visit.thing + ' wakes').toBeGreaterThan(15);
+      await proof('hunt-' + visit.thing + '-wakes');
+    }
   });
 
   test('Hunt: with look-alikes in the picture, a quiet spell lights a thing of the asked shape', async ({ page, open, press, proof }) => {

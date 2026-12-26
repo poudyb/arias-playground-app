@@ -14,6 +14,8 @@ const HUNT_WAKE_MS = 650;
 const HUNT_NIGHT_SKY = '#1b2a5c';
 const HUNT_NIGHT_VEIL = '#140f33';
 const HUNT_MOON = '#fff3c4';
+const HUNT_HEAVEN = ['#6ccaf6', '#dff4ff'];
+const HUNT_FAR_LAND = '#c5e1a5';
 const HUNT_WINDOW_MOON = [0.36, -0.37, 0.075];
 const HUNT_WINDOW_STARS = [[-0.4, -0.4], [-0.1, -0.42], [-0.36, -0.1], [0.1, -0.12], [0.42, -0.12], [0.14, -0.4]];
 const HUNT_PARTY_STEP_MS = 140;
@@ -91,37 +93,33 @@ function huntThing(key) {
   return huntLook(huntScene().things.find(function(thing) { return thing.key === key; }), huntNight.matches);
 }
 
-function huntLand() {
-  return SEASON.land ? SEASON.land[1] : HUNT_LAND;
-}
-
-function huntStarsSvg(left, top, w, h, count, r) {
-  let dots = '';
-  for (let i = 0; i < count; i++) {
-    dots += '<circle cx="' + (left + ((i * 0.618034 + 0.31) % 1) * w).toFixed(1) + '" cy="' + (top + ((i * 0.414214 + 0.17) % 1) * h).toFixed(1) +
-      '" r="' + (r * (0.7 + (i % 3) * 0.25)).toFixed(1) + '"/>';
-  }
-  return '<g class="hunt-stars" fill="#ffffff" stroke="none">' + dots + '</g>';
-}
-
 function huntViewSvg(thing, night) {
   if (!thing.view) return '';
   const w = thing.size[0];
   const h = thing.size[1];
-  const land = huntLand();
+  const heaven = (SEASON.heaven || HUNT_HEAVEN).map(function(color) { return night ? mixHexColors(color, HUNT_NIGHT_SKY, 0.85) : color; });
+  const land = function(far) {
+    const color = SEASON.land ? SEASON.land[far ? 0 : 1] : (far ? HUNT_FAR_LAND : HUNT_LAND);
+    return night ? mixHexColors(color, HUNT_NIGHT_SKY, 0.55) : color;
+  };
   const moon = [HUNT_WINDOW_MOON[0] * w, HUNT_WINDOW_MOON[1] * h, HUNT_WINDOW_MOON[2] * w];
-  const sky = night
-    ? '<rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" fill="' + HUNT_NIGHT_SKY + '"/>' +
-      '<path d="M' + moon[0] + ' ' + (moon[1] - moon[2]) + ' A' + moon[2] + ' ' + moon[2] + ' 0 0 0 ' + moon[0] + ' ' + (moon[1] + moon[2]) +
+  const lights = night
+    ? '<path d="M' + moon[0] + ' ' + (moon[1] - moon[2]) + ' A' + moon[2] + ' ' + moon[2] + ' 0 0 0 ' + moon[0] + ' ' + (moon[1] + moon[2]) +
       ' A' + moon[2] * 1.3 + ' ' + moon[2] * 1.3 + ' 0 0 1 ' + moon[0] + ' ' + (moon[1] - moon[2]) + ' Z" fill="' + HUNT_MOON + '"/>' +
       '<g class="hunt-stars" fill="#ffffff">' + HUNT_WINDOW_STARS.map(function(star, i) {
         return '<circle cx="' + star[0] * w + '" cy="' + star[1] * h + '" r="' + (2 + (i % 2) * 0.8) + '"/>';
       }).join('') + '</g>'
-    : '';
-  const hill = '<path d="M' + -w / 2 + ' ' + h * 0.3 + ' Q' + -w * 0.18 + ' ' + h * 0.1 + ' ' + w * 0.08 + ' ' + h * 0.26 +
-    ' T' + w / 2 + ' ' + h * 0.18 + ' V' + h / 2 + ' H' + -w / 2 + ' Z" fill="' + (night ? mixHexColors(land, HUNT_NIGHT_SKY, 0.5) : land) + '"/>';
-  return '<clipPath id="hunt-view-' + thing.key + '"><path d="' + huntOutlinePath(thing) + '"/></clipPath>' +
-    '<g clip-path="url(#hunt-view-' + thing.key + ')" stroke="none">' + sky + hill + '</g>';
+    : '<path transform="translate(' + w * 0.2 + ' ' + -h * 0.3 + ') scale(' + w / 400 + ')" d="M-48 18 C-62 -2 -38 -22 -14 -14 C-4 -36 32 -34 40 -14 C62 -20 76 4 62 18 Z" fill="#ffffff" opacity="0.9"/>';
+  const tree = '<g transform="translate(' + -w * 0.26 + ' ' + h * 0.16 + ') scale(' + w / 400 + ')">' +
+    '<path d="M-8 0 V-60 H8 V0 Z" fill="' + (night ? '#4a3b4f' : '#8d6e63') + '"/>' +
+    '<path d="M-44 -50 C-70 -66 -54 -110 -22 -104 C-16 -140 30 -138 34 -104 C64 -110 72 -66 46 -50 C40 -30 -38 -30 -44 -50 Z" fill="' + (night ? '#2f5146' : '#66bb6a') + '"/></g>';
+  const hills = '<path d="M' + -w / 2 + ' ' + h * 0.12 + ' Q' + -w * 0.1 + ' ' + -h * 0.04 + ' ' + w * 0.25 + ' ' + h * 0.1 + ' T' + w / 2 + ' ' + h * 0.06 + ' V' + h / 2 + ' H' + -w / 2 + ' Z" fill="' + land(true) + '"/>' +
+    tree +
+    '<path d="M' + -w / 2 + ' ' + h * 0.3 + ' Q' + -w * 0.18 + ' ' + h * 0.14 + ' ' + w * 0.08 + ' ' + h * 0.28 + ' T' + w / 2 + ' ' + h * 0.22 + ' V' + h / 2 + ' H' + -w / 2 + ' Z" fill="' + land(false) + '"/>';
+  return '<defs>' + huntGradient('hunt-view-sky-' + thing.key, [0, -h / 2], [0, h * 0.2], [[0, heaven[0]], [1, heaven[1]]]) + '</defs>' +
+    '<clipPath id="hunt-view-' + thing.key + '"><path d="' + huntOutlinePath(thing) + '"/></clipPath>' +
+    '<g clip-path="url(#hunt-view-' + thing.key + ')" stroke="none"><rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" fill="url(#hunt-view-sky-' + thing.key + ')"/>' +
+    lights + hills + '</g>';
 }
 
 function huntOutlinePath(thing) {
@@ -165,16 +163,33 @@ function huntActExtrasSvg(thing) {
   return '';
 }
 
+function huntInk(thing) {
+  return thing.ink || mixHexColors(thing.fill, HUNT_INK, 0.7);
+}
+
+function huntShadowSvg(thing) {
+  if (!thing.shadow) return '';
+  switch (thing.shadow[0]) {
+    case 'wall':
+      return '<path class="hunt-shadow" d="' + huntOutlinePath(thing) + '" transform="translate(6 9)" fill="' + HUNT_SHADE + '" opacity="0.22" stroke="none" filter="url(#hunt-soft)"/>';
+    case 'ground':
+      return '<ellipse class="hunt-shadow" cy="' + thing.shadow[1] + '" rx="' + thing.shadow[2] + '" ry="' + thing.shadow[2] * 0.2 + '" fill="' + HUNT_SHADE + '" opacity="0.3" stroke="none" filter="url(#hunt-soft)"/>';
+    default:
+      throw new Error('No shadow called ' + thing.shadow[0]);
+  }
+}
+
 function huntThingSvg(thing, fresh) {
   const at = thing[huntLayout];
   const awake = huntRound.woke.indexOf(thing.key) >= 0;
   const found = huntRound.found.indexOf(thing.key) >= 0;
   const pivot = thing.pivot || [0, -thing.size[1] / 2];
+  const outline = huntOutlinePath(thing);
   return '<g class="hunt-thing' + (awake ? ' hunt-thing--awake' : '') + '" data-thing="' + thing.key + '" data-act="' + thing.act +
-    '" transform="translate(' + at[0] + ' ' + at[1] + ')">' + (thing.behind || '') +
+    '" transform="translate(' + at[0] + ' ' + at[1] + ')" stroke="' + huntInk(thing) + '">' + huntShadowSvg(thing) + (thing.behind || '') +
     '<g class="hunt-body" style="--hunt-foot: ' + thing.size[1] / 2 + 'px; --hunt-hinge: ' + -thing.size[0] / 2 + 'px; --hunt-pivot-x: ' + pivot[0] + 'px; --hunt-pivot-y: ' + pivot[1] + 'px">' +
-    (thing.under || '') + '<path class="hunt-thing__shape" d="' + huntOutlinePath(thing) + '" fill="' + thing.fill + '"/>' +
-    huntViewSvg(thing, huntNight.matches) + (thing.over || '') +
+    (thing.under || '') + '<path class="hunt-thing__shape" d="' + outline + '" fill="' + thing.fill + '"/>' +
+    huntViewSvg(thing, huntNight.matches) + (thing.over || '') + '<path d="' + outline + '" fill="url(#hunt-sheen)" stroke="none"/>' +
     huntActExtrasSvg(thing) + (awake ? huntEyesSvg(thing, fresh) : '') + (found ? huntTraceSvg(thing, fresh) : '') + '</g></g>';
 }
 
@@ -184,25 +199,46 @@ function huntTraceSvg(thing, fresh) {
     '<path class="hunt-trace__halo" d="' + d + '" pathLength="1"/><path class="hunt-trace__line" d="' + d + '" pathLength="1"/></g>';
 }
 
+const HUNT_DEFS =
+  '<filter id="hunt-glow-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>' +
+  '<filter id="hunt-soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>' +
+  '<filter id="hunt-haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>' +
+  '<linearGradient id="hunt-sheen" x1="0" y1="0" x2="0.7" y2="1">' +
+  '<stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/><stop offset="0.42" stop-color="#ffffff" stop-opacity="0"/>' +
+  '<stop offset="0.62" stop-color="' + HUNT_SHADE + '" stop-opacity="0"/><stop offset="1" stop-color="' + HUNT_SHADE + '" stop-opacity="0.2"/></linearGradient>';
+
 function renderHunt() {
   const scene = huntScene();
   const layout = scene[huntLayout];
   const view = HUNT_LAYOUTS[huntLayout];
   const night = huntNight.matches;
-  const ink = '<g fill="none" stroke="' + HUNT_INK + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">';
-  huntStageEl.innerHTML =
+  huntStageEl.innerHTML = (layout.paint ? '<canvas class="hunt-paint" aria-hidden="true"></canvas>' : '') +
     '<svg class="hunt-scene" xmlns="' + HUNT_SVG + '" viewBox="0 0 ' + view.w + ' ' + view.h + '" preserveAspectRatio="xMidYMid meet">' +
-    '<defs><filter id="hunt-glow-blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter></defs>' +
-    layout.backdrop + (night && layout.sky ? huntStarsSvg(0, 16, view.w, layout.sky - 60, 18, 3.6) : '') +
-    ink + layout.decor + '</g>' +
-    (night ? '<rect class="hunt-night" x="-3000" y="-3000" width="7200" height="7000" fill="' + HUNT_NIGHT_VEIL + '" opacity="0.42"/>' : '') +
-    ink + huntThingsOn(scene, huntRound.rung).map(function(thing) { return huntThingSvg(huntLook(thing, night), false); }).join('') + '</g>' +
+    '<defs>' + HUNT_DEFS + '</defs>' + (layout.backdrop || '') +
+    '<g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' + (layout.decor || '') + '</g>' +
+    (night && layout.backdrop ? '<rect class="hunt-night" x="-3000" y="-3000" width="7200" height="7000" fill="' + HUNT_NIGHT_VEIL + '" opacity="0.42"/>' + (layout.glow || '') : '') +
+    '<g fill="none" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">' +
+    huntThingsOn(scene, huntRound.rung).map(function(thing) { return huntThingSvg(huntLook(thing, night), false); }).join('') + '</g>' +
     '</svg>';
-  const sky = huntStageEl.querySelector('.hunt-sky');
-  if (sky && night) sky.setAttribute('fill', HUNT_NIGHT_SKY);
-  const ground = huntStageEl.querySelector('.hunt-ground');
-  if (ground) ground.setAttribute('fill', huntLand());
+  paintHuntBackdrop();
   renderHuntRings();
+}
+
+function paintHuntBackdrop() {
+  const canvas = huntStageEl.querySelector('.hunt-paint');
+  if (!canvas) return;
+  const view = HUNT_LAYOUTS[huntLayout];
+  const w = huntStageEl.clientWidth || 1;
+  const h = huntStageEl.clientHeight || 1;
+  const ratio = window.devicePixelRatio || 1;
+  const scale = Math.min(w / view.w, h / view.h);
+  const left = (w / scale - view.w) / 2;
+  const top = (h / scale - view.h) / 2;
+  canvas.width = Math.round(w * ratio);
+  canvas.height = Math.round(h * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * scale * left, ratio * scale * top);
+  huntScene()[huntLayout].paint(ctx, { left: -left, top: -top, right: view.w + left, bottom: view.h + top, w: view.w, h: view.h }, huntNight.matches ? 1 : 0);
 }
 
 function renderHuntRings() {
@@ -228,7 +264,10 @@ function redressHunt() {
 function fitHuntLayout() {
   if (!huntRound || huntViewEl.hidden) return;
   const layout = huntLayoutFor(huntStageEl.clientWidth || 1, huntStageEl.clientHeight || 1);
-  if (layout === huntLayout) return;
+  if (layout === huntLayout) {
+    paintHuntBackdrop();
+    return;
+  }
   huntLayout = layout;
   renderHunt();
 }

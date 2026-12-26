@@ -36,7 +36,9 @@ const HUNT_ACTS = {
   twinkle: { ms: 1300, sound: 'twinkle' },
   shine: { ms: 1300, sound: 'twinkle' },
   ripple: { ms: 1600, sound: 'bubbles' },
-  open: { ms: 1900, sound: 'whoosh' },
+  peek: { ms: 2400, sound: 'squeak' },
+  spin: { ms: 1700, sound: 'whoosh' },
+  unwrap: { ms: 1800, sound: 'pop' },
   breeze: { ms: 2000, sound: 'tweet' },
   sizzle: { ms: 1200, sound: 'splash' },
   hum: { ms: 1200, sound: 'hum' }
