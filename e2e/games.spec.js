@@ -10,6 +10,8 @@ atEverySize(function (test) {
     for (const game of games) {
       await open(game);
       await page.clock.runFor(1000);
+      const free = page.locator('.mode-btn[data-mode="freeplay"]');
+      if (await free.count()) await expect(free, game + ' opens on Free Play').not.toHaveClass(/\bactive\b/);
       await proof(game.replace('.html', ''));
       await page.goBack();
     }
