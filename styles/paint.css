@@ -378,10 +378,6 @@ body {
 
 /* ---- Time's up ---------------------------------------------------------------------------- */
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
     background: linear-gradient(160deg, #fce4ec 0%, #f8bbd0 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);
@@ -419,3 +415,10 @@ body {
     font-weight: 600;
     color: #4a148c;
   }
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .paint-wish__name { display: none; }
+  .paint-wish__thing { width: min(100%, 30vh); }
+  .paint-wish__bubble { padding: 4px 14px; }
+  .paint-wish__drop { width: 12vh; height: 12vh; margin: 5px 0; }
+}

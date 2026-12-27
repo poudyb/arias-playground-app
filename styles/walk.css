@@ -9,7 +9,6 @@ body {
     font-family: var(--font-ui);
     user-select: none;
     -webkit-user-select: none;
-    touch-action: manipulation;
     background: #e1f5fe;
     padding-top: 52px;
   }
@@ -267,7 +266,6 @@ body {
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
 .walk-btn svg {
@@ -387,8 +385,6 @@ body {
     pointer-events: none;
   }
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
     background: linear-gradient(160deg, #f1f8e9 0%, #dcedc8 40%, #c5e1a5 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);

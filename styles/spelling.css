@@ -9,7 +9,6 @@ body {
   font-family: var(--font-ui);
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
 }
 .home-btn {
   position: fixed;
@@ -354,8 +353,6 @@ body {
   pointer-events: none;
 }
 .session-end-card {
-  max-width: 24rem;
-  width: 100%;
   background: linear-gradient(160deg, #fff9e6 0%, #ffe0f0 40%, #e3f2fd 100%);
   border-radius: 24px;
   padding: clamp(1.35rem, 4vw, 1.85rem);
@@ -432,3 +429,14 @@ body {
   .mode-btn:hover { background: #ddd; }
   .choice:hover:not(:active):not(.correct):not(.wrong) { transform: translateY(-2px); }
   }
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  #spell-main { flex-direction: row; gap: 5vw; padding: 52px 12px 4px; }
+  .spell-hint { display: none; }
+  .spell-picture { flex: none; }
+  .spell-picture img { max-width: 34vw; max-height: 36vh; }
+  .slot { width: 26vh; height: 26vh; font-size: 15vh; }
+  .spell-choices { padding-block: 0 0.7rem; }
+  .choice img { width: 22vh; height: 22vh; }
+  .key { font-size: 8vh; line-height: 1; }
+}

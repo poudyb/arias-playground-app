@@ -20,6 +20,10 @@ she will touch first and what she will expect it to do, then play it that way:
   looks as if it is. A label is part of the thing it names, so a number sits
   inside its dot rather than beside it. Touch areas are big, the nearest thing
   wins, and a thumb resting on the screen never blocks another finger.
+- Everything on a page fits the screen, on an iPad or a phone, either way up. No page
+  scrolls or zooms: a game below the edge is one she never finds, and she can't undo a
+  zoom she made by accident. `e2e/fits.spec.js` opens every page and every mode at each
+  size and fails when something is cut off, scrolls or could be pinched.
 - A game opens on its goal, with Free Play as the last tab. Calculator and Spelling
   open on Free Play instead, because only the keys that lead to a finished sum or
   word light up, so playing freely still gets her somewhere. A supply runs out, so

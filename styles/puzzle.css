@@ -183,10 +183,6 @@ body {
 
 /* ---- Time's up ---------------------------------------------------------------------------- */
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
     background: linear-gradient(160deg, #fff 0%, var(--accent-pale) 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);

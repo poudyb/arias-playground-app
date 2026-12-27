@@ -1,5 +1,23 @@
 const LAST_ROUND_MAX_MS = 60 * 1000;
 const LAST_ROUND_CHEER_MS = 1500;
+const SUMMARY_COLUMNS = [1, 2, 3];
+const SUMMARY_EASY_TO_READ = 0.8;
+
+function fitSummary(overlay) {
+  const card = overlay.querySelector('.session-end-card');
+  const edges = getComputedStyle(overlay);
+  const room = overlay.clientHeight - parseFloat(edges.paddingTop) - parseFloat(edges.paddingBottom);
+  card.style.zoom = 1;
+  let best = { shrink: 0 };
+  for (const columns of SUMMARY_COLUMNS) {
+    card.style.setProperty('--columns', columns);
+    const shrink = Math.min(1, room / card.offsetHeight);
+    if (shrink > best.shrink) best = { columns, shrink };
+    if (best.shrink >= SUMMARY_EASY_TO_READ) break;
+  }
+  card.style.setProperty('--columns', best.columns);
+  card.style.zoom = best.shrink;
+}
 
 function createTimedSession(options) {
   const {
@@ -124,7 +142,10 @@ function createTimedSession(options) {
       boardEl.innerHTML = '';
       renderSummary(boardEl, stats);
     }
-    if (overlayEl) BEDTIME.tuckIn(overlayEl, playLimitEndsAt);
+    if (overlayEl) {
+      new ResizeObserver(function() { fitSummary(overlayEl); }).observe(overlayEl);
+      BEDTIME.tuckIn(overlayEl, playLimitEndsAt);
+    }
   }
 
   function showTimerText(next) {

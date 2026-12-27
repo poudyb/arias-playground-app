@@ -11,7 +11,6 @@ body {
     font-family: var(--font-ui);
     user-select: none;
     -webkit-user-select: none;
-    touch-action: manipulation;
     background: linear-gradient(180deg, #e0f7fa 0%, #b2ebf2 42%, #80deea 100%);
     padding: 52px 12px 16px;
   }
@@ -89,7 +88,6 @@ body {
     perspective: 700px;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
     transition: opacity 0.4s ease, transform 0.4s ease;
   }
 .memory-card__inner {
@@ -253,8 +251,6 @@ body {
     pointer-events: none;
   }
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
     background: linear-gradient(160deg, #e0f7fa 0%, #b2ebf2 40%, #80deea 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);

@@ -119,6 +119,11 @@ function createPost() {
       response.on('close', function () { if (box.reader === response) box.reader = null; });
       deliver(box);
     },
+    letGo: function (who) {
+      const box = boxOf(who);
+      box.orders.push({ letGo: true });
+      deliver(box);
+    },
     answer: function (id, body) {
       answers.get(id)?.(body);
       answers.delete(id);
@@ -177,6 +182,7 @@ async function startIpad() {
   let page = null;
 
   const server = await serve(post, function (arrived) {
+    if (page) post.letGo(page.visit);
     page = arrived;
     arrivals.splice(0).forEach(function (resolve) { resolve(arrived); });
   });

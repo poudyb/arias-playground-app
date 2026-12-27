@@ -1,7 +1,10 @@
 const assert = require('node:assert');
+const { readdirSync } = require('node:fs');
+const path = require('node:path');
 const { after, before, test } = require('node:test');
 const { startIpad } = require('./ipad');
 
+const PAGES = readdirSync(path.join(__dirname, '..')).filter(function (file) { return file.endsWith('.html'); });
 const STATUS_BAR_PX = 40;
 const SOON_MS = 10000;
 const A_NEW_IPADS_FIRST_VOICE_MS = 60000;
@@ -90,14 +93,16 @@ after(function () {
   return ipad && ipad.stop();
 });
 
-test('two fingers spreading apart never zoom a page', async function () {
-  for (const page of ['index.html', 'tangram.html', 'calculator.html']) {
-    await ipad.open(page);
-    await rest(1000);
-    await pinch(40, 350);
-    assert.strictEqual(await zoom(), 1, page);
-  }
-});
+for (const [guard, ask] of [['the styles alone', '?stylesalone'], ['the styles and the script', '']]) {
+  test('two fingers spreading apart never zoom any page, held by ' + guard, async function () {
+    for (const page of ask ? PAGES : ['index.html', 'tangram.html', 'calculator.html']) {
+      await ipad.open(page + ask);
+      await rest(600);
+      await pinch(40, 350);
+      assert.strictEqual(await zoom(), 1, page);
+    }
+  });
+}
 
 test('a page left zoomed in can be pinched back out', async function () {
   await ipad.open('tangram.html?letzoom');

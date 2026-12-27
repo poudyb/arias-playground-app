@@ -11,7 +11,6 @@ body {
     font-family: var(--font-ui);
     user-select: none;
     -webkit-user-select: none;
-    touch-action: manipulation;
     background: linear-gradient(180deg, #e0f7fa 0%, #b2ebf2 42%, #80deea 100%);
     padding: 52px 12px 16px;
   }
@@ -103,7 +102,6 @@ body {
     padding: 0;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
     font: inherit;
     color: inherit;
     max-width: 100%;
@@ -219,8 +217,6 @@ body {
     pointer-events: none;
   }
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
     background: linear-gradient(160deg, #e0f7fa 0%, #b2ebf2 40%, #80deea 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);
@@ -280,3 +276,17 @@ body {
     box-shadow: 0 8px 0 #00838f, 0 14px 28px rgba(0, 0, 0, 0.12);
   }
   }
+
+@media (max-height: 36rem) {
+  .match-choice { min-height: 8rem; }
+  .match-ref-card__art .shape-tile-svg { height: 11rem; }
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .match-board { flex-direction: row; align-items: center; }
+  .match-ref-wrap { flex-direction: row; }
+  .match-ref-card__art { font-size: 34vh; }
+  .match-ref-card__art .shape-tile-svg { height: 34vh; }
+  .match-choices { align-self: stretch; min-height: 0; }
+  .match-choice { min-height: 0; padding: 0.4rem; }
+}

@@ -7,9 +7,11 @@
    A page now keeps only what it genuinely does differently, which for most of
    them is a handful of colours. Structure lives here; palette lives there. */
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
+* { margin: 0; padding: 0; box-sizing: border-box; touch-action: pan-y; }
 
 html { -webkit-tap-highlight-color: transparent; }
+
+:root:not(.is-zoomed-in), :root:not(.is-zoomed-in) body { overscroll-behavior: none; }
 
 .picture-card__name {
   flex: 0 0 auto;
@@ -119,6 +121,10 @@ body.session-ended #session-end-overlay {
 }
 
 #session-end-overlay .session-end-card {
+  --columns: 1;
+  flex: none;
+  width: 100%;
+  max-width: calc(var(--columns) * 20.5rem + 3.5rem);
   position: relative;
   z-index: 1;
   transition: opacity 0.7s ease, translate 0.7s ease;
@@ -149,8 +155,9 @@ body.session-ended #session-end-overlay {
 }
 
 .session-end-stats {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  align-items: start;
   gap: 0.75rem;
   margin: 0 0 1.2rem;
 }
@@ -355,4 +362,34 @@ body.session-ended #session-end-overlay {
 :root.is-zoomed-in,
 :root.is-zoomed-in * {
   touch-action: auto !important;
+}
+
+@media (max-width: 30rem) and (orientation: portrait) {
+  body .quiz-top__title, body .quiz-top__sub, body .clock-prompt, body .freeplay-hint { display: none; }
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  body #view-freeplay.view-freeplay--quiz {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  body #view-freeplay.view-freeplay--quiz #quiz-top:not([hidden]) {
+    max-height: none;
+    padding: 0 0.5rem;
+  }
+  .view-freeplay--quiz .quiz-top__title, .view-freeplay--quiz .quiz-top__sub { display: none; }
+  .grown-ups { padding: 0.5rem; }
+  .grown-ups__card { padding-block: 0.7rem; }
+  .grown-ups__label { margin-bottom: 0.2rem; }
+  .grown-ups__problem { font-size: 1.5rem; margin-bottom: 0.7rem; }
+  .grown-ups__keys { gap: 6px; }
+  .grown-ups__key { height: 2.5rem; }
+  body .view-freeplay--quiz [class*="-grid--quiz"] {
+    min-height: 0;
+    grid-template-rows: none;
+    grid-auto-rows: minmax(0, 1fr);
+    align-content: stretch;
+    gap: 0.6rem;
+    padding: 0.25rem 0.5rem 0.5rem;
+  }
 }

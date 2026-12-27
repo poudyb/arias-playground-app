@@ -14,7 +14,6 @@ body {
     font-family: var(--font-ui);
     user-select: none;
     -webkit-user-select: none;
-    touch-action: manipulation;
     background: linear-gradient(180deg, #ede7f6 0%, #e1bee7 38%, #b39ddb 100%);
     padding: 52px 12px 16px;
   }
@@ -315,7 +314,6 @@ body.chase-active {
     min-height: 0;
     overflow: hidden;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
     user-select: none;
     -webkit-user-select: none;
   }
@@ -730,7 +728,6 @@ body.chase-active {
     align-items: center;
     justify-content: center;
     -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
   }
 .quiz-replay-btn:active {
@@ -832,8 +829,6 @@ body.chase-active {
     pointer-events: none;
   }
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
     background: linear-gradient(160deg, #ede7f6 0%, #e1bee7 40%, #ce93d8 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);
@@ -1012,3 +1007,7 @@ body.chase-active {
     box-shadow: 0 8px 0 #7b1fa2, 0 12px 30px rgba(74, 20, 140, 0.22);
   }
   }
+
+@media (max-width: 30rem) and (orientation: portrait) {
+  body { padding-top: 5.25rem; }
+}

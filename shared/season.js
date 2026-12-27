@@ -333,7 +333,7 @@ const SEASON = (function() {
     const ground = palette.ground;
     const glows = [];
     const home = page === 'index';
-    const height = home ? document.querySelector(getComputedStyle(root).getPropertyValue('--snow-line-at').trim() || '.parent-panel').getBoundingClientRect().top + window.scrollY + 12 : full;
+    const height = home ? document.getElementById('games').getBoundingClientRect().top + window.scrollY + 12 : full;
     const belowPage = page === 'write' && w < full;
     const h = belowPage ? document.getElementById('marker-bar').offsetHeight * 1.35 : Math.min(height, w * (home ? 0.5 : 0.34));
     const y = height - h;

@@ -132,4 +132,4 @@ function atEverySize(checks) {
   });
 }
 
-module.exports = { atEverySize, drawLess, playUntil, standInVoice, expect: base.expect };
+module.exports = { SIZES, test, atEverySize, drawLess, playUntil, standInVoice, expect: base.expect };

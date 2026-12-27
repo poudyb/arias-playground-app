@@ -10,7 +10,6 @@ body {
     font-family: var(--font-ui);
     user-select: none;
     -webkit-user-select: none;
-    touch-action: manipulation;
   }
 .home-btn {
     position: fixed;
@@ -124,10 +123,10 @@ body.grid-shown #display-area {
     flex: 0 0 55%;
   }
 body.grid-shown #letter {
-    font-size: 35vw;
+    font-size: min(35vw, 52vh);
   }
 body.grid-shown #letter.is-pair {
-    font-size: 30vw;
+    font-size: min(30vw, 52vh);
   }
 body.grid-shown #touch-grid {
     flex: 1;
@@ -142,7 +141,8 @@ body.grid-shown .grid-btn {
     border: none;
     border-radius: 8px;
     background: #f0f0f0;
-    font-size: 5vw;
+    font-size: min(5vw, 9vh);
+    line-height: 1;
     font-weight: bold;
     font-family: var(--font-letters);
     color: #333;
@@ -157,7 +157,7 @@ body.grid-shown .grid-btn {
     grid-column: span 2;
   }
 .alphabet-page.grid-shown #touch-grid.is-pair .grid-btn {
-    font-size: 3.7vw;
+    font-size: min(3.7vw, 9vh);
   }
 .alphabet-page.grid-shown .grid-btn[data-key="A"] {
     grid-column: 2 / span 2;
@@ -226,8 +226,6 @@ body.grid-shown .celebration-emoji {
     pointer-events: none;
   }
 .session-end-card {
-    max-width: 24rem;
-    width: 100%;
     background: linear-gradient(160deg, #fff9e6 0%, #ffe0f0 40%, #e3f2fd 100%);
     border-radius: 24px;
     padding: clamp(1.35rem, 4vw, 1.85rem);

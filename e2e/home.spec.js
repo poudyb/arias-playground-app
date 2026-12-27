@@ -105,8 +105,8 @@ atEverySize(function (test) {
     await expect(add).toBeHidden();
   });
 
-  test('the snow waits while the home page scrolls', async ({ page, proof }) => {
-    await page.setViewportSize({ width: 390, height: 664 });
+  test('the snow waits while the home page scrolls in a window too small for it', async ({ page, proof }) => {
+    await page.setViewportSize({ width: 260, height: 300 });
     await page.goto('/index.html?season=christmas');
     await page.clock.runFor(1500);
     await page.evaluate(function () {
