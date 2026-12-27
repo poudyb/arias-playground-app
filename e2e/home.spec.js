@@ -118,28 +118,19 @@ atEverySize(function (test) {
         return clear.apply(front, arguments);
       };
     });
-    const counts = await page.evaluate(async function () {
-      const nextFrame = function () { return new Promise(function (done) { requestAnimationFrame(done); }); };
-      const drawnOver = async function (frames, eachFrame) {
-        await nextFrame();
-        eachFrame();
-        await nextFrame();
-        const before = window.drawn;
-        for (let i = 0; i < frames; i++) {
-          eachFrame();
-          await nextFrame();
-        }
-        return window.drawn - before;
+    const drawnOver = async function (frames, scrolledEach) {
+      const nextFrame = async function () {
+        await page.evaluate(function (by) { window.scrollBy(0, by); }, scrolledEach);
+        await page.clock.runFor(17);
       };
-      return {
-        scrolling: await drawnOver(20, function () { window.scrollBy(0, 6); }),
-        resting: await drawnOver(20, function () {}),
-        scrolledTo: window.scrollY
-      };
-    });
-    expect(counts.scrolledTo).toBeGreaterThan(60);
-    expect(counts.scrolling, 'frames of snow drawn while scrolling').toBe(0);
-    expect(counts.resting, 'frames of snow once it rests').toBeGreaterThan(5);
+      await nextFrame();
+      const before = await page.evaluate(function () { return window.drawn; });
+      for (let i = 0; i < frames; i++) await nextFrame();
+      return await page.evaluate(function () { return window.drawn; }) - before;
+    };
+    expect(await drawnOver(20, 6), 'frames of snow drawn while scrolling').toBe(0);
+    expect(await page.evaluate(function () { return window.scrollY; })).toBeGreaterThan(60);
+    expect(await drawnOver(20, 0), 'frames of snow once it rests').toBeGreaterThan(5);
     await proof('scrolled');
   });
 });

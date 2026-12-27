@@ -22,10 +22,6 @@ async function locked(page) {
   await expect(page.locator('#link-home')).toBeHidden();
 }
 
-async function holdClock(page) {
-  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 10000);
-}
-
 async function runOutInMemory(page, open) {
   await drawLess(page);
   await page.locator('#play-limit').selectOption('custom');
@@ -70,7 +66,6 @@ atEverySize(function (test) {
 
   test('each wrong answer rests longer', async ({ page, open, press, proof }) => {
     await runOutInMemory(page, open);
-    await holdClock(page);
     await press(page.locator('#grown-ups'));
     await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await proof('grown-ups-question');
@@ -105,7 +100,6 @@ atEverySize(function (test) {
 
   test('a reload does not cut the rest short', async ({ page, open, press, proof }) => {
     await runOutInMemory(page, open);
-    await holdClock(page);
     await press(page.locator('#grown-ups'));
     await answer(page, press, false);
     const key = page.locator('.grown-ups__key').first();

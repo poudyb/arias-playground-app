@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, holdClock, playUntil, expect } = require('./play');
+const { atEverySize, drawLess, playUntil, expect } = require('./play');
 
 async function openSort(page, open, press, rung) {
   await page.evaluate(function (rung) {
@@ -7,7 +7,6 @@ async function openSort(page, open, press, rung) {
   }, rung);
   await drawLess(page);
   await open('shapes.html');
-  await holdClock(page);
   await press(page.locator('.mode-btn[data-mode="sort"]'));
   await page.clock.runFor(1600);
   await listen(page);

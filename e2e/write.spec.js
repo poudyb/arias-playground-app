@@ -157,7 +157,6 @@ atEverySize(function (test) {
   test('Resting fingers do not stop her drawing, a finger already down when the page turns draws, and no hint cuts in while she works', async ({ page, open, proof }) => {
     await drawLess(page);
     await open('write.html');
-    await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 1000);
     const touch = function (type, id, units) {
       return page.evaluate(function ([kind, pointerId, p]) {
         const box = canvasEl.getBoundingClientRect();

@@ -6,12 +6,7 @@ async function openPaint(page, open) {
   await page.evaluate(function () { localStorage.setItem('ariaPaintQuality', '3'); });
   await drawLess(page);
   await open('paint.html');
-  await holdClock(page);
   await page.evaluate(function () { FLUID_SIZES[3].every = 2; });
-}
-
-async function holdClock(page) {
-  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 1000);
 }
 
 // The colour on screen in the middle of the bowl, so a shader that draws nothing
@@ -187,7 +182,6 @@ atEverySize(function (test) {
     });
     await drawLess(page);
     await open('paint.html');
-    await holdClock(page);
     await press(page.locator('.mode-btn[data-mode="make"]'));
     await page.clock.runFor(500);
     await proof('asked');

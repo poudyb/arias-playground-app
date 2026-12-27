@@ -24,6 +24,7 @@ const test = base.test.extend({
       if (message.type() === 'error' && !url.endsWith('/favicon.ico')) errors.push(message.text() + ' ' + url);
     });
     await page.clock.install({ time: DAY });
+    await page.clock.pauseAt(DAY);
     await page.goto('/index.html');
     await use(page);
     base.expect(errors, 'errors in the page').toEqual([]);
@@ -131,8 +132,4 @@ function atEverySize(checks) {
   });
 }
 
-async function holdClock(page) {
-  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 500);
-}
-
-module.exports = { atEverySize, drawLess, holdClock, playUntil, standInVoice, expect: base.expect };
+module.exports = { atEverySize, drawLess, playUntil, standInVoice, expect: base.expect };

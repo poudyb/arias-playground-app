@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, holdClock, playUntil, standInVoice, expect } = require('./play');
+const { atEverySize, drawLess, playUntil, standInVoice, expect } = require('./play');
 
 const GOODNIGHT = 'Sweet dreams!';
 const HUSH = 'Shh!';
@@ -9,7 +9,6 @@ async function playFor(page, open, minutes) {
   await page.locator('#custom-minutes').fill(String(minutes));
   await page.locator('#custom-minutes').dispatchEvent('change');
   await open('memory.html');
-  await holdClock(page);
 }
 
 async function matchAPair(page, press) {
