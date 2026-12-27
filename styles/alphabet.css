@@ -45,6 +45,7 @@ body {
     font-weight: bold;
     line-height: 1;
     display: none;
+    pointer-events: none;
   }
 #letter.is-pair {
     font-size: 40vw;
