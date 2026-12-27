@@ -51,6 +51,9 @@ atEverySize(function (test) {
       await page.clock.runFor(9000);
       const dots = page.locator('.tray--result .dot');
       await expect(dots).toHaveCount(17);
+      await dots.evaluateAll(function (all) {
+        return Promise.all(all.flatMap(function (dot) { return dot.getAnimations(); }).map(function (glide) { return glide.finished; })).then(function () {});
+      });
       // Any fourteen, with one of the wanted color kept for the fifteenth.
       const order = await dots.evaluateAll(function (all, last) {
         const kept = all.findIndex(function (dot) { return dot.classList.contains(last); });
