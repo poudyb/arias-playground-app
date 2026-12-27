@@ -308,7 +308,7 @@ body.session-ended #session-end-overlay {
 
 .grown-ups__keys {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -377,7 +377,7 @@ body.session-ended #session-end-overlay {
     max-height: none;
     padding: 0 0.5rem;
   }
-  .view-freeplay--quiz .quiz-top__title, .view-freeplay--quiz .quiz-top__sub { display: none; }
+  .view-freeplay--quiz .quiz-top__title, .view-freeplay--quiz .quiz-top__sub, body .freeplay-hint { display: none; }
   .grown-ups { padding: 0.5rem; }
   .grown-ups__card { padding-block: 0.7rem; }
   .grown-ups__label { margin-bottom: 0.2rem; }

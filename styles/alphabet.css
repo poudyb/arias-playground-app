@@ -131,7 +131,7 @@ body.grid-shown #letter.is-pair {
 body.grid-shown #touch-grid {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(9, 1fr);
+    grid-template-columns: repeat(9, minmax(0, 1fr));
     grid-template-rows: repeat(4, 1fr);
     gap: 4px;
     padding: 8px;
@@ -150,7 +150,7 @@ body.grid-shown .grid-btn {
     -webkit-tap-highlight-color: transparent;
   }
 .alphabet-page.grid-shown #touch-grid {
-    grid-template-columns: repeat(20, 1fr);
+    grid-template-columns: repeat(20, minmax(0, 1fr));
     grid-template-rows: repeat(3, 1fr);
   }
 .alphabet-page.grid-shown .grid-btn {
@@ -166,7 +166,7 @@ body.grid-shown .grid-btn {
     grid-column: 4 / span 2;
   }
 .numbers-page.grid-shown #touch-grid {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     grid-template-rows: repeat(2, 1fr);
   }
 body.grid-shown .grid-btn:active {

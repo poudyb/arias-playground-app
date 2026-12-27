@@ -240,7 +240,7 @@ body {
 .keyboard {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(20, 1fr);
+  grid-template-columns: repeat(20, minmax(0, 1fr));
   grid-template-rows: repeat(3, 1fr);
   gap: clamp(4px, 1vw, 8px);
   padding: 8px clamp(6px, 2vw, 16px) clamp(12px, 2.5vh, 20px);

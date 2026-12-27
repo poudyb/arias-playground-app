@@ -98,7 +98,7 @@ body.chase-active {
   }
 .shape-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: repeat(4, minmax(0, 1fr));
     gap: clamp(8px, 1.5vw, 14px);
     width: 100%;
@@ -172,7 +172,7 @@ body.chase-active {
       height: auto;
       max-width: 80%;
       max-height: 80%;
-      font-size: min(80cqmin, 7rem);
+      font-size: min(80cqmin, 100cqh - 2rem, 7rem);
     }
 
     .shape-tile__emoji .shape-tile-svg {
@@ -807,7 +807,7 @@ body.chase-active {
   }
 @media (min-width: 520px) {
     .shape-grid:not(.shape-grid--quiz) {
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       grid-template-rows: repeat(3, minmax(0, 1fr));
     }
   }
@@ -1009,5 +1009,14 @@ body.chase-active {
   }
 
 @media (max-width: 30rem) and (orientation: portrait) {
+  .shape-tile__name { font-size: 0.76rem; }
   body { padding-top: 5.25rem; }
+}
+
+@media (max-height: 30rem) and (orientation: landscape) {
+  .shape-grid:not(.shape-grid--quiz) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .shape-tile__name { font-size: 0.64rem; }
 }

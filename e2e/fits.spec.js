@@ -68,6 +68,18 @@ function lookForSpills() {
     });
     if (covered) spills.push(nameOf(el) + ' runs into ' + covered.textContent.trim());
   });
+  document.querySelectorAll('.animal-tile, .shape-tile').forEach(function (tile) {
+    const name = tile.querySelector('.animal-tile__name, .shape-tile__name');
+    if (!shows(name) || name.offsetWidth < 2) return;
+    const picture = document.createRange();
+    picture.selectNodeContents(tile.firstElementChild);
+    const box = picture.getBoundingClientRect();
+    const tall = Math.min(box.height, parseFloat(getComputedStyle(tile.firstElementChild).fontSize));
+    const words = document.createRange();
+    words.selectNodeContents(name);
+    if (box.top + (box.height + tall) / 2 > name.getBoundingClientRect().top + 2) spills.push(name.textContent + ' is under its picture');
+    if (words.getBoundingClientRect().width > tile.clientWidth) spills.push(name.textContent + ' is wider than its tile');
+  });
   return spills;
 }
 
