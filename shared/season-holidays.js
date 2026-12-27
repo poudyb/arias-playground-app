@@ -869,9 +869,10 @@
           kit.tree(c, w * at, y + (i % 3) * size * 0.08, size * (0.75 + (i * 0.37 % 1) * 0.5), i, night ? 0.5 : 0.24, night ? '#1d2547' : day.hills[0]);
         });
       },
-      yard: function(c, w, h, t, top) {
+      yardSpots: YARD,
+      yard: function(c, w, h, t, top, hop) {
         const u = Math.min(w, h) * 0.075;
-        YARD.forEach(function(p, i) { kit.bits[i % kit.bits.length](c, w * p[0], h * (top + (1 - top) * p[1]) + u * 0.4, u, t); });
+        YARD.forEach(function(p, i) { kit.bits[i % kit.bits.length](c, w * p[0], h * (top + (1 - top) * p[1]) + u * (0.4 - hop(i)), u, t); });
       },
       shore: function(c, w, y, u, t, night, waveAt) {
         const k = water(night);

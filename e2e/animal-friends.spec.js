@@ -278,6 +278,37 @@ atEverySize(function (test) {
     await proof('next-mother');
   });
 
+  test('Whatever a holiday leaves lying on the ground hops when she touches it', async ({ page, proof }) => {
+    await drawLess(page);
+    for (const season of ['christmas', 'easter']) {
+      for (const game of ['homes', 'babies']) {
+        await page.goto('/animal-friends.html?season=' + season);
+        await page.locator('.mode-btn[data-mode="' + game + '"]').click();
+        await playUntil(page, asked, 9000);
+        const things = await page.evaluate(function () {
+          const box = canvasEl.getBoundingClientRect();
+          return SEASON.yardSpots.map(function (p, i) {
+            return [i, box.left + land.w * p[0], box.top + land.h * (yardTop + (1 - yardTop) * p[1])];
+          }).filter(function (at) {
+            const x = at[1] - box.left;
+            const y = at[2] - box.top;
+            return !homeAt(x, y) && !choiceAt(x, y) && !foodOnPlateAt(x, y) && !touches(subject, x, y);
+          });
+        });
+        expect(things.length, 'things in reach in ' + game + ', ' + season).toBeGreaterThan(1);
+        const missed = [];
+        for (const [i, x, y] of things) {
+          await page.mouse.click(x, y);
+          await page.clock.runFor(200);
+          if (!await page.evaluate(function (i) { return yardHop(i) > 0.2; }, i)) missed.push(i);
+        }
+        expect(missed, 'things that did not hop in ' + game + ', ' + season).toEqual([]);
+        expect(await page.evaluate(function () { return round.misses; })).toBe(0);
+        await proof('hop-' + game + '-' + season);
+      }
+    }
+  });
+
   test('The home page keeps two groups of games with a line between', async ({ page, proof }) => {
     await expect(page.locator('#games .game-tile')).toHaveCount(13);
     await expect(page.locator('#games-below .game-tile')).toHaveCount(5);

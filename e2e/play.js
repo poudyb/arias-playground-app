@@ -71,7 +71,7 @@ async function playUntil(page, isTrue, most) {
 
 async function standInVoice(page, wordMs) {
   await page.addInitScript(function (wordMs) {
-    window.heard = { asked: 0, said: 0, played: 0, texts: [] };
+    window.heard = { asked: 0, said: 0, played: 0, texts: [], finished: [] };
     const voice = new EventTarget();
     let waiting = [];
     let saying = null;
@@ -86,6 +86,7 @@ async function standInVoice(page, wordMs) {
       timer = setTimeout(function () {
         saying = null;
         timer = null;
+        window.heard.finished.push(utterance.text);
         utterance.dispatchEvent(new Event('end'));
         if (!saying && timer == null) sayNext();
       }, wordMs);

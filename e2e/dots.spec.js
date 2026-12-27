@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, playUntil, expect } = require('./play');
+const { atEverySize, drawLess, playUntil, standInVoice, expect } = require('./play');
 
 async function openDots(page, open, kind, rung) {
   await page.evaluate(function (go) {
@@ -89,6 +89,20 @@ atEverySize(function (test) {
       await page.clock.runFor(30);
     }
     expect(await page.evaluate(function () { return [picture.at, picture.misses]; })).toEqual([15, 0]);
+  });
+
+  test('Numbers: a wrong number is said to the end before the hint says which to find', async ({ page, open }) => {
+    await standInVoice(page, 400);
+    await openDots(page, open, 'numbers', 1);
+    await page.clock.runFor(2400);
+    const spots = await dotSpots(page);
+    await page.mouse.click(spots[0][0], spots[0][1]);
+    await page.clock.runFor(900);
+    await page.evaluate(function () { window.heard.finished = []; });
+    await page.mouse.click(spots[5][0], spots[5][1]);
+    await page.clock.runFor(1600);
+    expect((await page.evaluate(function () { return window.heard.finished; })).map(function (said) { return said.toLowerCase(); }))
+      .toEqual(await page.evaluate(function () { return [spoken(5), 'Find ' + spoken(1) + '!'].map(function (line) { return line.toLowerCase(); }); }));
   });
 
   test('Numbers: a thumb resting on the screen stops nothing', async ({ page, open }) => {

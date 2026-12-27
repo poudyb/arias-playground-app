@@ -150,12 +150,14 @@ const SEASON_LOOKS = (function() {
     c.fill();
   }
 
-  function yard(c, w, h, t, top) {
+  const YARD = [[0.05, 0.62, 'cane'], [0.12, 0.3, 'gift', '#e0404d', '#ffffff'], [0.2, 0.75, 'gift', '#3f7fd1', '#ffd54f'], [0.27, 0.3, 'cane'], [0.33, 0.8, 'gift', '#2e9460', '#ffd54f'],
+    [0.68, 0.75, 'gift', '#8e5bc0', '#ffffff'], [0.73, 0.3, 'cane'], [0.8, 0.7, 'gift', '#ffc542', '#d9263a'], [0.88, 0.32, 'man'], [0.96, 0.72, 'cane']];
+
+  function yard(c, w, h, t, top, hop) {
     const u = Math.min(w, h) * 0.075;
-    [[0.05, 0.62, 'cane'], [0.12, 0.3, 'gift', '#e0404d', '#ffffff'], [0.2, 0.75, 'gift', '#3f7fd1', '#ffd54f'], [0.27, 0.3, 'cane'], [0.33, 0.8, 'gift', '#2e9460', '#ffd54f'],
-      [0.68, 0.75, 'gift', '#8e5bc0', '#ffffff'], [0.73, 0.3, 'cane'], [0.8, 0.7, 'gift', '#ffc542', '#d9263a'], [0.88, 0.32, 'man'], [0.96, 0.72, 'cane']].forEach(function(p, i) {
+    YARD.forEach(function(p, i) {
       const x = w * p[0];
-      const y = h * (top + (1 - top) * p[1]) + u * 0.4;
+      const y = h * (top + (1 - top) * p[1]) + u * (0.4 - hop(i));
       if (p[2] === 'cane') A.candyCane(c, x, y, u * 1.05, i % 2 ? 0.12 : -0.14);
       else if (p[2] === 'man') A.snowman(c, x, y, u * 1.5);
       else A.present(c, x, y, u * 0.72, p[3], p[4]);
@@ -295,6 +297,7 @@ const SEASON_LOOKS = (function() {
       },
       // What stands about on the ground near the front, where there were flowers.
       yard: yard,
+      yardSpots: YARD,
       shore: winterShore,
       boat: winterBoat,
       seabed: winterSeabed,

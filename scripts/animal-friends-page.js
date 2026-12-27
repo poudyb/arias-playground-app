@@ -492,9 +492,42 @@ function drawSky(ctx, low, dark) {
   }
 }
 
+const YARD_HOP_SECONDS = 0.55;
+let yardTop = 0;
+let yardHops = [];
+
+function yardHop(i) {
+  const left = (yardHops[i] || 0) - clock;
+  return left > 0 ? Math.sin(left / YARD_HOP_SECONDS * Math.PI) * 0.6 : 0;
+}
+
+function yardThingAt(x, y) {
+  const u = Math.min(land.w, land.h) * 0.075;
+  let best = -1;
+  let near = u;
+  (SEASON.yardSpots || []).forEach(function(p, i) {
+    const far = Math.hypot(x - land.w * p[0], y - land.h * (yardTop + (1 - yardTop) * p[1]));
+    if (far < near) {
+      near = far;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function touchYard(x, y) {
+  if (mode === 'food') return;
+  const i = yardThingAt(x, y);
+  if (i < 0) return;
+  sound('boing');
+  yardHops[i] = clock + YARD_HOP_SECONDS;
+  board.wake();
+}
+
 function drawDimFlowers(ctx, top, dark) {
+  yardTop = top;
   if (SEASON.yard) {
-    SEASON.yard(ctx, land.w, land.h, clock, top);
+    SEASON.yard(ctx, land.w, land.h, clock, top, yardHop);
     return;
   }
   ctx.globalAlpha = 1 - dark * 0.6;
@@ -1514,6 +1547,7 @@ function tapped(was) {
     const home = homeAt(was.x, was.y);
     if (!home) {
       if (subject && touches(subject, was.x, was.y)) poke(subject);
+      else touchYard(was.x, was.y);
       return;
     }
     if (was.ready && subject) {
@@ -1533,6 +1567,7 @@ function tapped(was) {
   const choice = mode === 'babies' && choiceAt(was.fromX, was.fromY);
   const friend = choice || settled.concat(subject ? [subject] : []).filter(function(a) { return touches(a, was.x, was.y); })[0];
   if (friend) poke(friend);
+  else touchYard(was.x, was.y);
 }
 
 // ---- Coming and going --------------------------------------------------------------------------------------

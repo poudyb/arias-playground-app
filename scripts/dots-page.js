@@ -544,7 +544,7 @@ function showHint(speak) {
   // The first dot is always lit, so waiting there is no sign she's stuck.
   if (picture.at > 0) picture.hinted = true;
   picture.nudged = true;
-  if (speak) speakText('Find ' + spoken(picture.at) + '!', { rate: 0.9 });
+  if (speak) speakText('Find ' + spoken(picture.at) + '!', { rate: 0.9, queue: true });
   board.wake();
 }
 
