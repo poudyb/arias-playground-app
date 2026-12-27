@@ -25,3 +25,60 @@
   window.addEventListener('pageshow', showZoomed);
   showZoomed();
 })();
+
+(function () {
+  const TAP_SLOP = 24;
+  const touches = new Map();
+
+  function onStart(event) {
+    for (const touch of event.changedTouches) {
+      touches.set(touch.identifier, { x: touch.clientX, y: touch.clientY, target: touch.target, overlaps: false, moved: false, resting: false });
+    }
+    if (touches.size > 1) touches.forEach(function (touch) { touch.overlaps = true; });
+  }
+
+  function onMove(event) {
+    for (const touch of event.changedTouches) {
+      const held = touches.get(touch.identifier);
+      if (held && Math.hypot(touch.clientX - held.x, touch.clientY - held.y) > TAP_SLOP) held.moved = true;
+    }
+  }
+
+  function markOlderAsResting(finished) {
+    for (const [id, touch] of touches) {
+      if (id === finished) return;
+      touch.resting = true;
+    }
+  }
+
+  function onEnd(event) {
+    for (const touch of event.changedTouches) {
+      const held = touches.get(touch.identifier);
+      if (!held) continue;
+      markOlderAsResting(touch.identifier);
+      touches.delete(touch.identifier);
+      if (!held.overlaps || held.moved) continue;
+      if (event.cancelable) event.preventDefault();
+      if (held.resting || !held.target.isConnected || held.target.closest(':disabled')) continue;
+      held.target.dispatchEvent(new MouseEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        view: window,
+        detail: 1,
+        clientX: touch.clientX,
+        clientY: touch.clientY
+      }));
+    }
+  }
+
+  function onCancel(event) {
+    for (const touch of event.changedTouches) touches.delete(touch.identifier);
+  }
+
+  const watch = { capture: true, passive: true };
+  document.addEventListener('touchstart', onStart, watch);
+  document.addEventListener('touchmove', onMove, watch);
+  document.addEventListener('touchend', onEnd, { capture: true, passive: false });
+  document.addEventListener('touchcancel', onCancel, watch);
+})();
