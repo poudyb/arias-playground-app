@@ -10,7 +10,7 @@ function pressAll(keys, rules) {
 }
 
 function enabledKeys(s, rules) {
-  return calc.CALC_KEYS.filter((k) => calc.isKeyEnabled(s, k, rules));
+  return calc.CALC_KEYS.filter((k) => k !== calc.CALC_CLEAR_KEY && calc.isKeyEnabled(s, k, rules));
 }
 
 // A tiny seeded generator so the random walk is the same every run.
@@ -49,7 +49,7 @@ test('5 - 5 = 0: zero is an answer, said "zero", and from it only plus carries o
   assert.deepStrictEqual(zero, { a: 5, op: '-', b: 5, result: 0 });
   assert.strictEqual(calc.equationText(zero), '5 − 5 = 0');
   assert.strictEqual(calc.equationWords(zero), 'five minus five equals zero');
-  assert.deepStrictEqual(enabledKeys(zero), DIGITS.concat(['+', 'C']), 'nothing can be taken from zero');
+  assert.deepStrictEqual(enabledKeys(zero), DIGITS.concat(['+']), 'nothing can be taken from zero');
   const carried = calc.calcPress(zero, '+');
   assert.deepStrictEqual(carried, { a: 0, op: '+', b: null, result: null });
   assert.deepStrictEqual(enabledKeys(carried), DIGITS);
@@ -69,27 +69,26 @@ test('equals works once: it never repeats', () => {
   assert.strictEqual(calc.calcPress(s, '='), s);
 });
 
-test('Free Play: after the answer C or a number moves on', () => {
+test('after the answer a number starts the next sum', () => {
   const s = pressAll(['3', '+', '4', '=']);
-  const cleared = calc.calcPress(s, 'C');
-  assert.deepStrictEqual(cleared, calc.emptyCalc());
-  assert.deepStrictEqual(enabledKeys(cleared), DIGITS);
   assert.deepStrictEqual(calc.calcPress(s, '6'), { a: 6, op: null, b: null, result: null });
 });
 
-test('C is off at every step before the answer: it never takes her backwards', () => {
-  for (const keys of [[], ['5'], ['5', '+'], ['5', '+', '3']]) {
-    const s = pressAll(keys);
-    assert.ok(!calc.isKeyEnabled(s, 'C'), 'C after ' + keys.join(' '));
-    assert.strictEqual(calc.calcPress(s, 'C'), s);
+test('C is always on and takes back only the last thing entered', () => {
+  const steps = ['3', '+', '4', '='];
+  for (let n = steps.length; n > 0; n--) {
+    const s = pressAll(steps.slice(0, n));
+    assert.ok(calc.isKeyEnabled(s, 'C'), 'C after ' + steps.slice(0, n).join(' '));
+    assert.deepStrictEqual(calc.calcPress(s, 'C'), pressAll(steps.slice(0, n - 1)));
   }
+  assert.deepStrictEqual(calc.calcPress(calc.emptyCalc(), 'C'), calc.emptyCalc());
 });
 
-test('Quiz has no C: after an answer it is off and a number starts afresh', () => {
-  const rules = calc.makeRules(calc.makeRung(0), 4);
-  const s = pressAll(['2', '+', '2', '='], rules);
-  assert.ok(!calc.isKeyEnabled(s, 'C', rules));
-  assert.deepStrictEqual(calc.calcPress(s, '3', rules), { a: 3, op: null, b: null, result: null });
+test('Quiz has the same C, and its hint never points at it', () => {
+  const rules = calc.makeRules(calc.makeRung(3), 5);
+  const s = pressAll(['2', '+', '2'], rules);
+  assert.ok(calc.isKeyEnabled(s, 'C', rules));
+  assert.strictEqual(calc.hintKeyFor(s, 5, rules), '=');
 });
 
 test('an operator can\'t be pressed twice or swapped once chosen', () => {
@@ -240,7 +239,7 @@ test('the target being off never removes a right answer', () => {
 
 test('Free Play: after the answer, plus and minus carry on from it', () => {
   const s = pressAll(['3', '+', '4', '=']);
-  assert.deepStrictEqual(enabledKeys(s), DIGITS.concat(['+', '-', 'C']));
+  assert.deepStrictEqual(enabledKeys(s), DIGITS.concat(['+', '-']));
   assert.deepStrictEqual(calc.calcPress(s, '+'), { a: 7, op: '+', b: null, result: null });
   assert.deepStrictEqual(calc.calcPress(s, '-'), { a: 7, op: '-', b: null, result: null });
   assert.strictEqual(calc.calcPress(s, '='), s, 'equals still never repeats');

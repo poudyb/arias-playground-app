@@ -4,6 +4,10 @@ function answerLanded() {
   return !document.querySelector('.calc-key[data-key="+"]').disabled;
 }
 
+async function type(page, press, keys) {
+  for (const key of keys) await press(page.locator('.calc-key[data-key="' + key + '"]'));
+}
+
 async function landAnswer(page) {
   await playUntil(page, answerLanded, 15000);
   await page.evaluate(function () {
@@ -17,7 +21,6 @@ atEverySize(function (test) {
   test('dark mode leaves no black circles behind moving dots', async ({ page, open, press, proof }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open('calculator.html');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const key of ['3', '+', '2', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
     }
@@ -37,7 +40,6 @@ atEverySize(function (test) {
 
   test('past 18 the answer leaves rows of dots for ten frames', async ({ page, open, press, proof }) => {
     await open('calculator.html');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     const result = page.locator('.tray--result');
     for (const key of ['9', '+', '9', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
@@ -62,7 +64,6 @@ atEverySize(function (test) {
 
   test('a number take away itself leaves an empty dish at zero', async ({ page, open, press, proof }) => {
     await open('calculator.html');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const key of ['5', '-', '5', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
     }
@@ -71,5 +72,65 @@ atEverySize(function (test) {
     await expect(page.locator('.calc-key[data-key="+"]')).toBeEnabled();
     await expect(page.locator('.calc-key[data-key="-"]')).toBeDisabled();
     await proof('zero-empty-dish');
+  });
+
+  test('minus takes the dots away one at a time, and leaves a gap for each', async ({ page, open, press, proof }) => {
+    await open('calculator.html');
+    await expect(page.locator('.mode-btn.active')).toHaveAttribute('data-mode', 'freeplay');
+    await type(page, press, ['7', '-', '3']);
+    const taken = page.locator('.tray--b .slot--take');
+    await expect(taken).toHaveCount(3);
+    await expect(page.locator('.tray--a .dot')).toHaveCount(7);
+    await proof('three-to-take');
+    await type(page, press, ['=']);
+    const seen = [];
+    await playUntil(page, function () { return document.querySelectorAll('.tray--b .dot').length === 1; }, 3000);
+    seen.push(await page.locator('.tray--a .dot').count());
+    await playUntil(page, function () { return document.querySelectorAll('.tray--b .dot').length === 3; }, 3000);
+    seen.push(await page.locator('.tray--a .dot').count());
+    expect(seen).toEqual([6, 4]);
+    await expect(page.locator('.tray--a .slot--open')).toHaveCount(3);
+    await proof('three-taken');
+    await landAnswer(page);
+    await expect(page.locator('.tray--result .dot')).toHaveCount(4);
+    await proof('four-left');
+  });
+
+  test('C is small and red, always there, and takes back only the last thing', async ({ page, open, press, proof }) => {
+    await open('calculator.html');
+    const clear = page.locator('.calc-key[data-key="C"]');
+    const screen = page.locator('.calc-screen');
+    await expect(clear).toBeEnabled();
+    const small = await clear.boundingBox();
+    const seven = await page.locator('.calc-key[data-key="7"]').boundingBox();
+    expect(small.width).toBeLessThan(seven.width);
+    expect(small.height).toBeLessThan(seven.height);
+    await type(page, press, ['5', '+', '4', '=']);
+    await expect(clear).toBeEnabled();
+    const left = [];
+    for (let i = 0; i < 4; i++) {
+      await press(clear);
+      left.push([await screen.innerText(), await page.locator('.tray--a .dot').count(), await page.locator('.tray--b .dot').count()]);
+      if (i === 0) await proof('answer-taken-back');
+    }
+    expect(left.map(function (step) { return [step[0].replace(/\s/g, ''), step[1], step[2]]; }))
+      .toEqual([['5+4', 5, 4], ['5+', 5, 0], ['5', 5, 0], ['', 0, 0]]);
+    await expect(page.locator('.calc-key[data-key="7"]')).toBeEnabled();
+    await page.clock.runFor(6000);
+    await expect(page.locator('.tray--result .dot')).toHaveCount(0);
+  });
+
+  test('Quiz has the same C, and lets her change a number', async ({ page, open, press, proof }) => {
+    await open('calculator.html');
+    await press(page.locator('.mode-btn[data-mode="quiz"]'));
+    const target = Number(await page.locator('.make-goal__num').innerText());
+    await type(page, press, ['1', '+']);
+    await proof('quiz-with-clear');
+    await type(page, press, ['C', 'C']);
+    await expect(page.locator('.calc-cell--a')).toBeEmpty();
+    const first = target > 2 ? 2 : 1;
+    await type(page, press, [String(first), '+', String(target - first), '=']);
+    await expect(page.locator('.calc-key[data-key="C"]')).toBeDisabled();
+    await playUntil(page, function () { return document.querySelector('.make-goal.is-made'); }, 4000);
   });
 });

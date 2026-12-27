@@ -1,7 +1,8 @@
 const CALC_DIGIT_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const CALC_OP_KEYS = ['+', '-'];
 const CALC_CLEAR_KEY = 'C';
-const CALC_KEYS = CALC_DIGIT_KEYS.concat(CALC_OP_KEYS, ['=', CALC_CLEAR_KEY]);
+const CALC_FORWARD_KEYS = CALC_DIGIT_KEYS.concat(CALC_OP_KEYS, ['=']);
+const CALC_KEYS = CALC_FORWARD_KEYS.concat([CALC_CLEAR_KEY]);
 
 const CALC_UNDER_TWENTY_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
@@ -22,9 +23,7 @@ function calcNumberWord(n) {
 const CALC_NUMBER_WORDS = [];
 for (let n = 0; n <= CALC_MAX_RESULT; n++) CALC_NUMBER_WORDS.push(calcNumberWord(n));
 
-// Free Play: everything a single-digit sum can use, and C to move on from the
-// answer. Quiz's rules (makeRules) have no `clear`: it wipes the screen itself.
-const FREE_RULES = { ops: ['+', '-'], clear: true, lowest: 0, highest: CALC_MAX_RESULT };
+const FREE_RULES = { ops: ['+', '-'], lowest: 0, highest: CALC_MAX_RESULT };
 
 const CALC_DOT_ROWS_MAX = 18;
 
@@ -94,7 +93,7 @@ function opCanFollow(op, a, rules) {
 function isKeyEnabled(s, key, rules) {
   rules = rules || FREE_RULES;
   const phase = calcPhase(s);
-  if (key === CALC_CLEAR_KEY) return phase === 'done' && !!rules.clear;
+  if (key === CALC_CLEAR_KEY) return true;
   if (key === '=') return phase === 'second';
   if (key === '+' || key === '-') return isOpEnabled(s, phase, key, rules);
   const d = digitOfKey(key);
@@ -122,11 +121,20 @@ function isDigitEnabled(s, phase, d, rules) {
   return CALC_OP_KEYS.some(function(op) { return opCanFollow(op, d, rules); });
 }
 
+function withoutLastEntry(s) {
+  const phase = calcPhase(s);
+  if (phase === 'done') return { a: s.a, op: s.op, b: s.b, result: null };
+  if (phase === 'second') return { a: s.a, op: s.op, b: null, result: null };
+  if (phase === 'op') return { a: s.a, op: null, b: null, result: null };
+  if (phase === 'first') return emptyCalc();
+  return s;
+}
+
 // The state after pressing `key`. A key that isn't enabled hands back the very
 // same object, so the page can tell nothing happened.
 function calcPress(s, key, rules) {
   if (!isKeyEnabled(s, key, rules)) return s;
-  if (key === CALC_CLEAR_KEY) return emptyCalc();
+  if (key === CALC_CLEAR_KEY) return withoutLastEntry(s);
   if (key === '=') return { a: s.a, op: s.op, b: s.b, result: calcResult(s.a, s.op, s.b) };
   if (key === '+' || key === '-') {
     const from = calcPhase(s) === 'done' ? s.result : s.a;
@@ -279,7 +287,7 @@ function firstKeyToward(s, target, rules) {
 // Presses every key that's on from `node`, queueing new states into `next`.
 // Returns the first key of the way there when one of them makes the target.
 function pressEachKeyFrom(node, target, rules, seen, next) {
-  for (const key of CALC_KEYS) {
+  for (const key of CALC_FORWARD_KEYS) {
     if (!isKeyEnabled(node.state, key, rules)) continue;
     const moved = calcPress(node.state, key, rules);
     const first = node.first || key;

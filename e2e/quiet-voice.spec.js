@@ -15,7 +15,6 @@ atEverySize(function (test) {
       Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
     });
     await open('calculator.html');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const key of ['3', '+', '4', '=']) await press(page.locator('.calc-key[data-key="' + key + '"]'));
     await playUntil(page, function () { return !document.querySelector('.calc-key[data-key="+"]').disabled; }, 15000);
     await press(page.locator('.count-btn'));

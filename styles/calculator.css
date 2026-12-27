@@ -256,18 +256,17 @@ body.calc-page {
 /* A Quiz rung with only one operator draws just that one, standing tall
    where the two would be. */
 .calc-key--tall { grid-row: span 2; }
-/* Free Play's C: the keypad's width across the top, and not as tall as a key,
-   so the calculator only grows by a slim row. It sits midway between the
-   screen and the numbers: its row carries extra room below it, so the space
-   under C matches the space over it rather than C hugging 7 8 9. */
-.calc-keys.has-clear {
-  grid-template-rows: calc(var(--key-h) * 0.62 + var(--pad) * 1.1 - var(--gap));
-}
+.calc-keys { grid-template-rows: calc(var(--key-h) * 0.62 + var(--pad) * 1.1 - var(--gap)); }
 .calc-key--clear {
+  --ledge: #a31f1c;
   grid-column: 1 / -1;
+  justify-self: start;
   align-self: start;
+  width: calc(var(--key-h) * 0.8);
   height: calc(var(--key-h) * 0.62);
-  font-size: calc(var(--calc-w) * 0.09);
+  font-size: calc(var(--calc-w) * 0.08);
+  background: #e53935;
+  color: #fff;
 }
 
 .calc-key:not(:disabled):active,
@@ -427,6 +426,15 @@ body.calc-page {
   font-size: calc(var(--dot) * 0.55);
   color: #455a64;
 }
+.slot--take {
+  background: rgba(66, 165, 245, 0.14);
+  box-shadow: 0 0 0 calc(var(--dot) * 0.09) var(--dot-b);
+  font-family: var(--font-letters);
+  font-weight: 700;
+  font-size: calc(var(--dot) * 0.55);
+  color: #1565c0;
+  animation: dot-pop 0.36s ease-out backwards;
+}
 .slot--ring.is-counted { box-shadow: inset 0 0 0 calc(var(--dot) * 0.1) #ffb300; }
 
 /* Quiz's verdict, drawn by the dots themselves. */
@@ -476,21 +484,9 @@ body.calc-page {
   100% { transform: scale(1); }
 }
 
-/* The ones minus is about to take away: faded, with a blue ring the colour of
-   the number taking them. */
-.dot--leaving {
-  opacity: 0.45;
-  box-shadow: 0 0 0 calc(var(--dot) * 0.09) var(--dot-b);
-  animation: dot-mark 0.4s ease-out backwards;
-}
-@keyframes dot-mark {
-  0% { opacity: 1; box-shadow: 0 0 0 0 var(--dot-b); }
-  100% { opacity: 0.45; box-shadow: 0 0 0 calc(var(--dot) * 0.09) var(--dot-b); }
-}
-.dot--gone { animation: dot-leave 0.45s ease-in forwards; }
-@keyframes dot-leave {
-  0% { opacity: 0.45; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(calc(var(--dot) * -1.6)) scale(0.4); }
+.tray--b.is-going { animation: tray-carried-off 0.5s ease-in forwards; }
+@keyframes tray-carried-off {
+  100% { opacity: 0; transform: translateX(calc(var(--dot) * 5)); }
 }
 
 /* ---- Quiz's number ------------------------------------------------------------- */
@@ -570,7 +566,7 @@ body.calc-page {
 .count-btn.is-idle { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot, .dot--leaving, .dot--gone, .dot.is-hop, .slot.is-hop,
+  .dot, .slot--take, .tray--b.is-going, .dot.is-hop, .slot.is-hop,
   .dot.is-popping, .slot.is-popping { animation: none; }
   .calc-key.is-next { animation: none; box-shadow: 0 calc(var(--calc-w) * 0.014) 0 var(--ledge), 0 0 0 calc(var(--calc-w) * 0.012) rgba(255, 255, 255, 0.75); }
   .calc-screen[data-phase="start"] .calc-cursor { animation: none; }

@@ -46,7 +46,6 @@ atEverySize(function (test) {
   test('fifteen on a blue ball sets everything off, and on a green one it does not', async ({ page, press, proof }) => {
     await drawLess(page);
     await visit(page, 'calculator');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const last of ['dot--a', 'dot--b']) {
       for (const key of '9+8=') await press(page.locator('.calc-key[data-key="' + key + '"]'));
       await page.clock.runFor(9000);
@@ -72,7 +71,6 @@ atEverySize(function (test) {
         await expect(page.locator(PYRAMID)).toBeHidden();
       } else {
         await expect(page.locator(PYRAMID)).toHaveCount(0);
-        await press(page.locator('.calc-key[data-key="C"]'));
       }
     }
   });

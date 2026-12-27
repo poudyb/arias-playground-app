@@ -102,13 +102,11 @@ atEverySize(function (test) {
     test(season + ' goes on and on while she plays the calculator', async ({ page, press, proof }) => {
       await drawLess(page);
       await wear(page, 'calculator', season);
-      await press(page.locator('.mode-btn[data-mode="freeplay"]'));
       for (const sum of ['2+3=', '6-1=']) {
         await page.clock.runFor(4500);
         for (const key of sum) await press(page.locator('.calc-key[data-key="' + key + '"]'));
         await page.clock.runFor(1500);
         await expect(page.locator('.calc-screen')).toContainText('5');
-        await press(page.locator('.calc-key[data-key="C"]'));
       }
       await page.clock.runFor(5000);
       const moving = await page.evaluate(function () {
@@ -200,7 +198,6 @@ atEverySize(function (test) {
   test('snow piles up on the calculator, and tumbles off when she presses a key', async ({ page, press, proof }) => {
     await drawLess(page);
     await wear(page, 'calculator', 'christmas');
-    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(1500);
     const key = page.getByRole('button', { name: 'seven', exact: true });
     const early = await paintedIn(page, '.calc');

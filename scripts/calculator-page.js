@@ -1,21 +1,3 @@
-// Calculator — two modes, both on the same pretend calculator:
-//   Free Play — a calculator that only does what she means: a number, plus or
-//               minus, a number, equals, and after the answer plus or minus
-//               carries on from it. At each step only that step's keys are
-//               lit; everything else (a second number in a row, a minus first,
-//               a minus that goes below zero, an answer past 100, a
-//               second operator, equals again) is greyed out and does
-//               nothing. See shared/calc-logic.js. There is no 0 key.
-//   Quiz      — a number to make ("Make 7!") and the calculator to make it
-//               with. An answer short of it is a step on the way: she carries
-//               on from it. Climbs a ladder (MAKE_RUNGS).
-//
-// Beside the calculator, every number she types is drawn as dots: orange for
-// the first, blue for the second. When she presses = the blue dots slide over
-// to join the orange ones (plus), or the ones being taken away float off
-// (minus), and what is left is the answer. Tapping the dots counts them out
-// loud.
-
 const CALC_SESSION_KEY = 'ariaCalcSession';
 const CALC_STATS_KEY = 'ariaCalcStats';
 const CALC_MODES = ['freeplay', 'quiz'];
@@ -24,9 +6,11 @@ const MAKE_STATE_KEY = CALC_SESSION_KEY + ':quiz';
 const PLAY_SEEN_CAP = 12;
 const CONFETTI_HEX = ['#ff8f3a', '#3a8dff', '#ffd54f', '#66bb6a', '#ba68c8', '#4dd0e1'];
 
-// The dots' timing. LEAVE_MS matches dot-leave in calculator.css; GATHER_MS is
-// how long the dots take to slide into the answer.
-const LEAVE_MS = 450;
+const TAKE_FLIGHT_MS = 560;
+const TAKE_STEP_MS = 600;
+const TAKE_ALL_MS = 2800;
+const TAKEN_REST_MS = 450;
+const TAKEN_AWAY_MS = 500;
 const GATHER_MS = 520;
 const GATHER_STAGGER_MS = 22;
 const FRAME_GATHER_STAGGER_MS = 5;
@@ -59,30 +43,14 @@ setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 let currentMode = null;
 let activeMode = null;
 
-// Laid out like the calculator she already has: 7-8-9 along the top, and down
-// the right the keys she presses in order: minus, plus, equals. Every key is the
-// same colour: whether it's lit or grey is the only thing colour says here. (A
-// green = and a red C, on top of lit-or-grey, were too many meanings at once,
-// and red read to her as "interesting", so C was the key she pressed most.)
-// Once a sum is whole, = is the only key lit, so it is found by elimination
-// rather than by knowing what it's for.
-//
-// Only the operators the game can use are drawn at all. A Quiz rung that's
-// plus-only doesn't show a minus key sitting there grey for the whole round —
-// that read as "minus is broken", not "not this time". Its one operator stands
-// tall where the two would be.
-//
-// Free Play's C is a key the width of the keypad, across the top under the
-// screen it wipes: lit only once the answer is up, when it's the one way on.
-function keyLayout(ops, clear) {
+function keyLayout(ops) {
   const both = ops.indexOf('+') !== -1 && ops.indexOf('-') !== -1;
   const tall = both ? '' : ' calc-key--tall';
   const opKeys = ['-', '+'].filter(function(op) { return ops.indexOf(op) !== -1; })
     .map(function(op) { return [op, opSign(op), 'calc-key--op' + tall]; });
-  const layout = [['7'], ['8'], ['9'], opKeys[0], ['4'], ['5'], ['6']];
+  const layout = [[CALC_CLEAR_KEY, 'C', 'calc-key--clear'], ['7'], ['8'], ['9'], opKeys[0], ['4'], ['5'], ['6']];
   if (both) layout.push(opKeys[1]);
-  const keys = layout.concat([['1'], ['2'], ['3'], ['=', '=', 'calc-key--op']]);
-  return clear ? [[CALC_CLEAR_KEY, 'C', 'calc-key--clear']].concat(keys) : keys;
+  return layout.concat([['1'], ['2'], ['3'], ['=', '=', 'calc-key--op']]);
 }
 const KEY_NAMES = { '+': 'plus', '-': 'minus', '=': 'equals', C: 'clear' };
 
@@ -109,8 +77,12 @@ function speakKey(key, next) {
   // Equals is said with its answer, by the page.
   if (key === '=') return;
   const word = KEY_NAMES[key] || CALC_NUMBER_WORDS[Number(key)];
-  const startsAfresh = next && (calcPhase(next) === 'first' || calcPhase(next) === 'start');
+  const startsAfresh = key === CALC_CLEAR_KEY || (next && calcPhase(next) === 'first');
   if (word) speakText(word, { rate: 0.9, queue: !startsAfresh });
+}
+
+function sayAnswer(total) {
+  return speakText('equals ' + CALC_NUMBER_WORDS[total], { rate: 0.9, queue: true });
 }
 
 // Run `go` once `utterance` has finished being said (or at once if nothing was
@@ -157,15 +129,13 @@ function buildCalculator(options) {
   // (Re)draw the keypad for the operators the rules allow right now. Only
   // called between rounds, so the keys never change under her mid-sum.
   function drawKeys() {
-    const rules = options.getRules();
-    const ops = rules.ops || ['+', '-'];
-    const layout = ops.join('') + (rules.clear ? 'C' : '');
+    const ops = options.getRules().ops || ['+', '-'];
+    const layout = ops.join('');
     if (layout === drawnLayout) return;
     drawnLayout = layout;
     keysEl.innerHTML = '';
-    keysEl.classList.toggle('has-clear', !!rules.clear);
     Object.keys(keyEls).forEach(function(k) { delete keyEls[k]; });
-    keyLayout(ops, !!rules.clear).forEach(addKey);
+    keyLayout(ops).forEach(addKey);
   }
 
   function addKey(spec) {
@@ -194,12 +164,13 @@ function buildCalculator(options) {
 
   let state = emptyCalc();
   let locked = false;
+  let finished = false;
 
-  // A key that can't do anything right now is a real disabled button, drawn
-  // flat and grey, so a tap on it is never a tap that silently does nothing.
-  // The next step along the sum (the operators after a first number, equals
-  // after a second, and after the answer whichever key the mode says is the way
-  // on) breathes gently, to show the way through.
+  function isOn(key) {
+    if (key === CALC_CLEAR_KEY) return !finished;
+    return !locked && isKeyEnabled(state, key, options.getRules());
+  }
+
   function render() {
     const phase = calcPhase(state);
     cells.a.textContent = state.a == null ? '' : String(state.a);
@@ -208,25 +179,24 @@ function buildCalculator(options) {
     cells.eq.textContent = state.result == null ? '' : '=';
     cells.r.textContent = state.result == null ? '' : String(state.result);
     screen.dataset.phase = phase;
-    const rules = options.getRules();
-    const wayOn = phase === 'done' ? options.wayOnAfterAnswer(state) : null;
+    const wayOn = phase === 'done' ? options.wayOnAfterAnswer(state) : [];
     CALC_KEYS.forEach(function(key) {
-      const on = !locked && isKeyEnabled(state, key, rules);
+      const on = isOn(key);
       const btn = keyEls[key];
       if (!btn) return;
       btn.disabled = !on;
       btn.classList.toggle('is-next', on && (
         (phase === 'first' && (key === '+' || key === '-')) ||
         (phase === 'second' && key === '=') ||
-        key === wayOn));
+        wayOn.indexOf(key) !== -1));
     });
   }
 
   function press(key) {
-    if (locked || session.isSessionEnded()) return false;
+    if (!isOn(key) || session.isSessionEnded()) return false;
     const prev = state;
     const next = calcPress(state, key, options.getRules());
-    if (next === prev) return false;
+    if (next === prev && key !== CALC_CLEAR_KEY) return false;
     state = next;
     render();
     // The answer arrives with a little bounce.
@@ -264,8 +234,9 @@ function buildCalculator(options) {
     press: press,
     getState: function() { return state; },
     isLocked: function() { return locked; },
-    reset: function() { state = emptyCalc(); drawKeys(); render(); },
+    reset: function() { state = emptyCalc(); locked = false; finished = false; drawKeys(); render(); },
     setLocked: function(value) { locked = value; render(); },
+    finish: function() { locked = true; finished = true; render(); },
     render: render
   };
 }
@@ -305,6 +276,7 @@ function buildDotsBoard(options) {
   const timers = [];
   // The "count for me" run in progress, if any (see countForMe).
   let autoRun = 0;
+  let isTaking = false;
 
   // Count for me: under the board, not on it, so a touch on the dots is always
   // hers. The page puts it in place.
@@ -327,6 +299,8 @@ function buildDotsBoard(options) {
   function cancel() {
     timers.forEach(function(id) { clearTimeout(id); });
     timers.length = 0;
+    isTaking = false;
+    trayB.classList.remove('is-going');
     stopAuto();
   }
 
@@ -350,6 +324,28 @@ function buildDotsBoard(options) {
     }
     tray.classList.add('is-set');
     if (tray === trayA) el.style.setProperty('--a-rows', String(framed ? 2 : Math.max(2, Math.ceil(n / 5))));
+  }
+
+  function fillPlacesToTake(n) {
+    trayB.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const place = document.createElement('span');
+      place.className = 'slot slot--take';
+      place.style.animationDelay = (i * POP_STAGGER_MS) + 'ms';
+      trayB.appendChild(place);
+    }
+    setCols(trayB, n);
+    trayB.classList.add('is-set');
+  }
+
+  function fillSecond(state) {
+    if (state.op === '-') fillPlacesToTake(state.b);
+    else fillTray(trayB, state.b, 'b');
+  }
+
+  function emptyTray(tray) {
+    tray.innerHTML = '';
+    tray.classList.remove('is-set');
   }
 
   // Rows of five, like a ten-frame, but a plate no wider than it needs: three
@@ -398,10 +394,7 @@ function buildDotsBoard(options) {
     cancel();
     clearCounting();
     el.classList.remove('is-resolved');
-    [trayA, trayB].forEach(function(tray) {
-      tray.innerHTML = '';
-      tray.classList.remove('is-set');
-    });
+    [trayA, trayB].forEach(emptyTray);
     sign.textContent = '';
     el.style.removeProperty('--a-rows');
     result.classList.remove('is-full', 'is-short', 'is-over');
@@ -438,13 +431,28 @@ function buildDotsBoard(options) {
     sign.textContent = opSign(key);
   }
 
+  function takeBack(phase, left) {
+    if (phase === 'done') {
+      clear();
+      fillTray(trayA, left.a, 'a');
+      sign.textContent = opSign(left.op);
+      fillSecond(left);
+    } else if (phase === 'second') {
+      emptyTray(trayB);
+    } else if (phase === 'op') {
+      sign.textContent = '';
+    } else if (phase === 'first') {
+      clear();
+    }
+  }
+
   function followKey(key, prev, next) {
     if (key === '=') {
       clearCounting();
       return;
     }
     if (key === CALC_CLEAR_KEY) {
-      clear();
+      takeBack(calcPhase(prev), next);
       return;
     }
     if (key === '+' || key === '-') {
@@ -457,68 +465,87 @@ function buildDotsBoard(options) {
       fillTray(trayA, next.a, 'a');
       return;
     }
-    if (next.op === '+') {
-      fillTray(trayB, next.b, 'b');
-      return;
-    }
-    // Minus: the last few of her dots get a blue ring, the colour of the
-    // number taking them away. They're still there until she presses =, and
-    // still hers to count: the green number is all of them.
-    const dots = trayA.querySelectorAll('.dot');
-    for (let i = next.a - next.b, k = 0; i < next.a; i++, k++) {
-      dots[i].classList.add('dot--leaving');
-      dots[i].style.animationDelay = (k * 70) + 'ms';
-    }
+    fillSecond(next);
   }
 
-  // Slide the dots that stay into the answer tray. Measured before and after
-  // the move, then each one is played back from where it was, so they glide
-  // across rather than jump.
   function gatherStagger(count) {
     return usesTenFrames(count) ? FRAME_GATHER_STAGGER_MS : GATHER_STAGGER_MS;
+  }
+
+  function glide(dot, from, duration, delay, easing) {
+    if (reduceMotion || typeof dot.animate !== 'function') return;
+    const to = dot.getBoundingClientRect();
+    const dx = (from.left + from.width / 2) - (to.left + to.width / 2);
+    const dy = (from.top + from.height / 2) - (to.top + to.height / 2);
+    const scale = from.width / to.width;
+    if (!dx && !dy && scale === 1) return;
+    dot.animate([
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')' },
+      { transform: 'translate(0, 0) scale(1)' }
+    ], { duration: duration, delay: delay, easing: easing, fill: 'backwards' });
   }
 
   function gather(dots) {
     const first = dots.map(function(d) { return d.getBoundingClientRect(); });
     const slots = buildSlots(Math.max(rings, dots.length));
     dots.forEach(function(d, i) {
-      // A moved element restarts its CSS animation; the pop-in has been seen.
       d.classList.add('dot--settled');
       slots[i].appendChild(d);
     });
     sign.textContent = '';
     el.classList.add('is-resolved');
     syncCountBtn();
-    if (reduceMotion || dots.length === 0 || typeof dots[0].animate !== 'function') return;
-    dots.forEach(function(d, i) {
-      const last = d.getBoundingClientRect();
-      const dx = (first[i].left + first[i].width / 2) - (last.left + last.width / 2);
-      const dy = (first[i].top + first[i].height / 2) - (last.top + last.height / 2);
-      const scale = first[i].width / last.width;
-      if (!dx && !dy && scale === 1) return;
-      d.animate([
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + scale + ')' },
-        { transform: 'translate(0, 0) scale(1)' }
-      ], {
-        duration: GATHER_MS,
-        delay: i * gatherStagger(dots.length),
-        easing: 'cubic-bezier(0.3, 0.8, 0.3, 1)',
-        fill: 'backwards'
-      });
-    });
+    dots.forEach(function(d, i) { glide(d, first[i], GATHER_MS, i * gatherStagger(dots.length), 'cubic-bezier(0.3, 0.8, 0.3, 1)'); });
   }
 
-  function resolve(done) {
-    cancel();
-    const leaving = toArray(trayA.querySelectorAll('.dot--leaving'));
-    const staying = toArray(trayA.querySelectorAll('.dot:not(.dot--leaving)'))
-      .concat(toArray(trayB.querySelectorAll('.dot')));
-    leaving.forEach(function(d) {
-      d.style.animationDelay = '';
-      d.classList.add('dot--gone');
+  function leaveGap(dot) {
+    if (dot.parentNode !== trayA) {
+      dot.parentNode.classList.add('slot--open');
+      return;
+    }
+    const gap = document.createElement('span');
+    gap.className = 'slot slot--open';
+    trayA.insertBefore(gap, dot);
+  }
+
+  function takeOne(dot, place) {
+    const from = dot.getBoundingClientRect();
+    leaveGap(dot);
+    dot.classList.add('dot--settled');
+    place.appendChild(dot);
+    glide(dot, from, TAKE_FLIGHT_MS, 0, 'ease-in-out');
+  }
+
+  function takeAway(done) {
+    const places = toArray(trayB.querySelectorAll('.slot--take'));
+    if (places.length === 0) {
+      done();
+      return;
+    }
+    const dots = toArray(trayA.querySelectorAll('.dot')).reverse();
+    const step = reduceMotion ? 0 : Math.min(TAKE_STEP_MS, TAKE_ALL_MS / places.length);
+    isTaking = true;
+    places.forEach(function(place, i) {
+      later(function() {
+        takeOne(dots[i], place);
+        audio.playPluck(places.length - 1 - i);
+      }, i * step);
     });
+    const allTaken = step * (places.length - 1) + (reduceMotion ? 0 : TAKE_FLIGHT_MS) + TAKEN_REST_MS;
+    later(function() { trayB.classList.add('is-going'); }, allTaken);
     later(function() {
-      leaving.forEach(function(d) { d.remove(); });
+      isTaking = false;
+      trayB.classList.remove('is-going');
+      emptyTray(trayB);
+      done();
+    }, allTaken + TAKEN_AWAY_MS);
+  }
+
+  function resolve(onLeft, onLanded) {
+    cancel();
+    takeAway(function() {
+      onLeft();
+      const staying = toArray(work.querySelectorAll('.dot'));
       gather(staying);
       const settle = reduceMotion ? 0 : GATHER_MS + staying.length * gatherStagger(staying.length);
       later(function() {
@@ -527,20 +554,15 @@ function buildDotsBoard(options) {
           result.classList.toggle('is-short', staying.length < rings);
           result.classList.toggle('is-over', staying.length > rings);
         }
-        if (done) done(staying.length);
+        onLanded();
       }, settle);
-    }, leaving.length && !reduceMotion ? LEAVE_MS : 0);
+    });
   }
 
-  // What she can count, as groups each counted from 1 on its own. Once there's
-  // an answer, that's the one group. Before it, each number she has typed is
-  // its own: the green dots of the first, then the blue dots of a plus. For a
-  // minus the green group is all of the first number, the ringed ones going
-  // included: "six, and two of them go". With nothing typed, Quiz's rings, so
-  // she can count how many she's making.
   function countGroups() {
+    if (isTaking) return [];
     if (el.classList.contains('is-resolved')) return [toArray(result.querySelectorAll('.dot'))];
-    const typed = [toArray(trayA.querySelectorAll('.dot')), toArray(trayB.querySelectorAll('.dot'))]
+    const typed = [toArray(trayA.querySelectorAll('.dot')), toArray(trayB.querySelectorAll('.dot, .slot--take'))]
       .filter(function(g) { return g.length > 0; });
     if (typed.length > 0) return typed;
     const ringSlots = toArray(result.querySelectorAll('.slot--ring'));
@@ -845,55 +867,62 @@ function enterFreeplay() {
 
   const calc = buildCalculator({
     getRules: function() { return FREE_RULES; },
-    wayOnAfterAnswer: function() { return CALC_CLEAR_KEY; },
+    wayOnAfterAnswer: function() { return CALC_OP_KEYS; },
     onPress: function(key, prev, next) {
       board.onPress(key, prev, next);
       speakKey(key, next);
+      if (key === CALC_CLEAR_KEY) {
+        dropAnswer();
+        calc.setLocked(false);
+        return;
+      }
       if (key !== '=') return;
       session.mutateStats(function(stats) {
         stats.playSums += 1;
         if (stats.playSeen.length < PLAY_SEEN_CAP) pushUniqueStruggle(stats.playSeen, equationText(next));
       });
-      // The answer is the reward, so it gets seen and heard in full: every key
-      // stays grey until the dots have landed and "equals seven" has been said.
-      // Tapping on quickly used to start the next sum straight away and cut
-      // both off.
-      calc.setLocked(true);
-      const spoken = speakText('equals ' + CALC_NUMBER_WORDS[next.result], { rate: 0.9, queue: true });
-      let landed = false;
-      let said = false;
-      function unlockWhenDone() {
-        if (!landed || !said || answerHold == null) return;
-        clearTimeout(answerHold);
-        answerHold = window.setTimeout(function() {
-          answerHold = null;
-          calc.setLocked(false);
-        }, ANSWER_REST_MS);
-      }
-      // A fallback in case the speech never reports back (no voice, muted,
-      // dropped): the keys always come back.
-      answerHold = window.setTimeout(function() {
-        landed = true;
-        said = true;
-        unlockWhenDone();
-      }, ANSWER_HOLD_MAX_MS);
-      whenSpoken(spoken, function() { said = true; unlockWhenDone(); });
-      board.resolve(function() {
-        BLUE_FIFTEEN.met(String(next.result));
-        audio.playChime();
-        landed = true;
-        unlockWhenDone();
-      });
+      showAnswer(next.result);
     }
   });
   ui.stage.appendChild(calc.el);
-  let answerHold = null;
+  let answer = null;
+
+  function dropAnswer() {
+    if (answer) clearTimeout(answer.timer);
+    answer = null;
+  }
+
+  function showAnswer(total) {
+    const shown = { timer: null, landed: false, said: false };
+    answer = shown;
+    calc.setLocked(true);
+    function goOnWhenSeenAndHeard() {
+      if (answer !== shown || !shown.landed || !shown.said) return;
+      clearTimeout(shown.timer);
+      shown.timer = window.setTimeout(function() { calc.setLocked(false); }, ANSWER_REST_MS);
+    }
+    board.resolve(function() {
+      shown.timer = window.setTimeout(function() {
+        shown.landed = true;
+        shown.said = true;
+        goOnWhenSeenAndHeard();
+      }, ANSWER_HOLD_MAX_MS);
+      whenSpoken(sayAnswer(total), function() {
+        shown.said = true;
+        goOnWhenSeenAndHeard();
+      });
+    }, function() {
+      BLUE_FIFTEEN.met(String(total));
+      audio.playChime();
+      shown.landed = true;
+      goOnWhenSeenAndHeard();
+    });
+  }
 
   return {
     calc: calc,
     teardown: function() {
-      clearTimeout(answerHold);
-      answerHold = null;
+      dropAnswer();
       board.cancel();
       cancelSpeech();
     }
@@ -931,6 +960,7 @@ function enterQuiz() {
   let rung = makeRung(0);
   let rules = makeRules(rung);
   let roundSums = 0;
+  let lastSum = '';
   let roundSteppedAway = false;
   let roundHinted = false;
   let carriedFrom = null;
@@ -952,7 +982,7 @@ function enterQuiz() {
 
   const calc = buildCalculator({
     getRules: function() { return rules; },
-    wayOnAfterAnswer: function(state) { return round ? carryKeyToward(state.result, round.target, rules) : null; },
+    wayOnAfterAnswer: function(state) { return round ? [carryKeyToward(state.result, round.target, rules)] : []; },
     onPress: onPress
   });
   ui.stage.appendChild(calc.el);
@@ -990,6 +1020,7 @@ function enterQuiz() {
   function newRound() {
     clearTimers();
     roundSums = 0;
+    lastSum = '';
     roundSteppedAway = false;
     roundHinted = false;
     carriedFrom = null;
@@ -1010,7 +1041,6 @@ function enterQuiz() {
     goalNum.textContent = String(round.target);
     restartAnimation(goal, 'is-new');
     board.setRings(rung.rings ? round.target : 0);
-    calc.setLocked(false);
     calc.reset();
     cancelSpeech();
     later(sayTarget, 280);
@@ -1020,6 +1050,11 @@ function enterQuiz() {
   function onPress(key, prev, next) {
     board.onPress(key, prev, next);
     speakKey(key, next);
+    if (key === CALC_CLEAR_KEY) {
+      calc.setLocked(false);
+      hint.poke();
+      return;
+    }
     const before = calcPhase(prev);
     if ((key === '+' || key === '-') && before === 'done') carriedFrom = prev.result;
     else if (before === 'done' || before === 'start') carriedFrom = null;
@@ -1027,12 +1062,12 @@ function enterQuiz() {
       hint.poke();
       return;
     }
-    // An answer. Nothing more can be pressed until the dots have landed.
-    roundSums += 1;
+    if (equationText(next) !== lastSum) roundSums += 1;
+    lastSum = equationText(next);
     if (carriedFrom != null && isStepAway(carriedFrom, next.result, round.target)) roundSteppedAway = true;
-    calc.setLocked(true);
-    speakText('equals ' + CALC_NUMBER_WORDS[next.result], { rate: 0.9, queue: true });
-    board.resolve(function() {
+    if (next.result === round.target) calc.finish();
+    else calc.setLocked(true);
+    board.resolve(function() { sayAnswer(next.result); }, function() {
       if (session.isSessionEnded()) return;
       BLUE_FIFTEEN.met(String(next.result));
       if (next.result === round.target) onRight();
@@ -1200,7 +1235,7 @@ document.addEventListener('keydown', function(ev) {
 initGamePage({
   session: session,
   stop: stopCalcGame,
-  start: function() { setMode(readSessionMode(CALC_SESSION_KEY, 'quiz')); },
+  start: function() { setMode(readSessionMode(CALC_SESSION_KEY, 'freeplay')); },
   onResume: function() {
     stopCalcGame();
     const mode = currentMode || 'freeplay';
