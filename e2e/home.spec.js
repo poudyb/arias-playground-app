@@ -71,7 +71,7 @@ atEverySize(function (test) {
     }
   });
 
-  test('the snow waits while the home page scrolls, and every card is drawn whole', async ({ page, proof }) => {
+  test('the snow waits while the home page scrolls', async ({ page, proof }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto('/index.html?season=christmas');
     await page.clock.runFor(1500);
@@ -106,10 +106,6 @@ atEverySize(function (test) {
     expect(counts.scrolledTo).toBeGreaterThan(60);
     expect(counts.scrolling, 'frames of snow drawn while scrolling').toBe(0);
     expect(counts.resting, 'frames of snow once it rests').toBeGreaterThan(5);
-    const layers = await page.locator('.game-tile').evaluateAll(function (cards) {
-      return cards.map(function (card) { return getComputedStyle(card).willChange; });
-    });
-    expect(new Set(layers)).toEqual(new Set(['transform']));
     await proof('scrolled');
   });
 });

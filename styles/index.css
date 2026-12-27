@@ -108,7 +108,6 @@ main {
     transition: transform 0.15s ease, box-shadow 0.15s ease;
     -webkit-tap-highlight-color: transparent;
     cursor: pointer;
-    will-change: transform;
   }
 .game-tile:active {
     transform: translateY(4px) scale(0.98);

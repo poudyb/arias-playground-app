@@ -199,6 +199,28 @@ atEverySize(function (test) {
     await proof('tumbled');
   });
 
+  test('no emoji on the home page can be painted ahead of its card', async ({ page }) => {
+    for (const season of ['none', 'christmas']) {
+      await wear(page, 'index', season);
+      const holding = await page.evaluate(function () {
+        const tiles = Array.from(document.querySelectorAll('.game-tile'));
+        const endless = document.getAnimations().filter(function (animation) {
+          return animation.playState === 'running' && animation.effect.getTiming().iterations === Infinity &&
+            animation.effect.getKeyframes().every(function (frame) { return 'transform' in frame; });
+        }).map(function (animation) { return animation.effect.target; });
+        const holders = endless.filter(function (el) { return tiles.every(function (tile) { return el.contains(tile); }); });
+        return {
+          tiles: tiles.length,
+          wiggling: tiles.filter(function (tile) { return endless.some(function (el) { return tile.contains(el); }); }).length,
+          holders: holders.map(function (el) { return el.localName + ' ' + getComputedStyle(el).transform; })
+        };
+      });
+      expect(holding.tiles).toBeGreaterThan(0);
+      expect(holding.wiggling, 'cards with a wiggling emoji, ' + season).toBe(holding.tiles);
+      expect(holding.holders, 'what keeps every card painted, ' + season).toEqual(['main matrix(1, 0, 0, 1, 0, 0)']);
+    }
+  });
+
   test('it comes and goes by the calendar', async ({ page }) => {
     for (const [day, season] of [
       ['2026-11-28', 'thanksgiving'], ['2026-11-29', 'christmas'], ['2026-12-31', 'new-year'], ['2027-01-05', 'christmas'], ['2027-01-06', null],
