@@ -369,6 +369,20 @@ function caughtRight(s) {
   });
   audio.playChime();
   spawnConfetti({ count: 70, originTop: '45vh', minDistance: 24, distanceJitter: 48 });
+  if (wish.count > 1) cheerEachOnTheCard();
+}
+
+function cheerEachOnTheCard() {
+  const card = wishPictureEl.getBoundingClientRect();
+  wish.got.forEach(function(_, i) {
+    spawnConfetti({
+      count: 24,
+      originLeft: card.left + card.width * (i + 0.5) / wish.count + 'px',
+      originTop: card.top + card.height / 2 + 'px',
+      minDistance: 8,
+      distanceJitter: 16
+    });
+  });
 }
 
 function wrongFish(s) {

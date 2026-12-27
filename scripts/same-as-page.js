@@ -157,6 +157,7 @@ function startRound() {
   delayedNextTimer = null;
   wrongPause.stop();
   roundLocked = false;
+  refCard.classList.remove('pop');
   CHOICES.forEach(function(c) {
     c.btn.classList.remove('match-choice--locked', 'pop');
     c.btn.disabled = false;
@@ -208,19 +209,23 @@ function onChoiceTap(idx) {
     session.mutateStats(function(stats) {
       stats.matchCorrect++;
     });
-    btn.classList.remove('pop');
-    void btn.offsetWidth;
-    btn.classList.add('pop');
-    CHOICES.forEach(function(c) { c.btn.classList.add('match-choice--locked'); });
-    spawnConfetti({
-      colors: CONFETTI_HEX,
-      count: 48,
-      originTop: '45vh',
-      minDistance: 35,
-      distanceJitter: 50,
-      minDuration: 0.9,
-      durationJitter: 0.7
+    [refCard, btn].forEach(function(card) {
+      card.classList.remove('pop');
+      void card.offsetWidth;
+      card.classList.add('pop');
+      const box = card.getBoundingClientRect();
+      spawnConfetti({
+        colors: CONFETTI_HEX,
+        count: 30,
+        originLeft: box.left + box.width / 2 + 'px',
+        originTop: box.top + box.height / 2 + 'px',
+        minDistance: 14,
+        distanceJitter: 30,
+        minDuration: 0.9,
+        durationJitter: 0.7
+      });
     });
+    CHOICES.forEach(function(c) { c.btn.classList.add('match-choice--locked'); });
     showCelebrationEmojis();
     audio.playChime();
     delayedNextTimer = window.setTimeout(function() {

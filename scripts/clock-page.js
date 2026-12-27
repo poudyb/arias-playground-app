@@ -698,6 +698,7 @@ function enterMatch() {
             durationJitter: 0.7
           });
           showCelebrationEmojis();
+          CLOCK_SLOTS.filter(function(pos) { return targets[pos].size; }).forEach(starDigit);
         }
         // A board solved without a single tap going the wrong way, and without
         // the marks ever having to flash, is the evidence she's ready for one
@@ -743,6 +744,10 @@ function enterMatch() {
     if (starredDigits.has(pos)) return;
     starredDigits.add(pos);
     audio.playChime();
+    starDigit(pos);
+  }
+
+  function starDigit(pos) {
     const box = manualFace._slots[pos].getBoundingClientRect();
     const star = document.createElement('div');
     star.className = 'digit-star';

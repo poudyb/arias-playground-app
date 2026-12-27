@@ -153,7 +153,8 @@ body {
     transform: translateY(2px);
     box-shadow: 0 4px 0 #00838f;
   }
-.match-choice.pop {
+.match-choice.pop,
+.match-ref-card.pop {
     animation: match-pop 0.28s ease-out;
   }
 @keyframes match-pop {
@@ -162,7 +163,7 @@ body {
     100% { transform: scale(1); }
   }
 @media (prefers-reduced-motion: reduce) {.match-choice { transition: none; }
-.match-choice.pop { animation: none; }
+.match-choice.pop, .match-ref-card.pop { animation: none; }
 
   
 

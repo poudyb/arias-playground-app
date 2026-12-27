@@ -28,6 +28,9 @@ she will touch first and what she will expect it to do, then play it that way:
   just happened ("Yes! The purple fish!", "You made a tree!"), and a right
   answer gets its sound and confetti with no sentence.
 - There is no sound button. The device has its own volume.
+- When she finishes a group of things, every one of them celebrates: each digit of
+  the clock gets its star, and each fish she was asked for gets its confetti. She
+  notices the one left out.
 - Animation and art come after all of this. Fifteen is her favorite number, so a
   count that gets near it reaches it, in blue.
 
