@@ -99,9 +99,9 @@ function span(level) {
   return [Math.min.apply(null, level.counts), Math.max.apply(null, level.counts)];
 }
 
-test('food climbs to twenty: each new span first stops at the number, then she says when', function() {
+test('food climbs to twenty: each new span first has frames to fill, then only a number', function() {
   const above = FRIEND_LEVELS.food.filter(function(level) { return span(level)[1] > FRIEND_DOTS_MOST; });
-  assert.deepStrictEqual(above.map(function(level) { return span(level).concat(!!level.decides); }), [
+  assert.deepStrictEqual(above.map(function(level) { return span(level).concat(!!level.number); }), [
     [6, 10, false], [6, 10, true], [11, 20, false], [11, 20, true]
   ]);
   FRIEND_LEVELS.food.forEach(function(level, rung) {
@@ -115,7 +115,7 @@ test('food climbs to twenty: each new span first stops at the number, then she s
 
 test('every number she can hear has its word', function() {
   FRIEND_LEVELS.food.forEach(function(level, rung) {
-    const loudest = span(level)[1] + (level.decides ? FRIEND_TOO_MANY - 1 : 0);
+    const loudest = span(level)[1] + FRIEND_TOO_MANY - 1;
     for (let n = 1; n <= loudest; n++) assert.ok(FRIEND_NUMBER_WORDS[n], n + ' at level ' + rung);
   });
   assert.strictEqual(FRIEND_NUMBER_WORDS[13], 'thirteen');

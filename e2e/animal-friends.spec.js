@@ -38,9 +38,16 @@ async function listen(page) {
   await page.evaluate(function () {
     const speak = speakText;
     window.saidLines = [];
+    window.cries = [];
     speakText = function (text, options) {
       window.saidLines.push(text);
+      if (options.pitch > 1.2) window.cries.push(text);
       return speak(text, options);
+    };
+    const play = audio.playAlone;
+    audio.playAlone = function (name, schedule) {
+      if (name === 'burp') window.saidLines.push('*burp*');
+      return play(name, schedule);
     };
   });
   return function () { return page.evaluate(function () { return window.saidLines; }); };
@@ -102,12 +109,17 @@ atEverySize(function (test) {
     await page.clock.runFor(1500);
     expect(await page.evaluate(function () { return round.hinted; })).toBe(true);
     const spot = await place(page, 'answer', true);
-    for (let i = 0; i < wants + 2; i++) {
+    for (let i = 0; i < wants; i++) {
       await page.mouse.click(spot[0], spot[1]);
       await page.clock.runFor(250);
     }
+    await playUntil(page, function () { return stage === 'ask' && round.eaten === round.wants && !round.eating; }, 9000);
+    const said = await listen(page);
+    await page.clock.runFor(12500);
+    expect(await said(), 'when it has enough, the hint asks if she is done').toEqual(['All done?']);
+    await press(page.getByRole('button', { name: 'All done' }));
     await playUntil(page, function () { return round.at === 1; }, 9000);
-    expect(await page.evaluate(function () { return [round.misses, settled[0].bellyWanted]; }), 'it ate what it asked for and no more').toEqual([0, 1]);
+    expect(await page.evaluate(function () { return [round.misses, settled[0].bellyWanted]; }), 'it ate what it asked for').toEqual([0, 1]);
   });
 
   test('Homes: the same 8 homes stay, the wrong one gets the X, and at the end they all sleep', async ({ page, open, proof }) => {
@@ -174,11 +186,59 @@ atEverySize(function (test) {
       await page.clock.runFor(900);
     }
     await proof('full');
+    await press(page.getByRole('button', { name: 'All done' }));
+    await page.clock.runFor(400);
+    await proof('all-done');
     await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
     expect(await page.evaluate(function () { return settled.length; })).toBe(1);
   });
 
-  test('Food: in the last step she says when it has had enough', async ({ page, open, press, proof }) => {
+  test('Food: from the very first animal it can be given too much, and a big burp brings it all back out', async ({ page, open, press, proof }) => {
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="food"]'));
+    await playUntil(page, asked, 5000);
+    expect(await page.evaluate(function () { return round.wants; })).toBe(1);
+    const cloth = await page.evaluate(function () {
+      const check = Math.min(land.w, land.h) / 11;
+      const scale = canvasEl.width / land.w;
+      return [2.5, 3.5].map(function (across) {
+        return canvasEl.getContext('2d').getImageData(across * check * scale, (land.h - land.front + check * 0.3) * scale, 1, 1).data.slice(0, 3).join();
+      });
+    });
+    expect(cloth[0], 'the blanket is darker where its stripes cross').not.toBe(cloth[1]);
+    const said = await listen(page);
+    const allDone = page.getByRole('button', { name: 'All done' });
+    const feed = async function (times) {
+      for (let i = 0; i < times; i++) {
+        const spot = await place(page, 'answer', true);
+        await page.mouse.click(spot[0], spot[1]);
+        await playUntil(page, function () { return !round.eating; }, 3000);
+      }
+    };
+    await expect(allDone, 'nothing to be done with yet').toHaveCount(0);
+    await feed(3);
+    await proof('two-too-many');
+    const before = await page.evaluate(function () { return { heard: window.saidLines.length, belly: subject.bellyWanted }; });
+    expect(before.belly, 'rounder than when it is full').toBeGreaterThan(1.5);
+    await press(allDone);
+    await page.clock.runFor(700);
+    await proof('about-to-burst');
+    await playUntil(page, asked, 9000);
+    expect((await said()).slice(before.heard), 'the burp and the cry are two things, one after the other').toEqual(['All done!', '*burp*', 'Too many!', '*burp*', 'two.', '*burp*', 'one.']);
+    await proof('all-back-out');
+    expect(await page.evaluate(function () { return round.eaten; })).toBe(1);
+
+    await feed(5);
+    await playUntil(page, asked, 12000);
+    expect(await page.evaluate(function () { return window.cries; }), 'cried out as often as she likes, and it bursts by itself when it can hold no more').toEqual(['Too many!', 'Too many!']);
+    expect(await page.evaluate(function () { return [round.misses, round.slips, friendsRoundOutcome(round.misses, round.hinted || round.overfed)]; }), 'a joke is not a mistake').toEqual([0, 0, 'assisted']);
+    await expect(page.locator('.celebration-emoji')).toHaveCount(0);
+    await press(allDone);
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
+  });
+
+  test('Food: with only a number to go by, she says when it has had enough', async ({ page, open, press, proof }) => {
     await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 4, hits: 0, misses: 0 })); });
     await drawLess(page);
     await open('animal-friends.html');
@@ -212,13 +272,12 @@ atEverySize(function (test) {
     await page.clock.runFor(550);
     expect(await face(), 'the burp, and relief').toEqual({ mood: 'happy', cheeks: false, mouth: true });
     await proof('burp');
-    expect((await said()).filter(function (line) { return /too many/i.test(line); }), 'the burp says it, not the voice').toEqual([]);
-    expect((await said()).filter(function (line) { return /burp/i.test(line); }), 'the burp is heard, not said').toEqual([]);
-    await playUntil(page, asked, 5000);
+    expect((await said()).filter(function (line) { return /^burp/i.test(line); }), 'the burp is heard, not said').toEqual([]);
+    await playUntil(page, asked, 9000);
     expect(await eaten()).toBe(2);
     await expect(page.locator('.celebration-emoji')).toHaveCount(0);
     await press(enough);
-    await page.clock.runFor(1200);
+    await page.clock.runFor(2100);
     await proof('counting-over');
     await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 9000);
     await expect(enough).toHaveCount(0);
@@ -243,7 +302,7 @@ atEverySize(function (test) {
     await expect(enough).toHaveCSS('opacity', '1');
     await proof('thirteen-given');
     await press(enough);
-    await page.clock.runFor(700);
+    await page.clock.runFor(1600);
     expect(await counted(), 'the first ten frame fills all at once').toBe(10);
     await proof('a-full-ten');
     await page.clock.runFor(1800);

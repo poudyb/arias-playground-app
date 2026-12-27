@@ -27,12 +27,21 @@ she will touch first and what she will expect it to do, then play it that way:
 - A puzzle leaves her something to work out. Its pieces don't lie in their
   answer's order or turned the right way, and no picture comes back until she
   has seen the others.
+- Find out what she enjoys, which may be getting it wrong. In Food her favorite part
+  is an animal given too much: "All done!", a burp, and everything extra comes back
+  out. So that can happen from the first animal on, gets the biggest show in the
+  game, and never counts as a mistake. When a wrong move makes her laugh, don't cut
+  it short, correct it or move her back a level for it.
 - Give her time to think. A hint after a few seconds suits a question with one
   answer, not a puzzle.
 - The voice says what to do ("Walk to the cow!", "Can you catch a little pink
   fish with spots?") or names the thing she touched. It never tells her what
   just happened ("Yes! The purple fish!", "You made a tree!"), and a right
-  answer gets its sound and confetti with no sentence.
+  answer gets its sound and confetti with no sentence. Food's "Too many!" is the one
+  exception, because it's the punch line of a joke she loves.
+- The device's voice reads "!" the same as a full stop. A cry, such as "Hooray!" or
+  "Too many!", goes through `cryOut` in `shared/speech.js`, which raises its pitch,
+  and it waits for a sound like the burp to finish.
 - There is no sound button. The device has its own volume.
 - When she finishes a group of things, every one of them celebrates: each digit of
   the clock gets its star, and each fish she was asked for gets its confetti. She

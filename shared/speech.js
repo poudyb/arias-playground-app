@@ -228,7 +228,7 @@ const SPEECH_START_TIMEOUT_MS = 2000;
 let speechGeneration = 0;
 
 function speakText(text, options = {}) {
-  const { rate = 0.9, queue = false } = options;
+  const { rate = 0.9, pitch = 1, queue = false } = options;
   const heard = askToBeHeard();
   const ahead = queue && activeUtterance && !activeUtterance.__settled ? activeUtterance : null;
   if (!queue) {
@@ -240,6 +240,7 @@ function speakText(text, options = {}) {
 
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.rate = rate;
+  utterance.pitch = pitch;
   utterance.__onSettle = [];
 
   let dropWatch = null;
@@ -280,6 +281,12 @@ function speakText(text, options = {}) {
     else go();
   }, queue);
   return utterance;
+}
+
+const CRY = { rate: 1, pitch: 1.35 };
+
+function cryOut(text) {
+  return speakText(text, CRY);
 }
 
 function cancelSpeech() {

@@ -31,3 +31,12 @@ test('no page or script chooses a speech voice, so the device speaks with its ow
   });
   assert.deepStrictEqual(found, []);
 });
+
+test('a cry is said like one: the voice reads "!" the same as a full stop, so it needs the higher pitch of cryOut', () => {
+  const said = pagesAndScripts().flatMap(function (file) {
+    const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    return Array.from(source.matchAll(/(\w+)\(\s*(['"`])(?:Hooray|Yay|Wow|Whoa|Oh no|Uh-oh|Oops|Yum|Yuck|Too many|Ta-da)\b/gi), function (match) { return match[1]; });
+  });
+  assert.ok(said.length >= 7);
+  assert.deepStrictEqual(said.filter(function (how) { return how !== 'cryOut'; }), []);
+});

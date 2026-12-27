@@ -298,7 +298,7 @@ function finishWalkBoard() {
   cancelSpeech();
   cheerTimer = window.setTimeout(function() {
     cheerTimer = null;
-    if (!session.isSessionEnded()) speakText('Hooray! You did it!', { rate: 0.95 });
+    if (!session.isSessionEnded()) cryOut('Hooray! You did it!');
   }, 240);
   const serial = boardSerial;
   nextTimer = window.setTimeout(function() {

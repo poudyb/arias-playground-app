@@ -61,7 +61,8 @@ function renderSummary(boardEl, stats) {
     const body = createIntroBody(part.n === 0 ? part.none : part.did + part.n + part.done[part.n === 1 ? 0 : 1]);
     // How the rounds change, which she is never told.
     appendBodyNote(body, 'Now on ' + FRIEND_LEVELS[part.game][ladders[part.game].getRung()].about + '. ' +
-      'Two rounds with no slips move her up; two with several move her back.');
+      'Two rounds with no slips move her up; two with several move her back.' +
+      (part.game === 'food' ? ' Feeding an animal too much on purpose never moves her back.' : ''));
     if (part.hard.length) {
       appendBodyNote(body, 'Took another try:');
       body.appendChild(createPillWrap(part.hard, function(pill, key) { pill.textContent = key; }));
@@ -569,6 +570,8 @@ function drawHomeland(ctx, dark) {
   ctx.fill();
 }
 
+const BLANKET = { plain: '#fff5ee', stripe: '#f7c0bb', crossing: '#f19c99' };
+
 function drawMeadow(ctx, dark) {
   const w = land.w;
   const h = land.h;
@@ -592,13 +595,17 @@ function drawMeadow(ctx, dark) {
   ctx.lineTo(w + lean, h + 4);
   ctx.lineTo(-lean, h + 4);
   ctx.closePath();
-  ctx.fillStyle = atNight('#fff5ee', dark);
+  ctx.fillStyle = atNight(BLANKET.plain, dark);
   ctx.fill();
   ctx.clip();
   const check = Math.min(w, h) / 11;
-  ctx.fillStyle = 'rgba(229, 80, 80, 0.32)';
+  ctx.fillStyle = atNight(BLANKET.stripe, dark);
   for (let x = 0; x < w; x += check * 2) ctx.fillRect(x, y, check, land.front + 4);
   for (let down = 0; down < land.front; down += check * 2) ctx.fillRect(0, y + down, w, check);
+  ctx.fillStyle = atNight(BLANKET.crossing, dark);
+  for (let down = 0; down < land.front; down += check * 2) {
+    for (let x = 0; x < w; x += check * 2) ctx.fillRect(x, y + down, check, check);
+  }
   ctx.fillStyle = atNight('#e05252', dark);
   ctx.fillRect(0, y, w, Math.max(4, h * 0.008));
   ctx.restore();
@@ -706,17 +713,17 @@ function drawFood(ctx, f) {
   if (f.glow > 0) drawGlow(ctx, f.x, f.y, f.size * 56, f.glow);
   ctx.save();
   ctx.translate(f.x, f.y);
-  ctx.rotate(f.glow > 0 ? Math.sin(clock * 9) * 0.1 : 0);
+  ctx.rotate(f.trip && f.trip.tumble ? f.trip.tumble * f.trip.age / f.trip.time : f.glow > 0 ? Math.sin(clock * 9) * 0.1 : 0);
   ctx.scale(f.size * alivePop(f.pop), f.size * alivePop(f.pop));
   drawFriendFood(ctx, f.key, f.bites, f.clock);
   ctx.restore();
 }
 
 function drawCount(ctx) {
-  const number = round.level.decides && round.counted == null;
+  const number = round.level.number && round.counted == null;
   const full = round.counted == null ? round.eaten : round.counted;
   const r = subject.size * 7.5;
-  const frames = number ? 0 : friendFrames(round.wants);
+  const frames = number ? 0 : friendFrames(Math.max(round.wants, round.eaten));
   ctx.fillStyle = '#ffffff';
   if (frames) drawFrames(ctx, frames, full, r);
   else drawDots(ctx, number, full, r);
@@ -743,7 +750,7 @@ function puffsAboveHead(ctx, middle, h, r) {
 }
 
 function drawDots(ctx, number, full, r) {
-  const n = number ? 2 : round.wants;
+  const n = number ? 2 : Math.max(round.wants, round.eaten);
   const wide = r * (n * 2.6 + 1.6);
   const middle = land.wide ? { x: subject.x + subject.size * 62 + wide * 0.32, y: subject.y - subject.size * 92 } : aboveHead(wide * 1.24, r * 5.4);
   ctx.beginPath();
@@ -896,7 +903,7 @@ function drawFrame(ctx, w, h, dt) {
       drawPlate(ctx, f, dark);
     });
     if (subject) drawActor(ctx, subject);
-    if (mode === 'food' && round && round.wants > 1 && stage !== 'arrive' && subject) drawCount(ctx);
+    if (mode === 'food' && round && Math.max(round.wants, round.eaten) > 1 && stage !== 'arrive' && subject) drawCount(ctx);
     if (hugged) drawActor(ctx, hugged);
     const held = drag && (drag.food || drag.actor);
     choices.slice().sort(function(a, b) { return (a === held || a.trip ? 1 : 0) - (b === held || b.trip ? 1 : 0); }).forEach(function(c) {
@@ -921,7 +928,7 @@ function newRound() {
   const last = lastTime();
   const queue = dealFriends(ANIMAL_FRIENDS, mode, rung, Array.isArray(last) ? last : []);
   try { localStorage.setItem(LAST_KEY + mode, JSON.stringify(queue)); } catch (_) {}
-  round = { level: level, queue: queue, at: -1, misses: 0, slips: 0, hinted: false, wants: 1, eaten: 0 };
+  round = { level: level, queue: queue, at: -1, misses: 0, slips: 0, hinted: false, overfed: false, wants: 1, eaten: 0 };
   nightWanted = 0;
   // Off they go, to make room.
   settled.forEach(function(a, i) {
@@ -976,6 +983,7 @@ function nextFriend(wait) {
   round.waiting = [];
   round.eating = false;
   round.counted = null;
+  round.allDone = false;
   round.wants = round.level.counts ? round.level.counts[Math.floor(Math.random() * round.level.counts.length)] : 1;
   const key = round.queue[round.at];
   subject = { key: key };
@@ -1027,7 +1035,7 @@ function right(choice) {
   hint.stop();
   const friend = ANIMAL_FRIENDS[subject.key];
   if (mode === 'homes') goHome(land.homes[choice], friend);
-  else if (mode === 'food') eat(choices.filter(function(f) { return f.key === choice; })[0], friend);
+  else if (mode === 'food') eat(choices.filter(function(f) { return f.key === choice; })[0]);
   else findBaby(choices.filter(function(a) { return a.key === choice; })[0], friend);
 }
 
@@ -1072,15 +1080,22 @@ function goHome(home, friend) {
 const BITE = { flight: 0.45, munches: 3, munchGap: 0.27, swallowed: 0.85 };
 const GULP = { flight: 0.32, munches: 1, munchGap: 0, swallowed: 0.48 };
 const LICK_SECONDS = 0.9;
-const BURP_SWELL = 0.35;
+const BURP_SWELL = 0.5;
+const FULLER_EACH = 0.6;
+const CHEEKS_EACH = 0.18;
+const DEEPER_EACH = 0.07;
 const TOO_MANY_HOLD = 0.85;
+const TOO_MANY_CRY = 0.8;
+const TOO_MANY_BACK = 1.7;
+const TOO_MANY_BEAT = 0.9;
+const ALL_DONE_SECONDS = 0.9;
 const PARTY_BURP_HOLD = 0.3;
 const PARTY_BURP_GAP = 0.45;
 
-function eat(food, friend) {
+function eat(food) {
   const actor = subject;
   const about = FRIEND_FOODS[food.key];
-  const bite = round.wants > FRIEND_DOTS_MOST || round.waiting.length ? GULP : BITE;
+  const bite = round.wants > FRIEND_DOTS_MOST || round.eaten >= round.wants || round.waiting.length ? GULP : BITE;
   round.eating = true;
   actor.mouthWanted = 1;
   sendFood(food, function() {
@@ -1108,28 +1123,31 @@ function eat(food, friend) {
         round.eating = false;
         round.eaten += 1;
         round.ate.push(food);
-        actor.bellyWanted = round.eaten / round.wants;
-        if (round.level.decides && round.eaten >= mostBites()) {
+        fill(actor);
+        if (round.eaten >= mostBites()) {
           tooMany();
           return;
         }
-        if (round.level.decides || round.eaten < round.wants) {
-          stage = 'ask';
-          audio.playMatchTone();
-          say(FRIEND_NUMBER_WORDS[round.eaten] + '!');
-          feel(actor, 'happy', 0.6);
-          hint.reset();
-          eatWaiting();
-          return;
-        }
-        fed(actor, friend, about);
+        stage = 'ask';
+        audio.playMatchTone();
+        say(round.wants === 1 && round.eaten === 1 ? about.word : FRIEND_NUMBER_WORDS[round.eaten] + '!');
+        feel(actor, round.eaten > round.wants ? 'stuffed' : 'happy', 0.6);
+        hint.reset();
+        if (!round.level.number && round.eaten === round.wants) after(0.4, flashEnough);
+        eatWaiting();
       });
     }
   });
 }
 
 function mostBites() {
-  return round.level.decides ? round.wants + FRIEND_TOO_MANY : round.wants;
+  return round.wants + FRIEND_TOO_MANY;
+}
+
+function fill(actor) {
+  const over = Math.max(0, round.eaten - round.wants);
+  actor.bellyWanted = Math.min(1, round.eaten / round.wants) + over * FULLER_EACH;
+  actor.puffWanted = over * CHEEKS_EACH;
 }
 
 function eatWaiting() {
@@ -1143,23 +1161,36 @@ function eatWaiting() {
   right(food.key);
 }
 
-// Where she decides: the tick next to the animal says it has had enough.
 function placeEnough() {
   // It stays through every bite, so that it doesn't blink at her.
-  const shown = mode === 'food' && !!subject && !!round.level.decides && round.eaten > 0 && round.counted == null;
+  const shown = mode === 'food' && !!subject && round.eaten >= (round.level.number ? 1 : round.wants) && !round.allDone;
   enoughBtn.classList.toggle('is-shown', shown);
   enoughBtn.disabled = !shown || stage !== 'ask';
+  if (stage === 'burp' || !shown) enoughBtn.classList.remove('is-calling');
   if (!shown) return;
   enoughBtn.style.left = subject.x - subject.size * 92 + 'px';
   enoughBtn.style.top = subject.y - subject.size * (land.wide ? 80 : 30) + 'px';
 }
 
 function onEnough() {
-  if (stage !== 'ask' || !round.level.decides || wrongPause.isResting()) return;
+  if (stage !== 'ask' || wrongPause.isResting()) return;
   hint.poke();
-  if (round.eaten > round.wants) tooMany();
-  else if (round.eaten < round.wants) stillHungry();
-  else countOver();
+  if (round.eaten < round.wants) {
+    stillHungry();
+    return;
+  }
+  say('All done!');
+  if (round.eaten > round.wants) {
+    tooMany();
+    return;
+  }
+  round.allDone = true;
+  if (round.level.number) countOver();
+  else {
+    stage = 'show';
+    hint.stop();
+    fed(subject);
+  }
 }
 
 // Right: they count it over together before the cheer.
@@ -1170,24 +1201,19 @@ function countOver() {
   round.counted = 0;
   const times = countOverSteps(round.wants);
   times.steps.forEach(function(step) {
-    after(step.at, function() {
+    after(ALL_DONE_SECONDS + step.at, function() {
       round.counted = step.count;
       audio.playMatchTone();
       say(FRIEND_NUMBER_WORDS[step.count] + '!');
       actor.hops = 1;
     });
   });
-  after(times.done, function() { fed(actor, ANIMAL_FRIENDS[actor.key], FRIEND_FOODS[round.ate[0].key]); });
-}
-
-// Too few or too many is a step she carries on from, not a wrong answer: no X.
-function miscounted() {
-  round.misses += 1;
-  round.slips += 1;
+  after(ALL_DONE_SECONDS + times.done, function() { fed(actor); });
 }
 
 function stillHungry() {
-  miscounted();
+  round.misses += 1;
+  round.slips += 1;
   sound('munch');
   subject.shake = 0.5;
   subject.mouthWanted = 1;
@@ -1198,64 +1224,83 @@ function burpPitch(key) {
   return key === 'elephant' ? 0.7 : CRITTERS[key].small ? 1.7 : 1.1;
 }
 
-function burp(actor, hold) {
+function burp(actor, hold, over) {
   const belly = actor.bellyWanted;
   feel(actor, 'stuffed', hold);
   actor.puffWanted = 1;
   actor.mouthWanted = 0;
-  actor.bellyWanted = belly + BURP_SWELL;
+  actor.bellyWanted += BURP_SWELL;
   after(hold, function() {
     actor.puffWanted = 0;
     actor.mouthWanted = 1;
     actor.bellyWanted = belly;
     feel(actor, 'happy', 1.2);
-    sound('burp', burpPitch(actor.key));
+    sound('burp', burpPitch(actor.key) * (1 - (over || 0) * DEEPER_EACH));
     after(0.4, function() { actor.mouthWanted = 0; });
   });
 }
 
-// It burps, and what was too much hops back to its plate, counting down.
+function crumbsOf(food) {
+  return FRIEND_FOODS[food.key].crumb;
+}
+
 function tooMany() {
   const actor = subject;
   const extra = round.eaten - round.wants;
-  const back = TOO_MANY_HOLD + 0.75;
-  stage = 'show';
+  const back = TOO_MANY_HOLD + TOO_MANY_BACK;
+  stage = 'burp';
   hint.stop();
-  miscounted();
+  round.overfed = true;
+  round.waiting = [];
   actor.shake = TOO_MANY_HOLD;
-  burp(actor, TOO_MANY_HOLD);
-  for (let i = 0; i < extra; i++) {
-    after(back + i * 0.75, function() {
-      const food = round.ate.pop();
-      const m = mouthOf(actor);
-      actor.mouthWanted = 1;
-      food.x = m.x;
-      food.y = m.y;
-      food.size = actor.size * 0.42;
-      food.bites = 0;
-      sound('boing');
-      sendFood(food, null, { time: 0.6, arc: land.h * 0.14 });
-      round.eaten -= 1;
-      actor.bellyWanted = round.eaten / round.wants;
-      say(FRIEND_NUMBER_WORDS[round.eaten] + '.');
-      after(0.4, function() { actor.mouthWanted = 0; });
+  burp(actor, TOO_MANY_HOLD, extra);
+  after(TOO_MANY_HOLD, function() {
+    const m = mouthOf(actor);
+    throwBits('drop', m.x, m.y, 16, actor.size * 60, crumbsOf(round.ate[0]));
+    settled.forEach(function(a) {
+      a.hops = 2;
+      feel(a, 'happy', 1.4);
     });
-  }
-  after(back + 0.3 + extra * 0.75, function() {
+  });
+  after(TOO_MANY_HOLD + TOO_MANY_CRY, function() {
+    cryOut('Too many!');
+    fill(actor);
+  });
+  for (let i = 0; i < extra; i++) after(back + i * TOO_MANY_BEAT, function() { spitOut(actor); });
+  after(back + extra * TOO_MANY_BEAT, function() {
+    feel(actor, 'happy', 1.2);
+    actor.hops = 1;
     stage = 'ask';
     hint.reset();
+    flashEnough();
   });
 }
 
-function fed(actor, friend, about) {
+function spitOut(actor) {
+  const food = round.ate.pop();
+  const m = mouthOf(actor);
+  round.eaten -= 1;
+  actor.mouthWanted = 1;
+  actor.shake = 0.25;
+  fill(actor);
+  food.x = m.x;
+  food.y = m.y;
+  food.size = actor.size * 0.42;
+  food.bites = 0;
+  sound('burp', burpPitch(actor.key) * 1.6);
+  throwBits('drop', m.x, m.y, 5, actor.size * 40, crumbsOf(food));
+  sendFood(food, null, { time: 0.6, arc: land.h * 0.14, tumble: Math.PI * 4, then: function() { sound('boing'); } });
+  after(0.25, function() { if (!session.isSessionEnded()) say(FRIEND_NUMBER_WORDS[round.eaten] + '.'); });
+  after(0.4, function() { actor.mouthWanted = 0; });
+}
+
+function fed(actor) {
   countRight('friendsFed', 'foodHard');
   feel(actor, 'happy', 2.6);
   actor.hops = 3;
   throwBits('heart', actor.x, actor.y - actor.size * 100, 5, actor.size * 40);
   cheer(false);
-  showName(about.word);
-  if (round.wants === 1) say(about.word);
-  else if (!round.level.decides) say(FRIEND_NUMBER_WORDS[round.wants]);
+  showName(FRIEND_FOODS[round.ate[0].key].word);
   after(0.3, function() { actor.lickLeft = LICK_SECONDS; });
   after(FED_CHEER_SECONDS, function() { settle([actor]); });
 }
@@ -1334,10 +1379,15 @@ function flashEnough() {
 }
 
 function showHint(speak) {
+  if (mode === 'food' && round.eaten >= round.wants) {
+    if (round.level.number) round.hinted = true;
+    flashEnough();
+    if (speak) say('All done?');
+    return;
+  }
   round.hinted = true;
   const friend = ANIMAL_FRIENDS[subject.key];
   if (mode === 'homes') land.homes[friend.home[0]].glow = 1.7;
-  else if (round.level.decides && round.eaten >= round.wants) flashEnough();
   else choices.forEach(function(c) {
     if (c.key !== (mode === 'food' ? friend.food[0] : subject.key)) return;
     c.glow = 1.7;
@@ -1349,9 +1399,9 @@ function showHint(speak) {
 function finishRound() {
   stage = 'party';
   subject = null;
-  ladders[mode].recordRound(friendsRoundOutcome(round.misses, round.hinted));
+  ladders[mode].recordRound(friendsRoundOutcome(round.misses, round.hinted || round.overfed));
   cheer(true);
-  say('Hooray! You did it!');
+  cryOut('Hooray! You did it!');
   const everyone = settled.slice();
   Object.keys(land.homes).forEach(function(key) { land.homes[key].here.forEach(function(a) { everyone.push(a); }); });
   everyone.forEach(function(a, i) {
@@ -1519,7 +1569,7 @@ function onUp(event) {
 }
 
 function mayNameIt() {
-  return stage === 'arrive' || (stage === 'show' && !round.level.decides);
+  return stage === 'arrive' || (stage === 'show' && !round.level.number);
 }
 
 function touchHome(home) {

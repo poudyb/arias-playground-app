@@ -14,14 +14,14 @@ const FRIEND_LEVELS = {
   ],
   food: [
     { about: 'animals with one well-known food', steps: [0], fresh: 5, many: 5, counts: [1] },
-    { about: 'more animals', steps: [0, 1], fresh: 4, many: 6, counts: [1] },
-    { about: 'counting out 2 or 3 of the right food', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3] },
+    { about: 'counting out 2 or 3 for more animals', steps: [0, 1], fresh: 3, many: 5, counts: [2, 3] },
+    { about: 'counting out 2 to 4 of the right food', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3, 4] },
     { about: 'counting out 3 to 5 of the right food', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] },
-    { about: 'counting out 2 to 5 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], decides: true },
+    { about: 'counting out 2 to 5 from a number, with no dots to fill', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], number: true },
     { about: 'counting out 6 to 10 of the right food, shown in a ten frame', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10] },
-    { about: 'counting out 6 to 10 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10], decides: true },
+    { about: 'counting out 6 to 10 from a number, with no ten frame to fill', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10], number: true },
     { about: 'counting out 11 to 20 of the right food, shown in two ten frames', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
-    { about: 'counting out 11 to 20 from a number, and saying for herself when that is enough', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], decides: true }
+    { about: 'counting out 11 to 20 from a number, with no ten frames to fill', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], number: true }
   ],
   babies: [
     { about: '3 babies that look a lot like their mothers', steps: [0], fresh: 3, many: 3 },
@@ -98,11 +98,11 @@ function friendSlot(taken, wanted, slots) {
   return best;
 }
 
-const FRIEND_TOO_MANY = 3;
+const FRIEND_TOO_MANY = 5;
 const FRIEND_NUMBER_WORDS = [
   'no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
-  'twenty-one', 'twenty-two'
+  'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'
 ];
 
 const FRIEND_DOTS_MOST = 5;

@@ -1158,7 +1158,7 @@ function celebrateSortBoard() {
   sortLater(1500, function() {
     audio.playFanfare();
     sortCelebrate();
-    speakText('Hooray! You did it!', { rate: 0.95 });
+    cryOut('Hooray! You did it!');
     wakeSortBlocks();
   });
 }
