@@ -1,4 +1,4 @@
-// Mix Paint's colours, kept apart from the page so they can be tested.
+// Mix Colors' colours, kept apart from the page so they can be tested.
 //
 // Paint is mixed the way paint mixes, not the way light does: blue and yellow
 // make green, not gray. Every colour is an amount of five pigments, and each
@@ -167,6 +167,10 @@ function namePaint(parts) {
 // app would call it by that name, so what she hears and what counts always
 // agree. Each rung offers only the pots listed, and asks for the colours listed.
 const PAINT_LEVELS = [
+  { about: 'two of the three main colors, with the two that make it shown',
+    pots: ['red', 'yellow', 'blue'],
+    goals: ['orange', 'green', 'purple'],
+    showsRecipe: true },
   { about: 'two of the three main colors, a scoop of each',
     pots: ['red', 'yellow', 'blue'],
     goals: ['orange', 'green', 'purple'] },
@@ -184,10 +188,26 @@ const PAINT_LEVELS = [
     goals: ['gray', 'navy', 'maroon', 'forest-green', 'plum', 'olive', 'chocolate', 'bronze', 'orchid', 'periwinkle', 'apricot', 'pistachio'] }
 ];
 
-function pickPaintGoal(rung, lastKey, random) {
+function pickNotSeenLately(keys, seen, random) {
   const rand = random || Math.random;
-  const pool = PAINT_LEVELS[rung].goals.filter(function(key) { return key !== lastKey; });
-  return paintByKey(pool[Math.floor(rand() * pool.length)]);
+  const resting = Math.min(keys.length - 1, Math.ceil(keys.length / 2));
+  const known = seen.filter(function(key) { return keys.indexOf(key) >= 0; });
+  const lately = known.slice(Math.max(0, known.length - resting));
+  const pool = keys.filter(function(key) { return lately.indexOf(key) < 0; });
+  return pool[Math.floor(rand() * pool.length)];
+}
+
+function pickPaintGoal(rung, seen, random, mustHave) {
+  const goals = PAINT_LEVELS[rung].goals.filter(function(key) {
+    return !mustHave || isPaintInRecipe(paintByKey(key), mustHave);
+  });
+  return paintByKey(pickNotSeenLately(goals, seen, random));
+}
+
+function paintRecipe(paint) {
+  return PIGMENT_KEYS.reduce(function(scoops, key, i) {
+    return scoops.concat(new Array(paint.parts[i]).fill(key));
+  }, []);
 }
 
 // More than a trace of a paint that isn't in the recipe can't be stirred out.
@@ -260,7 +280,9 @@ if (typeof module !== 'undefined' && module.exports) {
     mixDistance,
     paintByKey,
     namePaint,
+    pickNotSeenLately,
     pickPaintGoal,
+    paintRecipe,
     paintHint,
     isPaintInRecipe,
     hasMadePaint,

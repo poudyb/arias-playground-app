@@ -11,9 +11,9 @@ const jarEl = document.getElementById('paint-jar');
 const washBtn = document.getElementById('paint-wash');
 const wishEl = document.getElementById('paint-wish');
 const wishThingEl = document.getElementById('wish-thing');
-const wishBubbleEl = document.getElementById('wish-bubble');
 const wishDropEl = document.getElementById('wish-drop');
 const wishNameEl = document.getElementById('wish-name');
+const wishRecipeEl = document.getElementById('wish-recipe');
 
 const PAINT_SESSION_KEY = 'ariaPaintSession';
 const PAINT_LADDER_KEY = 'ariaPaintLadder';
@@ -28,10 +28,13 @@ const POUR_TILT_DEG = -118;
 const STREAM_DROP_SECONDS = 0.13;
 const WASH_SECONDS = 1.15;
 const MAX_WAITING_POURS = 4;
-// She gets this long to pick up the spoon; then it stirs by itself, so a bowl
-// she has walked away from still turns into its colour.
-const SPOON_WAITS_SECONDS = { freeplay: 2.6, make: 1.8 };
+const SPOON_WAITS_SECONDS = 0.5;
+const SPOON_REACH = 0.55;
 const MIXED_AT = 0.1;
+const MIXES_BY_ITSELF = 0.1;
+const MIXES_PER_STIR = 0.55;
+const SETTLE_PER_SECOND = 0.4;
+const NEXT_WISH_MS = 3800;
 const SUM_DROPS = 6;
 const SLOW_FRAME_MS = 26;
 
@@ -50,7 +53,7 @@ let poured = [];
 let pour = null;
 let waiting = [];
 let washing = 0;
-let spoon = { x: 0.5, y: -0.12, vx: 0, vy: 0, to: null, turn: 0, stirring: false, self: false };
+let spoon = { x: 0.5, y: -0.12, vx: 0, vy: 0, to: null, turn: 0, stirring: false, self: false, tip: null, grab: null };
 let tip = { x: 0, y: 0, vx: 0, vy: 0 };
 let drops = [];
 let splats = [];
@@ -63,8 +66,8 @@ let thing = null;
 let wrongPots = 0;
 let hinted = false;
 let locked = false;
-let lastGoalKey = null;
-let lastThingKey = null;
+let goalsSeen = [];
+let thingsSeen = [];
 let roundSerial = 0;
 let introTimer = null;
 let nextTimer = null;
@@ -153,12 +156,13 @@ const audio = createAudioFeedback();
 setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 
 const hint = createHintNudge({
-  idleMs: 9000,
+  idleMs: 12000,
+  flashEveryMs: 6000,
   onFlash: function(speak) {
     const next = paintHint(bowl, goal);
     hinted = true;
     flashHintEl(next === 'wash' ? washBtn : jarFor(next));
-    if (speak) speakText(next === 'wash' ? 'Wash the bowl and try again!' : 'Pour some ' + next + '!', { rate: 0.9 });
+    if (speak) speakText(next === 'wash' ? 'Wash the bowl and try again!' : 'Pour some ' + next + '!', { rate: 0.9, queue: true });
   },
   isActive: function() {
     return mode === 'make' && goal != null && !locked && !pour && !waiting.length && !washing && unmixed === 0 && !session.isSessionEnded();
@@ -258,7 +262,7 @@ function poolToStage(p) {
 }
 
 function stageToPool(x, y) {
-  const fill = Math.max(0.3, fillFor(shownTotal));
+  const fill = Math.max(SPOON_REACH, fillFor(shownTotal));
   const p = { x: (x - geo.x) / (geo.rx * fill), y: (surfaceY() - y) / (geo.ry * fill) };
   const far = Math.hypot(p.x, p.y);
   if (far > 0.88) {
@@ -317,7 +321,7 @@ function renderBox() {
     well.className = 'paint-well' + (paintBox[paint.key] ? ' is-full' : '');
     well.dataset.paint = paint.key;
     well.style.setProperty('--paint', mixHex(paint.parts));
-    well.setAttribute('aria-label', paintBox[paint.key] ? 'Pour ' + paint.name : 'Not made yet');
+    well.setAttribute('aria-label', (paintBox[paint.key] ? 'Pour ' : 'What makes ') + paint.name);
     boxEl.appendChild(well);
   });
 }
@@ -387,7 +391,7 @@ function setSlosh(speed) {
   if (!slosh) {
     if (speed <= 0) return;
     slosh = { gain: null };
-    const sloshing = audio.whenRunning(function(ctx) {
+    audio.whenRunning(function(ctx) {
       const noise = ctx.createBufferSource();
       noise.buffer = noiseBuffer(ctx);
       noise.loop = true;
@@ -405,7 +409,6 @@ function setSlosh(speed) {
       slosh.band = band;
       slosh.ctx = ctx;
     });
-    if (!sloshing) slosh = null;
   }
   if (!slosh || !slosh.gain) return;
   slosh.gain.gain.setTargetAtTime(Math.min(0.09, speed * 0.022), slosh.ctx.currentTime, 0.08);
@@ -454,6 +457,8 @@ function beginPour(next) {
     flow: 0,
     flowing: false,
     turn: 0,
+    turnFrom: 0,
+    tipped: false,
     owed: 0,
     spot: spot,
     curl: Math.random() * 6.28,
@@ -507,7 +512,7 @@ function updatePour(dt) {
     p.lip.x = p.from.x + (above.x - p.from.x) * t;
     p.lip.y = p.from.y + (above.y - p.from.y) * t - Math.sin(t * Math.PI) * 30;
     p.scale = p.from.scale + (1.12 - p.from.scale) * t;
-    p.turn = -10 * t;
+    p.turn = p.turnFrom * (1 - t) - 10 * t;
     if (p.t >= POUR_FLY_SECONDS) nextPhase('tilt');
   } else if (p.phase === 'tilt') {
     p.turn = -10 + (POUR_TILT_DEG + 10) * ease(p.t / POUR_TILT_SECONDS);
@@ -579,14 +584,24 @@ function heldPour(p, dt) {
   if (over) p.spot = spot;
   if (over && p.owed <= 0 && p.turn < POUR_TILT_DEG * 0.8 && !at.done) {
     addScoop();
+    p.tipped = true;
     p.owed += 1;
     p.flowing = true;
     p.tail = 0;
   }
   if (p.owed <= 0) {
     p.flowing = false;
-    if (at.done) nextPhase('back');
+    if (!at.done) return;
+    if (p.tipped || at.canceled || locked) nextPhase('back');
+    else if (!washing) pourAnyway(p);
   }
+}
+
+function pourAnyway(p) {
+  p.from = { x: p.lip.x, y: p.lip.y, scale: p.scale };
+  p.turnFrom = p.turn;
+  p.held = null;
+  nextPhase('fly');
 }
 
 function endPour() {
@@ -609,20 +624,21 @@ function dropPours() {
 function updateSpoon(dt) {
   const canStir = shownTotal > 0.3 && !washing;
   let to;
-  if (spoon.to && canStir) {
-    to = spoon.to;
-    spoon.self = false;
-  } else if (canStir && unmixed > 0 && !settling && !pour && !waiting.length && stillFor > SPOON_WAITS_SECONDS[mode]) {
+  stillFor += dt;
+  if (canStir && unmixed > 0 && !settling && (!spoon.to || stillFor > SPOON_WAITS_SECONDS)) {
     spoon.self = true;
     spoon.turn += dt * 5.4;
     const reach = 0.5 + 0.16 * Math.sin(spoon.turn * 0.37);
     to = { x: Math.cos(spoon.turn) * reach, y: Math.sin(spoon.turn) * reach };
+  } else if (spoon.to) {
+    to = spoon.to;
+    spoon.self = false;
   } else {
     spoon.self = false;
     to = { x: 0.66, y: 0.05 };
   }
   spoon.stirring = !!(canStir && (spoon.to || spoon.self));
-  const pull = spoon.to ? 24 : 9;
+  const pull = spoon.to && !spoon.self ? 24 : 9;
   const nx = spoon.x + (to.x - spoon.x) * Math.min(1, dt * pull);
   const ny = spoon.y + (to.y - spoon.y) * Math.min(1, dt * pull);
   const vx = (nx - spoon.x) / dt;
@@ -633,10 +649,10 @@ function updateSpoon(dt) {
   spoon.vy = vy * most;
   spoon.x = nx;
   spoon.y = ny;
-  stillFor = spoon.to || pour || waiting.length ? 0 : stillFor + dt;
 
-  const across = Math.max(0.55, fillFor(shownTotal));
+  const across = Math.max(SPOON_REACH, fillFor(shownTotal));
   const at = { x: geo.x + spoon.x * across * geo.rx, y: surfaceY() - spoon.y * across * geo.ry };
+  spoon.tip = at;
   const lean = Math.max(-16, Math.min(16, spoon.vx * 5));
   const size = geo.unit * 340;
   spoonEl.style.transform = 'translate(' + (at.x - geo.bowlLeft - size * 0.205) + 'px,' + (at.y - geo.bowlTop - size * 1.365) + 'px) rotate(' + lean + 'deg)';
@@ -646,15 +662,14 @@ function updateSpoon(dt) {
 function updateMixing(dt) {
   if (unmixed === 0) return 0;
   if (settling) {
-    unmixed = Math.max(0, unmixed - dt * 0.22);
+    unmixed = Math.max(0, unmixed - dt * SETTLE_PER_SECOND);
     if (unmixed === 0) onMixed();
     return 1 - Math.exp(-dt * 7);
   }
-  const busy = pour && (pour.owed > 0 || pour.phase !== 'back');
   const speed = spoon.stirring ? Math.hypot(spoon.vx, spoon.vy) : 0;
-  const rate = busy ? 0.03 : 0.1 + Math.min(speed, 4) * 0.36;
+  const rate = MIXES_BY_ITSELF + Math.min(speed, 4) * MIXES_PER_STIR;
   unmixed *= Math.exp(-dt * rate);
-  if (unmixed < MIXED_AT && !busy && !waiting.length) {
+  if (unmixed < MIXED_AT && !pour && !waiting.length) {
     settling = true;
     unmixed = MIXED_AT;
   }
@@ -663,11 +678,11 @@ function updateMixing(dt) {
 
 // What went in, as a sum of drops: two yellow and a blue make yellow green. Past
 // SUM_DROPS it is only which paints, not how much of each.
-function drawSum() {
+function drawSum(scoops) {
   const sum = document.createElement('span');
   sum.className = 'paint-sum';
-  sources.forEach(function(key) {
-    const many = poured.length > SUM_DROPS ? 1 : poured.filter(function(one) { return one === key; }).length;
+  scoops.filter(function(key, i) { return scoops.indexOf(key) === i; }).forEach(function(key) {
+    const many = scoops.length > SUM_DROPS ? 1 : scoops.filter(function(one) { return one === key; }).length;
     for (let i = 0; i < many; i++) {
       const dot = document.createElement('span');
       dot.className = 'paint-sum__drop' + (i === 0 ? ' is-first' : '');
@@ -680,7 +695,7 @@ function drawSum() {
 
 function showName(paint) {
   nameEl.textContent = '';
-  if (sources.length > 1) nameEl.appendChild(drawSum());
+  if (sources.length > 1) nameEl.appendChild(drawSum(poured));
   nameEl.appendChild(document.createTextNode(paint.name));
   nameEl.style.setProperty('--ink', mixHex(paint.parts));
   nameEl.classList.add('is-shown');
@@ -1020,19 +1035,19 @@ function dealWish() {
   locked = false;
   wrongPots = 0;
   hinted = false;
-  goal = pickPaintGoal(ladder.getRung(), lastGoalKey);
-  // On the blue day it is something with blue in it.
-  for (let tries = 0; BLUE_FIFTEEN.on && !isPaintInRecipe(goal, 'blue') && tries < 20; tries++) goal = pickPaintGoal(ladder.getRung(), lastGoalKey);
-  lastGoalKey = goal.key;
-  const others = PAINT_THINGS.filter(function(t) { return t.key !== lastThingKey; });
-  thing = others[Math.floor(Math.random() * others.length)];
-  lastThingKey = thing.key;
+  goal = pickPaintGoal(ladder.getRung(), goalsSeen, Math.random, BLUE_FIFTEEN.on ? 'blue' : null);
+  goalsSeen.push(goal.key);
+  const thingKey = pickNotSeenLately(PAINT_THINGS.map(function(t) { return t.key; }), thingsSeen);
+  thing = PAINT_THINGS.find(function(t) { return t.key === thingKey; });
+  thingsSeen.push(thing.key);
   const hex = mixHex(goal.parts);
   wishThingEl.className = 'paint-wish__thing';
   wishThingEl.innerHTML = paintThingSvg(thing);
   wishThingEl.style.setProperty('--thing-paint', hex);
   wishDropEl.style.setProperty('--goal', hex);
   wishNameEl.textContent = goal.name;
+  wishRecipeEl.textContent = '';
+  if (PAINT_LEVELS[ladder.getRung()].showsRecipe) wishRecipeEl.appendChild(drawSum(paintRecipe(goal)));
   bowlEl.style.setProperty('--rim', hex);
   renderShelf();
   emptyNow();
@@ -1097,25 +1112,26 @@ function finishWish() {
   nextTimer = window.setTimeout(function() {
     nextTimer = null;
     if (serial === roundSerial && !session.isSessionEnded()) dealWish();
-  }, 5200);
+  }, NEXT_WISH_MS);
 }
 
 // ---- Her hands --------------------------------------------------------------------
 
-let hold = null;
+let holds = {};
 
 function onPotDown(event) {
   const pot = event.target.closest('.paint-jar, .paint-well');
-  if (!pot || !canPour() || hold) return;
+  if (!pot || !canPour() || holds[event.pointerId]) return;
   const paint = paintByKey(pot.dataset.paint);
   if (pot.classList.contains('paint-well') && !paintBox[paint.key]) return;
   event.preventDefault();
   dropIntro();
-  hold = { id: event.pointerId, pot: pot, paint: paint, x: event.clientX, y: event.clientY, at: null };
+  holds[event.pointerId] = { pot: pot, paint: paint, x: event.clientX, y: event.clientY, at: null };
 }
 
 function onPointerMove(event) {
-  if (hold && event.pointerId === hold.id) {
+  const hold = holds[event.pointerId];
+  if (hold) {
     if (!hold.at) {
       if (Math.hypot(event.clientX - hold.x, event.clientY - hold.y) < 12 || pour || waiting.length) return;
       // It has left the shelf: now it goes where her finger goes.
@@ -1132,28 +1148,59 @@ function onPointerMove(event) {
   }
   if (spoon.to && event.pointerId === spoon.id) {
     const at = pointOnStage(event);
-    spoon.to = stageToPool(at.x, at.y);
+    spoon.to = stageToPool(at.x - spoon.grab.x, at.y - spoon.grab.y);
+    stillFor = 0;
   }
 }
 
 function onPointerUp(event) {
-  if (hold && event.pointerId === hold.id) {
-    if (hold.at) hold.at.done = true;
+  const hold = holds[event.pointerId];
+  if (hold) {
+    if (hold.at) Object.assign(hold.at, { done: true, canceled: event.type !== 'pointerup' });
     else if (event.type === 'pointerup') askForPour(hold.paint, hold.pot);
-    hold = null;
+    delete holds[event.pointerId];
     return;
   }
   if (spoon.to && event.pointerId === spoon.id) spoon.to = null;
 }
 
+function isOnSpoonHandle(at) {
+  if (!spoon.tip) return false;
+  const size = geo.unit * 340;
+  const top = { x: size * 0.66, y: -size * 1.285 };
+  const from = { x: at.x - spoon.tip.x, y: at.y - spoon.tip.y };
+  const along = Math.max(0, Math.min(1, (from.x * top.x + from.y * top.y) / (top.x * top.x + top.y * top.y)));
+  return Math.hypot(from.x - top.x * along, from.y - top.y * along) < Math.max(30, size * 0.16);
+}
+
 function onTableDown(event) {
   if (event.target.closest('.paint-wash') || session.isSessionEnded()) return;
   const at = pointOnStage(event);
-  if (!isOverBowl(at.x, at.y, 1.08) || shownTotal <= 0.3 || spoon.to) return;
+  const byHandle = isOnSpoonHandle(at);
+  if (!byHandle && !isOverBowl(at.x, at.y, 1.08)) return;
   event.preventDefault();
   spoon.id = event.pointerId;
-  spoon.to = stageToPool(at.x, at.y);
+  spoon.grab = byHandle ? { x: at.x - spoon.tip.x, y: at.y - spoon.tip.y } : { x: 0, y: 0 };
+  spoon.to = stageToPool(at.x - spoon.grab.x, at.y - spoon.grab.y);
+  stillFor = 0;
   wake();
+}
+
+function showWhatMakes(paint) {
+  speakText(paint.name, { rate: 0.95 });
+  paintRecipe(paint).forEach(function(key) { flashHintEl(jarFor(key)); });
+}
+
+function onWishTap(event) {
+  if (!goal || session.isSessionEnded()) return;
+  dropIntro();
+  if (wishThingEl.contains(event.target)) {
+    wishThingEl.classList.remove('is-poked');
+    void wishThingEl.offsetWidth;
+    wishThingEl.classList.add('is-poked');
+  }
+  if (locked) speakText(goal.name, { rate: 0.9 });
+  else sayWish();
 }
 
 // ---- Coming and going ----------------------------------------------------------------
@@ -1178,7 +1225,7 @@ function stopPaintGame() {
   hint.stop();
   cancelSpeech();
   dropPours();
-  hold = null;
+  holds = {};
   spoon.to = null;
   locked = false;
 }
@@ -1228,18 +1275,19 @@ window.addEventListener('pointercancel', onPointerUp);
   // Enter or Space on a pot (a tap has already poured by the time it clicks).
   el.addEventListener('click', function(event) {
     const pot = event.target.closest('.paint-jar, .paint-well');
-    if (!pot || event.detail !== 0 || !canPour()) return;
-    if (pot.classList.contains('paint-well') && !paintBox[pot.dataset.paint]) return;
-    askForPour(paintByKey(pot.dataset.paint), pot);
+    if (!pot || !canPour()) return;
+    if (pot.classList.contains('paint-well') && !paintBox[pot.dataset.paint]) {
+      showWhatMakes(paintByKey(pot.dataset.paint));
+      return;
+    }
+    if (event.detail === 0) askForPour(paintByKey(pot.dataset.paint), pot);
   });
 });
 washBtn.addEventListener('click', function() {
   washBowl();
   washBtn.blur();
 });
-wishBubbleEl.addEventListener('click', function() {
-  if (goal && !locked && !session.isSessionEnded()) sayWish();
-});
+wishEl.addEventListener('click', onWishTap);
 document.querySelectorAll('.mode-btn').forEach(function(btn) {
   btn.addEventListener('click', function() {
     if (btn.dataset.mode !== mode) setMode(btn.dataset.mode);

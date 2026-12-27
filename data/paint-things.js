@@ -1,4 +1,4 @@
-// Who wants a colour in Mix Paint's Make It. `paint` is the part that gets
+// Who wants a color in Mix Colors' Make It. `paint` is the part that gets
 // painted, as SVG path data on a 200 by 200 card; `under` is drawn before it and
 // `over` after it. Lines are the same dark blue-gray everywhere.
 

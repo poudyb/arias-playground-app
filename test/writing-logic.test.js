@@ -78,15 +78,80 @@ test('going from the green dot into a scribble inside the road does not trace it
   assert.ok(!traces[0].taken.some(Boolean));
 });
 
-test('a finger that leaves a stroke cannot land further along and keep collecting', () => {
+test('a finger that wobbles off the road carries on without lifting', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    Object.entries(letters).forEach(([key, letter]) => {
+      const traces = letter.lines.map(writing.makeTrace);
+      const longEnoughToWobbleOn = (trace) => trace.samples.length * 2.5 > writing.roadReach(i) * 4;
+      traces.filter(longEnoughToWobbleOn).forEach((trace) => {
+        const middle = Math.floor(trace.samples.length / 2);
+        const [x, y] = trace.samples[middle];
+        const pen = {};
+        const reach = writing.roadReach(i);
+        const wobble = [...trace.samples.slice(0, middle), [x - 60, y - 60], ...trace.samples.slice(middle + 4)];
+        wobble.forEach(([px, py]) => writing.inkTraces(pen, traces, px, py, reach));
+        assert.ok(trace.done, key + ' ' + step.key);
+      });
+    });
+  });
+});
+
+test('a finger that leaves a stroke cannot land much further along and keep collecting', () => {
   const traces = letters.U.lines.map(writing.makeTrace);
   const points = traces[0].samples;
-  const cut = points.slice(0, 20);
-  draw(traces, 0, [...cut, [-40, 50], ...points.slice(20)]);
+  draw(traces, 0, [...points.slice(0, 12), [-60, 30], [-60, 90], ...points.slice(40)]);
   assert.ok(traces[0].taken.some(Boolean));
   assert.ok(!traces[0].done);
-  draw(traces, 0, points.slice(19));
+  draw(traces, 0, points.slice(11));
   assert.ok(traces[0].done);
+});
+
+test('she can write all of F without ever lifting her finger', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    const traces = letters.F.lines.map(writing.makeTrace);
+    const [stem, top, bar] = traces.map((trace) => trace.samples);
+    draw(traces, i, [...stem, ...stem.slice().reverse(), ...top, ...top.slice().reverse(), ...stem.slice(0, 20), ...bar]);
+    assert.deepStrictEqual(traces.map((t) => t.done), [true, true, true], step.key);
+  });
+});
+
+test('a touch that comes down just outside the start still counts once it slides in', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    const traces = letters.F.lines.map(writing.makeTrace);
+    draw(traces, i, [[-writing.roadReach(i) - 6, -4], ...traces[0].samples]);
+    assert.ok(traces[0].done, step.key);
+  });
+});
+
+test('one good beginning does not let a scribble write the rest of the letter', () => {
+  writing.WRITING_STEPS.forEach((step, i) => {
+    Object.entries(letters).forEach(([key, letter]) => {
+      const traces = letter.lines.map(writing.makeTrace);
+      const zigzag = Array.from({ length: 31 }, (_, k) => [k % 2 ? 150 : -30, k * 5 - 20]);
+      draw(traces, i, [...traces[0].samples.slice(0, 6), ...zigzag]);
+      if (traces.length > 1) assert.ok(!traces.every((t) => t.done), key + ' ' + step.key);
+    });
+  });
+});
+
+test('on a small letter a fingertip gets more room, up to the widest road and no further', () => {
+  const widest = writing.roadReach(0);
+  writing.WRITING_STEPS.forEach((step, i) => {
+    assert.strictEqual(writing.fingerReach(i, 6), writing.roadReach(i), step.key + ' when the letter is big');
+    assert.strictEqual(writing.fingerReach(i, 1.8), widest, step.key + ' in a long word');
+  });
+});
+
+test('new letters come along even while she still needs the walls', () => {
+  const book = writing.readBook(null);
+  const dealt = [];
+  for (let i = 0; i < 12; i++) {
+    const key = writing.chooseLetter(book);
+    dealt.push(key);
+    writing.recordLetter(book, key, 'assisted');
+  }
+  assert.strictEqual(dealt.slice(0, 4).join(''), 'FUNA');
+  assert.strictEqual(dealt.slice(8).sort().join(''), 'ILRT', 'the same four letters go round for ever: ' + dealt.join(''));
 });
 
 test('a finger can turn the corners of N without lifting', () => {

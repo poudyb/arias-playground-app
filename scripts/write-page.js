@@ -33,6 +33,7 @@ let paper = { x: 0, y: 0, w: 0, h: 0 };
 let view = { u: 5, x: 0, y: 0 };
 let party = { u: 3, x: 0, y: 0 };
 let lines = {};
+let early = {};
 let marker = 0;
 let clock = 0;
 let bits = [];
@@ -119,10 +120,10 @@ const scratch = createScratch();
 
 const hint = createHintNudge({
   idleMs: 10000,
-  flashEveryMs: 6000,
+  flashEveryMs: 10000,
   onFlash: showHint,
   isActive: function() {
-    return sheet != null && sheet.stage === 'write' && !sheet.demo && !isDrawing() && !flip && !session.isSessionEnded();
+    return sheet != null && sheet.stage === 'write' && !sheet.demo && !isTracing() && !flip && !session.isSessionEnded();
   }
 });
 
@@ -225,7 +226,7 @@ function makeSheet(kind, glyphs, picture, word) {
   return {
     kind: kind, glyphs: glyphs, w: last.x + last.letter.w, picture: picture, word: word,
     ink: [], leaving: null, stage: 'write', clock: 0, demo: null, nudged: 0,
-    on: 0, off: 0, helped: false, doneFor: 0, taken: 0
+    on: 0, off: 0, helped: false, doneFor: 0, taken: 0, picturePoked: 0
   };
 }
 
@@ -747,7 +748,7 @@ function drawPicture(ctx) {
   const at = sheet.pictureAt;
   if (grow <= 0 || !at) return;
   const size = at.size * grow;
-  const y = at.y - Math.abs(Math.sin(sheet.clock * 3.4)) * at.size * 0.05;
+  const y = at.y - Math.abs(Math.sin(sheet.clock * 3.4)) * at.size * 0.05 - Math.sin(sheet.picturePoked * Math.PI) * at.size * 0.16;
   ctx.save();
   ctx.translate(at.x, y);
   ctx.rotate(Math.sin(sheet.clock * 2.4) * 0.05);
@@ -799,8 +800,8 @@ function drawSheet(ctx) {
   sheet.glyphs.forEach(function(glyph) {
     if (!glyph.done && (glyph.help.pips || sheet.nudged > 0)) drawPips(ctx, glyph, current);
   });
-  const tracing = Object.values(lines).some(function(line) { return !line.out; });
-  if (current && !tracing && !sheet.demo && !flip) drawWay(ctx, current);
+  const onRoad = Object.values(lines).some(function(line) { return line.points.length > 1 && !line.out; });
+  if (current && !onRoad && !sheet.demo && !flip) drawWay(ctx, current);
   if (sheet.stage === 'party') drawPicture(ctx);
   sheet.glyphs.forEach(function(glyph) { if (glyph.done) drawFace(ctx, glyph); });
   if (sheet.demo) drawDemo(ctx);
@@ -874,6 +875,7 @@ function drawFlip(ctx, dt) {
 function stepSheet(dt) {
   sheet.clock += dt;
   sheet.nudged = Math.max(0, sheet.nudged - dt);
+  sheet.picturePoked = Math.max(0, sheet.picturePoked - dt / 0.55);
   if (sheet.leaving) {
     sheet.leaving.age += dt;
     if (sheet.leaving.age > 0.45) sheet.leaving = null;
@@ -1025,8 +1027,9 @@ function startParty() {
 }
 
 function wipeInk() {
-  sheet.leaving = { ink: sheet.ink, age: 0 };
-  sheet.ink = [];
+  const staysWritten = function(line) { return line.points.every(function(p) { return sheet.glyphs[p.g].done; }); };
+  sheet.leaving = { ink: sheet.ink.filter(function(line) { return !staysWritten(line); }), age: 0 };
+  sheet.ink = sheet.ink.filter(staysWritten);
   sheet.on = 0;
   sheet.off = 0;
   sheet.taken = 0;
@@ -1061,9 +1064,7 @@ function wipe() {
   wipeInk();
   sheet.demo = null;
   sheet.glyphs.forEach(function(glyph) {
-    glyph.done = false;
-    glyph.age = 0;
-    glyph.traces = tracesAt(glyph.letter, glyph.x, glyph.step);
+    if (!glyph.done) glyph.traces = tracesAt(glyph.letter, glyph.x, glyph.step);
   });
   sound('whoosh');
   hint.reset();
@@ -1081,6 +1082,10 @@ function pickMarker(which) {
 
 function isDrawing() {
   return Object.keys(lines).length > 0;
+}
+
+function isTracing() {
+  return Object.values(lines).some(function(line) { return line.points.length > 1; });
 }
 
 function glyphAt(x) {
@@ -1106,7 +1111,7 @@ function addInk(line, x, y) {
     const point = { x: px, y: py, g: g, out: false, at: clock };
     line.points.push(point);
     const before = currentTrace();
-    const reach = roadReach(glyph.step);
+    const reach = fingerReach(glyph.step, view.u);
     const met = inkTraces(line.pen, glyph.traces, px, py, reach);
     point.out = !met.on;
     if (met.on) sheet.on += far / steps;
@@ -1149,15 +1154,22 @@ function hitWall(x, y) {
 function onDown(event) {
   if (session.isSessionEnded()) return;
   event.preventDefault();
-  const at = board.at(event);
-  if (!sheet || flip) return;
-  if (sheet.stage === 'party') {
-    pokeLetter(at.x);
+  if (!sheet || (event.pointerType === 'touch' && Math.max(event.width || 0, event.height || 0) > PALM_PX)) return;
+  if (sheet.stage === 'party' || flip) {
+    if (sheet.stage === 'party' && !flip) poke(board.at(event));
+    early[event.pointerId] = true;
     return;
   }
+  startLine(event);
+}
+
+function startLine(event) {
+  const at = board.at(event);
   if (at.y < paper.y + 20) return;
-  if (event.pointerType === 'touch' && Math.max(event.width || 0, event.height || 0) > PALM_PX) return;
-  if (Object.keys(lines).length >= MOST_FINGERS) return;
+  const fingers = Object.keys(lines);
+  if (fingers.length >= MOST_FINGERS) {
+    onUp({ pointerId: fingers.sort(function(a, b) { return lines[a].when - lines[b].when; })[0] });
+  }
   if (sheet.demo) {
     sheet.demo = null;
     cancelSpeech();
@@ -1168,11 +1180,16 @@ function onDown(event) {
   const p = toUnits(at.x, at.y);
   addInk(line, p[0], p[1]);
   scratch.start();
-  hint.poke();
+  hint.reset();
   board.wake();
 }
 
 function onMove(event) {
+  if (early[event.pointerId] && sheet && sheet.stage === 'write' && !flip) {
+    delete early[event.pointerId];
+    startLine(event);
+    return;
+  }
   const line = lines[event.pointerId];
   if (!line || !sheet || sheet.stage !== 'write') return;
   // Between two frames a quick hand passes through more places than one.
@@ -1192,19 +1209,21 @@ function onMove(event) {
 }
 
 function onUp(event) {
+  delete early[event.pointerId];
   const line = lines[event.pointerId];
   if (!line) return;
   if (!line.out) dryTail(line);
   line.pen = null;
   delete lines[event.pointerId];
   if (!isDrawing()) scratch.rest();
-  if (sheet && sheet.stage === 'write') hint.poke();
+  if (sheet && sheet.stage === 'write') hint.reset();
 }
 
-function pokeLetter(x) {
+function poke(at) {
+  const picture = sheet.pictureAt;
   const u = toPx(0, 0);
-  const glyph = sheet.glyphs[glyphAt((x - u[0]) / u[2])];
-  glyph.poked = 1;
+  if ((sheet.picture.img || sheet.picture.emoji) && Math.max(Math.abs(at.x - picture.x), Math.abs(at.y - picture.y)) < picture.size / 2) sheet.picturePoked = 1;
+  else sheet.glyphs[glyphAt((at.x - u[0]) / u[2])].poked = 1;
   sound('boing');
 }
 

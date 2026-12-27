@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, expect } = require('./play');
+const { atEverySize, drawLess, playUntil, standInVoice, expect } = require('./play');
 
 // The checks run without a graphics chip, so they start on the coarsest paint,
 // the one an old iPad that can't keep up settles on, and draw one frame in two.
@@ -6,7 +6,12 @@ async function openPaint(page, open) {
   await page.evaluate(function () { localStorage.setItem('ariaPaintQuality', '3'); });
   await drawLess(page);
   await open('paint.html');
+  await holdClock(page);
   await page.evaluate(function () { FLUID_SIZES[3].every = 2; });
+}
+
+async function holdClock(page) {
+  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 1000);
 }
 
 // The colour on screen in the middle of the bowl, so a shader that draws nothing
@@ -41,7 +46,100 @@ async function stir(page) {
   await page.mouse.up();
 }
 
+async function middleOf(locator) {
+  const box = await locator.boundingBox();
+  return [box.x + box.width / 2, box.y + box.height / 2];
+}
+
+function touch(page, type, id, at) {
+  return page.evaluate(function ([kind, pointerId, x, y]) {
+    const under = document.elementFromPoint(x, y);
+    under.dispatchEvent(new PointerEvent(kind, { pointerId: pointerId, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true }));
+  }, [type, id, at[0], at[1]]);
+}
+
 atEverySize(function (test) {
+  test('Make It: the first thing she meets is two colors becoming a third, and it does not keep her waiting', async ({ page, open, proof }) => {
+    await standInVoice(page, 120);
+    await openPaint(page, open);
+    await page.clock.runFor(900);
+    await expect(page).toHaveTitle(/Mix Colors/);
+    await expect(page.locator('#wish-recipe .paint-sum__drop')).toHaveCount(2);
+    await proof('recipe');
+    const recipe = await page.evaluate(function () { return paintRecipe(goal); });
+    for (const key of recipe) {
+      const at = await middleOf(page.locator('.paint-shelf [data-paint="' + key + '"]'));
+      await touch(page, 'pointerdown', 5, at);
+      await touch(page, 'pointerup', 5, at);
+    }
+    const hasLanded = function () { return poured.length === 2 && !!pour && pour.flow >= 1; };
+    for (let i = 0; i < 100 && !await page.evaluate(hasLanded); i++) await page.clock.runFor(40);
+    expect(await page.evaluate(hasLanded), 'the second paint lands').toBe(true);
+    await page.clock.runFor(150);
+    expect(await page.evaluate(function () { return spoon.self && unmixed < 1; }), 'the two colors start to turn as soon as the second one lands').toBe(true);
+    await page.clock.runFor(650);
+    await proof('swirling');
+    await page.clock.runFor(1200);
+    await expect(page.locator('#wish-thing')).toHaveClass(/is-painted/);
+    const heard = await page.evaluate(function () { return heard.texts; });
+    const made = await page.evaluate(function () { return goal.name; });
+    expect(heard.slice(-3)).toEqual(recipe.concat(made));
+  });
+
+  test('Every touch does something: a smeared tap, a resting thumb, the picture, the spoon and an empty well', async ({ page, open, press, proof }) => {
+    await standInVoice(page, 120);
+    await openPaint(page, open);
+    await page.clock.runFor(900);
+    const pot = await middleOf(page.locator('.paint-shelf [data-paint="red"]'));
+    const other = await middleOf(page.locator('.paint-shelf [data-paint="yellow"]'));
+
+    await touch(page, 'pointerdown', 1, pot);
+    await touch(page, 'pointermove', 1, [pot[0] + 18, pot[1] - 12]);
+    await page.clock.runFor(100);
+    await touch(page, 'pointerup', 1, [pot[0] + 20, pot[1] - 14]);
+    await page.clock.runFor(2200);
+    expect(await page.evaluate(function () { return bowl.total; }), 'a tap that slides still pours').toBe(1);
+
+    await touch(page, 'pointerdown', 2, pot);
+    await touch(page, 'pointerdown', 3, other);
+    await touch(page, 'pointerup', 3, other);
+    await page.clock.runFor(900);
+    expect(await page.evaluate(function () { return poured.slice(-1)[0]; }), 'a thumb resting on a pot blocks no other pot').toBe('yellow');
+    await touch(page, 'pointercancel', 2, pot);
+
+    await page.clock.runFor(700);
+    await page.evaluate(function () { emptyNow(); heard.texts.length = 0; });
+    await page.locator('#wish-thing svg').click();
+    await expect(page.locator('#wish-thing')).toHaveClass(/is-poked/);
+    expect(await page.evaluate(function () { return heard.texts; })).toEqual([await page.evaluate(function () { return 'Make ' + goal.name + '!'; })]);
+
+    const thumb = await page.evaluate(function () { return [geo.x - geo.rx * 0.5 + geo.stage.left, geo.y + geo.stage.top]; });
+    const tipAt = function () { return page.evaluate(function () { return spoon.tip.x; }); };
+    await touch(page, 'pointerdown', 6, thumb);
+    await page.clock.runFor(400);
+    const byThumb = await tipAt();
+    const handle = await page.evaluate(function () {
+      const size = geo.unit * 340;
+      return [spoon.tip.x + size * 0.4 + geo.stage.left, spoon.tip.y - size * 0.78 + geo.stage.top];
+    });
+    await touch(page, 'pointerdown', 7, handle);
+    await touch(page, 'pointermove', 7, [handle[0] + 60, handle[1]]);
+    await page.clock.runFor(400);
+    expect(await tipAt(), 'the newest finger has the spoon, by its handle too').toBeGreaterThan(byThumb + 40);
+    await touch(page, 'pointerup', 7, handle);
+    await touch(page, 'pointerup', 6, thumb);
+
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
+    await page.clock.runFor(300);
+    await page.evaluate(function () { heard.texts.length = 0; });
+    await press(page.locator('.paint-well[data-paint="green"]'));
+    expect(await page.evaluate(function () { return heard.texts; })).toEqual(['green']);
+    expect(await page.evaluate(function () {
+      return Array.from(document.querySelectorAll('.paint-shelf .hint-flash')).map(function (jar) { return jar.dataset.paint; });
+    })).toEqual(['yellow', 'blue']);
+    await proof('what-makes-green');
+  });
+
   test('Free Play: yellow and blue swirl, turn green, and green joins the paint box', async ({ page, open, press, proof }) => {
     await openPaint(page, open);
     await press(page.locator('.mode-btn[data-mode="freeplay"]'));
@@ -58,7 +156,7 @@ atEverySize(function (test) {
     await proof('stirring');
     await page.clock.runFor(1900);
     await expect(page.locator('#paint-name')).toHaveText('green');
-    await expect(page.locator('.paint-sum__drop')).toHaveCount(2);
+    await expect(page.locator('#paint-name .paint-sum__drop')).toHaveCount(2);
     await page.clock.runFor(1000);
     await expect(green).toHaveClass(/is-full/);
     const [r, g, b] = await paintOnScreen(page);
@@ -80,6 +178,7 @@ atEverySize(function (test) {
     });
     await drawLess(page);
     await open('paint.html');
+    await holdClock(page);
     await press(page.locator('.mode-btn[data-mode="make"]'));
     await page.clock.runFor(500);
     await proof('asked');
@@ -95,11 +194,13 @@ atEverySize(function (test) {
     for (const key of pots.right) {
       await press(page.locator('.paint-shelf [data-paint="' + key + '"]'));
     }
-    await page.clock.runFor(3100);
+    await page.clock.runFor(2500);
     await stir(page);
-    await page.clock.runFor(900);
+    await playUntil(page, function () { return locked; }, 4000);
     await expect(page.locator('#wish-thing')).toHaveClass(/is-painted/);
-    await page.clock.runFor(1600);
+    await page.locator('#wish-thing').evaluate(function (el) {
+      return Promise.all(el.getAnimations({ subtree: true }).map(function (stroke) { return stroke.finished; })).then(function () {});
+    });
     await proof('painted');
     expect(await page.evaluate(function () { return ladder.getState().misses; })).toBe(1);
   });

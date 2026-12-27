@@ -1,4 +1,4 @@
-// The moving paint in Mix Paint's bowl, worked out on the graphics chip.
+// The moving paint in Mix Colors' bowl, worked out on the graphics chip.
 //
 // It is a small fluid simulation. Everything happens on a round pool one unit in
 // radius, whatever size the pool is on screen:

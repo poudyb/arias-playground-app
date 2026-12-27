@@ -122,13 +122,13 @@ atEverySize(function (test) {
     expect(steps).toEqual(['Apale', 'Fwide', 'Unarrow', 'Ndashes']);
   });
 
-  test('She can pick up where she went off the road', async ({ page, open, press, proof }) => {
+  test('She can wobble off the road and carry on, but has to go back for a piece she skipped', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('write.html');
     await press(page.locator('.marker--purple'));
-    const [top, middle, outside, bottom] = await page.evaluate(function () {
+    const [top, middle, outside, beside, bottom] = await page.evaluate(function () {
       const box = canvasEl.getBoundingClientRect();
-      return [[0, 0], [0, 55], [-28, 55], [0, 100]].map(function (p) {
+      return [[0, 0], [0, 30], [-32, 40], [-32, 95], [0, 100]].map(function (p) {
         const at = toPx(p[0], p[1]);
         return [box.left + at[0], box.top + at[1]];
       });
@@ -137,6 +137,7 @@ atEverySize(function (test) {
     await page.mouse.down();
     await page.mouse.move(...middle);
     await page.mouse.move(...outside);
+    await page.mouse.move(...beside);
     await page.mouse.move(...bottom);
     await page.mouse.up();
     await page.clock.runFor(1100);
@@ -144,10 +145,65 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return sheet.glyphs[0].traces[0].done; })).toBe(false);
     await page.mouse.move(...middle);
     await page.mouse.down();
+    await page.mouse.move(middle[0], (middle[1] + bottom[1]) / 2);
+    await page.mouse.move(outside[0], (middle[1] + bottom[1]) / 2 + 10);
     await page.mouse.move(...bottom);
     await page.mouse.up();
+    expect(await page.evaluate(function () { return sheet.glyphs[0].traces[0].done; }), 'a wobble costs her nothing').toBe(true);
     await drawLetter(page, 0, [1, 2]);
     await playUntil(page, function () { return sheet.stage === 'party'; }, 2000);
+  });
+
+  test('Resting fingers do not stop her drawing, a finger already down when the page turns draws, and no hint cuts in while she works', async ({ page, open, proof }) => {
+    await drawLess(page);
+    await open('write.html');
+    await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 1000);
+    const touch = function (type, id, units) {
+      return page.evaluate(function ([kind, pointerId, p]) {
+        const box = canvasEl.getBoundingClientRect();
+        const at = toPx(p[0], p[1]);
+        canvasEl.dispatchEvent(new PointerEvent(kind, { pointerId: pointerId, pointerType: 'touch', clientX: box.left + at[0], clientY: box.top + at[1], bubbles: true, cancelable: true }));
+      }, [type, id, units]);
+    };
+    await page.clock.runFor(1200);
+    for (let id = 11; id <= 13; id++) await touch('pointerdown', id, [-60 + id, 60]);
+    await page.clock.runFor(50);
+    await touch('pointerdown', 20, [0, 0]);
+    for (let y = 10; y <= 100; y += 10) await touch('pointermove', 20, [0, y]);
+    await touch('pointerup', 20, [0, 100]);
+    expect(await page.evaluate(function () { return sheet.glyphs[0].traces[0].done; }), 'three resting fingers').toBe(true);
+    for (let id = 11; id <= 13; id++) await touch('pointerup', id, [-60 + id, 60]);
+
+    await playUntil(page, function () { return !!sheet.demo; }, 16000);
+    await proof('hint');
+    await touch('pointerdown', 21, [0, 0]);
+    await touch('pointerup', 21, [0, 0]);
+    await page.clock.runFor(9000);
+    expect(await page.evaluate(function () { return !!sheet.demo; }), 'she gets her thinking time back after each touch').toBe(false);
+
+    await page.evaluate(function () { turnPage(); dealLetter(); });
+    await touch('pointerdown', 22, [0, 0]);
+    expect(await page.evaluate(function () { return !!flip && !isDrawing(); })).toBe(true);
+    await page.clock.runFor(1000);
+    await touch('pointermove', 22, [0, 4]);
+    expect(await page.evaluate(function () { return isDrawing(); }), 'the finger that came down early draws').toBe(true);
+    await touch('pointerup', 22, [0, 4]);
+  });
+
+  test('Words: the sponge cleans the letter she is on and leaves the finished ones awake', async ({ page, open, press, proof }) => {
+    await drawLess(page);
+    await open('write.html');
+    await press(page.locator('.mode-btn[data-mode="words"]'));
+    await page.clock.runFor(1200);
+    await drawLetter(page, 0);
+    await drawLetter(page, 1, [0]);
+    await page.clock.runFor(900);
+    await press(page.locator('#wipe-btn'));
+    await page.clock.runFor(700);
+    await proof('wiped');
+    expect(await page.evaluate(function () {
+      return [sheet.glyphs[0].done, sheet.glyphs[1].traces.some(function (trace) { return trace.done; }), sheet.ink.length > 0];
+    })).toEqual([true, false, true]);
   });
 
   test('Words: she has to trace her name, too', async ({ page, open, press, proof }) => {

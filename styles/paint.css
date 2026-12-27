@@ -236,8 +236,9 @@ body {
     display: grid;
     grid-auto-flow: column;
     grid-template-rows: repeat(12, var(--well));
-    grid-auto-columns: var(--well);
+    grid-auto-columns: var(--well-wide);
     --well: min(calc((100vh - 230px) / 13.9), 5.2vw, 62px);
+    --well-wide: min(calc(var(--well) * 1.35), 5vw);
     gap: calc(var(--well) * 0.13);
     padding: calc(var(--well) * 0.24);
     border-radius: calc(var(--well) * 0.4);
@@ -260,6 +261,7 @@ body {
     border: 0;
     border-radius: 32%;
     background: #c3ccd3;
+    cursor: pointer;
     box-shadow: inset 0 3px 5px rgba(38, 50, 56, 0.35), inset 0 -2px 0 rgba(255, 255, 255, 0.7);
     -webkit-tap-highlight-color: transparent;
     touch-action: none;
@@ -273,7 +275,6 @@ body {
     background: var(--paint);
     opacity: 0.2;
   }
-.paint-well.is-full { cursor: pointer; }
 .paint-well.is-full::before {
     inset: 7%;
     opacity: 1;
@@ -290,7 +291,7 @@ body {
     background: rgba(255, 255, 255, 0.6);
     transform: rotate(-18deg);
   }
-.paint-well.is-full:active { transform: scale(0.92); }
+.paint-well:active { transform: scale(0.92); }
 .paint-well.is-new { animation: well-pop 0.7s cubic-bezier(0.3, 1.7, 0.5, 1); z-index: 2; }
 @keyframes well-pop {
     0% { transform: scale(0.5); }
@@ -313,7 +314,11 @@ body {
 /* ---- Make It: who wants a colour ------------------------------------------------------- */
 .paint-wish { display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; }
 .paint-wish[hidden] { display: none; }
-.paint-wish__thing { width: min(100%, 38vh); }
+.paint-wish__thing { width: min(100%, 38vh); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.paint-wish__thing.is-poked svg { animation: thing-happy 0.6s ease-in-out; transform-origin: 50% 90%; }
+.paint-wish__sum { display: flex; align-items: center; }
+.paint-wish__recipe { font-family: var(--font-letters); font-weight: 700; font-size: clamp(24px, 4vh, 36px); line-height: 1; color: #263238; white-space: nowrap; }
+.paint-wish__recipe .paint-sum::after { margin-right: 0.45em; }
 .paint-wish__thing svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 8px rgba(60, 35, 15, 0.25)); }
 .paint-wish__bubble {
     position: relative;

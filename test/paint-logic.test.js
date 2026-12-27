@@ -94,13 +94,39 @@ test('one pour too many can always be put right, and the wrong paint has to be w
   assert.strictEqual(paint.paintRoundOutcome(1, false), 'missed');
 });
 
-test('the same color is never asked for twice in a row', () => {
+test('half of the colors are asked for before any of them comes round again', () => {
   paint.PAINT_LEVELS.forEach((level, rung) => {
-    level.goals.forEach((key) => {
-      for (let i = 0; i < 10; i++) {
-        assert.notStrictEqual(paint.pickPaintGoal(rung, key, () => i / 10).key, key);
-      }
-    });
+    const seen = [];
+    for (let i = 0; i < 60; i++) {
+      const key = paint.pickPaintGoal(rung, seen).key;
+      const apart = Math.min(level.goals.length - 1, Math.ceil(level.goals.length / 2));
+      assert.ok(!seen.slice(-apart).includes(key), key + ' came back too soon on rung ' + rung);
+      seen.push(key);
+    }
+    assert.deepStrictEqual([...new Set(seen)].sort(), level.goals.slice().sort());
+  });
+});
+
+test('on the blue day every color asked for has blue in it, even with few to choose from', () => {
+  const seen = [];
+  for (let i = 0; i < 12; i++) {
+    const goal = paint.pickPaintGoal(0, seen, Math.random, 'blue');
+    assert.ok(paint.isPaintInRecipe(goal, 'blue'), goal.key);
+    assert.notStrictEqual(goal.key, seen[seen.length - 1]);
+    seen.push(goal.key);
+  }
+});
+
+test('the first rounds show the two paints that make the third, and pouring those two makes it', () => {
+  const [first, second] = paint.PAINT_LEVELS;
+  assert.ok(first.showsRecipe && !second.showsRecipe);
+  assert.deepStrictEqual(first.goals, second.goals);
+  first.goals.forEach((key) => {
+    const goal = paint.paintByKey(key);
+    const recipe = paint.paintRecipe(goal);
+    assert.strictEqual(recipe.length, 2);
+    const bowl = recipe.reduce((b, pot) => paint.pourInto(b, paint.paintByKey(pot).parts, 1), paint.emptyBowl());
+    assert.ok(paint.hasMadePaint(bowl, goal), key);
   });
 });
 
