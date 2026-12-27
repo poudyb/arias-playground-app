@@ -23,51 +23,125 @@ async function tapSwimmer(page, isOne) {
   throw new Error('no swimmer to tap: ' + isOne);
 }
 
+function touchAt(page, kind, id, x, y) {
+  return page.evaluate(function (touch) {
+    const box = canvasEl.getBoundingClientRect();
+    canvasEl.dispatchEvent(new PointerEvent('pointer' + touch.kind, {
+      pointerId: touch.id, pointerType: 'touch', bubbles: true, cancelable: true, clientX: box.left + touch.x, clientY: box.top + touch.y
+    }));
+  }, { kind: kind, id: id, x: x, y: y });
+}
+
+function startLevel(page, rung) {
+  return page.evaluate(function (rung) { localStorage.setItem('ariaFishingLadder', JSON.stringify({ rung: rung, hits: 0, misses: 0 })); }, rung);
+}
+
 atEverySize(function (test) {
-  test('Free Play: a fish bites, leaps out, and is at home in My Fish', async ({ page, open, press, proof }) => {
+  test('Free Play: a fish bites, leaps out, flips when she touches it and swims away', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('fishing.html');
+    await expect(page.locator('.mode-btn')).toHaveText(['Catch It', 'Free Play']);
     await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(1200);
     await proof('pond');
-    const before = await page.evaluate(function () { return tank.length; });
-    await tapSwimmer(page, 's.look');
-    await playUntil(page, function () { return !!hook.fish; }, 4000);
+    const box = await page.locator('#puzzle-canvas').boundingBox();
+    const cat = await page.evaluate(function () { return { x: boat.x, y: boatPose().y - sea.unit * 0.5 }; });
+    await page.mouse.click(box.x + cat.x, box.y + cat.y);
+    expect(await page.evaluate(function () { return boat.hop; }), 'the cat in the boat hops when she touches it').toBeGreaterThan(0);
+    await page.clock.runFor(200);
+    await proof('cat');
+    await tapSwimmer(page, 's.look && s.y > sea.h * 0.66');
+    await playUntil(page, function () { return !!hook.fish; }, 2400);
     await proof('on-the-line');
-    await playUntil(page, function () { return catchShow && catchShow.said; }, 9000);
+    await playUntil(page, function () { return catchShow && catchShow.said; }, 3200);
+    const spot = await page.evaluate(function () { return showSpot(); });
+    await page.mouse.click(box.x + spot.x, box.y + spot.y);
+    expect(await page.evaluate(function () { return catchShow.flip; })).toBeGreaterThan(0);
     await page.clock.runFor(300);
     await proof('caught');
-    await playUntil(page, function () { return !catchShow; }, 5000);
-
-    await press(page.locator('.mode-btn[data-mode="tank"]'));
-    expect(await page.evaluate(function () { return swimmers.length; }), 'the new fish is in the tank').toBe(before + 1);
-    const box = await page.locator('#puzzle-canvas').boundingBox();
-    const spot = await page.evaluate(function () {
-      for (let x = 0.2; x < 0.9; x += 0.1) if (!swimmerAt(sea.w * x, sea.h * 0.3, TOUCH_REACH_PX)) return [sea.w * x, sea.h * 0.3];
-    });
-    await page.mouse.click(box.x + spot[0], box.y + spot[1]);
-    expect(await page.evaluate(function () { return flakes.length; })).toBe(6);
-    await playUntil(page, function () { return flakes.length < 5; }, 7000);
-    await proof('feeding');
+    await playUntil(page, function () { return !catchShow; }, 2000);
+    expect(await page.evaluate(function () { return swimmers.some(function (s) { return s.state === 'leave'; }); }), 'it swims away').toBe(true);
+    await proof('let-go');
   });
 
-  test('Catch It: the wrong fish gets the X, the right one is caught and a new wish comes', async ({ page, open, press, proof }) => {
-    await page.evaluate(function () { localStorage.setItem('ariaFishingLadder', JSON.stringify({ rung: 0, hits: 0, misses: 0 })); });
+  test('Catch It: the wrong fish gets the X, the right one is caught and a new wish comes', async ({ page, open, proof }) => {
+    await startLevel(page, 0);
     await drawLess(page);
     await open('fishing.html');
-    await press(page.locator('.mode-btn[data-mode="catch"]'));
     await page.clock.runFor(1800);
     await expect(page.locator('#wish-words')).toHaveText(await page.evaluate(function () { return wishWords(wish); }));
     await proof('wish');
     await tapSwimmer(page, 's.look && !matchesWish(s.look, wish)');
-    await playUntil(page, function () { return wish.misses === 1; }, 4000);
+    await playUntil(page, function () { return wish.misses === 1; }, 2400);
     await expect(page.locator('.celebration-emoji')).toHaveText('❌');
     await proof('wrong-fish');
     await page.clock.runFor(1700);
     await tapSwimmer(page, 's.look && matchesWish(s.look, wish)');
-    await playUntil(page, function () { return wish.done; }, 12000);
+    await playUntil(page, function () { return wish.done; }, 4000);
     await proof('right-fish');
-    await playUntil(page, function () { return !wish.done; }, 6000);
+    await playUntil(page, function () { return !wish.done; }, 3200);
     expect(await page.evaluate(function () { return wish.misses; })).toBe(0);
+  });
+
+  test('a touch on a fish catches it within three seconds, at any frame rate and even half off the edge', async ({ page, open }) => {
+    await drawLess(page);
+    await open('fishing.html');
+    const waits = await page.evaluate(function () {
+      const box = canvasEl.getBoundingClientRect();
+      const ctx = canvasEl.getContext('2d');
+      const waits = {};
+      [20, 60, 120].forEach(function (fps) {
+        ['left edge', 'right edge', 'deep'].forEach(function (place) {
+          setMode('freeplay');
+          board.stop();
+          const s = makeSwimmer({ kind: 'long', color: 'red', pattern: 'plain', size: 'big' }, 0.95, { here: true });
+          swimmers = [s];
+          s.dir = s.face = place === 'left edge' ? -1 : 1;
+          s.x = place === 'left edge' ? 20 : place === 'right edge' ? sea.w - 20 : sea.w / 2;
+          hook.x = sea.w / 2;
+          canvasEl.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, bubbles: true, clientX: box.left + s.x, clientY: box.top + s.y }));
+          window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+          let frames = 0;
+          while (!catchShow && frames < fps * 8) {
+            drawFrame(ctx, sea.w, sea.h, 1 / fps);
+            frames += 1;
+          }
+          waits[place + ' at ' + fps] = frames / fps;
+        });
+      });
+      return waits;
+    });
+    Object.keys(waits).forEach(function (when) { expect(waits[when], when).toBeLessThan(3); });
+  });
+
+  test('Catch It: a thumb resting on the glass blocks nothing and answers nothing', async ({ page, open }) => {
+    await startLevel(page, 0);
+    await drawLess(page);
+    await open('fishing.html');
+    await page.clock.runFor(1800);
+    const thumb = await page.evaluate(function () {
+      const wrong = swimmers.find(function (s) { return s.look && !matchesWish(s.look, wish); });
+      swimmers = swimmers.filter(function (s) { return s === wrong || matchesWish(s.look, wish); });
+      return { x: sea.w * 0.5, y: sea.top + (sea.floor - sea.top) * 0.6 };
+    });
+    await page.evaluate(function () { swimmers.forEach(function (s) { s.x = sea.w * 0.9; s.homeY = s.y = sea.top + sea.unit * 0.8; }); });
+    await touchAt(page, 'down', 7, thumb.x, thumb.y);
+    await page.clock.runFor(600);
+    await page.evaluate(function (thumb) {
+      const wrong = swimmers.find(function (s) { return !matchesWish(s.look, wish); });
+      wrong.arriving = null;
+      wrong.pace = 0;
+      wrong.x = thumb.x;
+      wrong.homeY = wrong.y = thumb.y;
+    }, thumb);
+    await page.clock.runFor(1500);
+    expect(await page.evaluate(function () { return wish.misses; }), 'a fish that swims into a resting thumb is not an answer').toBe(0);
+    const right = await page.evaluate(function () {
+      const s = swimmers.find(function (s) { return matchesWish(s.look, wish); });
+      return { x: Math.min(sea.w - 30, Math.max(30, s.x)), y: s.y };
+    });
+    await touchAt(page, 'down', 8, right.x, right.y);
+    await touchAt(page, 'up', 8, right.x, right.y);
+    await playUntil(page, function () { return wish.done; }, 4400);
   });
 });

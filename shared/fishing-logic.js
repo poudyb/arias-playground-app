@@ -17,10 +17,10 @@ const FISH_COLORS = [
 const FISH_PATTERNS = ['plain', 'stripes', 'spots', 'stars'];
 const FISH_SIZES = { little: 0.62, middle: 1, big: 1.42 };
 const FISH_KINDS = ['round', 'long', 'tall', 'puffer', 'shark'];
+const WISH_KINDS = FISH_KINDS.filter(function(kind) { return kind !== 'shark'; });
 
 // One in this many fish in Free Play is golden.
 const GOLD_CHANCE = 1 / 12;
-const MOST_IN_TANK = 16;
 
 // What changes from one level to the next. `picture` is whether the card shows
 // the fish as well as the words.
@@ -55,21 +55,17 @@ function randomFish(rand) {
 }
 
 function wishText(wish) {
-  return (wish.size ? wish.size + ' ' : '') + wish.color + ' fish' +
+  return (wish.size ? wish.size + ' ' : '') + wish.color + (wish.kind === 'shark' ? ' shark' : ' fish') +
     (wish.pattern && wish.pattern !== 'plain' ? ' with ' + wish.pattern : '');
 }
 
-function makeWish(rung, last, rand) {
+function makeWish(rung, recent, rand) {
   const level = FISHING_LEVELS[rung];
-  let wish = null;
-  // Never the same thing twice running.
-  for (let tries = 0; tries < 12; tries++) {
-    wish = { color: pickOne(FISH_COLORS, rand).key, count: pickOne(level.counts, rand) };
-    if (level.asks.indexOf('size') >= 0) wish.size = pickOne(['little', 'big'], rand);
-    // A wish for a plain fish would have no word for it.
-    if (level.asks.indexOf('pattern') >= 0) wish.pattern = pickOne(FISH_PATTERNS.slice(1), rand);
-    if (!last || wish.color !== last.color) break;
-  }
+  const colors = FISH_COLORS.map(function(c) { return c.key; });
+  const wish = { color: otherThan(colors, recent, rand), count: pickOne(level.counts, rand) };
+  if (level.asks.indexOf('size') >= 0) wish.size = pickOne(['little', 'big'], rand);
+  // A wish for a plain fish would have no word for it.
+  if (level.asks.indexOf('pattern') >= 0) wish.pattern = pickOne(FISH_PATTERNS.slice(1), rand);
   return wish;
 }
 
@@ -91,7 +87,7 @@ function stockPond(wish, rung, rand) {
   const pond = [];
   function add(change) {
     const look = {
-      kind: pickOne(FISH_KINDS, rand),
+      kind: pickOne(WISH_KINDS, rand),
       color: wish.color,
       pattern: wish.pattern || pickOne(FISH_PATTERNS, rand),
       size: wish.size || 'middle'
@@ -114,8 +110,8 @@ function wishWords(wish, spelled) {
 }
 
 function fishName(look) {
-  if (look.color === 'gold') return 'golden fish';
-  return wishText({ color: look.color, pattern: look.pattern, size: look.size === 'middle' ? null : look.size });
+  if (look.color === 'gold') return look.kind === 'shark' ? 'golden shark' : 'golden fish';
+  return wishText({ kind: look.kind, color: look.color, pattern: look.pattern, size: look.size === 'middle' ? null : look.size });
 }
 
 function fishingRoundOutcome(misses, hinted) {
@@ -123,28 +119,9 @@ function fishingRoundOutcome(misses, hinted) {
   return hinted ? 'assisted' : 'clean';
 }
 
-// The tank is kept between visits, so whatever was saved is checked first. It
-// never starts empty: two fish are always home.
-function readTank(raw) {
-  let list = null;
-  try { list = JSON.parse(raw); } catch (_) {}
-  const colors = FISH_COLORS.map(function(c) { return c.key; }).concat('gold');
-  const fish = (Array.isArray(list) ? list : []).filter(function(look) {
-    return look && FISH_KINDS.indexOf(look.kind) >= 0 && colors.indexOf(look.color) >= 0 &&
-      FISH_PATTERNS.indexOf(look.pattern) >= 0 && !!FISH_SIZES[look.size];
-  }).map(function(look) {
-    return { kind: look.kind, color: look.color, pattern: look.pattern, size: look.size };
-  });
-  if (fish.length) return fish.slice(-MOST_IN_TANK);
-  return [
-    { kind: 'round', color: 'orange', pattern: 'stripes', size: 'middle' },
-    { kind: 'tall', color: 'yellow', pattern: 'plain', size: 'little' }
-  ];
-}
-
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    FISH_COLORS, FISH_PATTERNS, FISH_SIZES, FISH_KINDS, FISHING_LEVELS, MOST_IN_TANK,
-    fishFill, randomFish, makeWish, matchesWish, stockPond, wishWords, fishName, fishingRoundOutcome, readTank
+    FISH_COLORS, FISH_PATTERNS, FISH_SIZES, FISH_KINDS, FISHING_LEVELS,
+    fishFill, randomFish, makeWish, matchesWish, stockPond, wishWords, fishName, fishingRoundOutcome
   };
 }
