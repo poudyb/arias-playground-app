@@ -52,14 +52,28 @@ atEverySize(function (test) {
         return clear.apply(front, arguments);
       };
     });
-    const drawn = function () { return page.evaluate(function () { return window.drawn; }); };
-    for (let i = 0; i < 10; i++) {
-      await page.evaluate(function () { window.scrollBy(0, 30); });
-      await page.clock.runFor(33);
-    }
-    expect(await drawn(), 'frames of snow drawn while scrolling').toBeLessThanOrEqual(1);
-    await page.clock.runFor(400);
-    expect(await drawn(), 'frames of snow once it rests').toBeGreaterThan(5);
+    const counts = await page.evaluate(async function () {
+      const nextFrame = function () { return new Promise(function (done) { requestAnimationFrame(done); }); };
+      const drawnOver = async function (frames, eachFrame) {
+        await nextFrame();
+        eachFrame();
+        await nextFrame();
+        const before = window.drawn;
+        for (let i = 0; i < frames; i++) {
+          eachFrame();
+          await nextFrame();
+        }
+        return window.drawn - before;
+      };
+      return {
+        scrolling: await drawnOver(20, function () { window.scrollBy(0, 6); }),
+        resting: await drawnOver(20, function () {}),
+        scrolledTo: window.scrollY
+      };
+    });
+    expect(counts.scrolledTo).toBeGreaterThan(60);
+    expect(counts.scrolling, 'frames of snow drawn while scrolling').toBe(0);
+    expect(counts.resting, 'frames of snow once it rests').toBeGreaterThan(5);
     const layers = await page.locator('.game-tile').evaluateAll(function (cards) {
       return cards.map(function (card) { return getComputedStyle(card).willChange; });
     });

@@ -88,7 +88,7 @@ atEverySize(function (test) {
     await open('fishing.html');
     const waits = await page.evaluate(function () {
       const box = canvasEl.getBoundingClientRect();
-      const ctx = canvasEl.getContext('2d');
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d');
       const waits = {};
       [20, 60, 120].forEach(function (fps) {
         ['left edge', 'right edge', 'deep'].forEach(function (place) {
