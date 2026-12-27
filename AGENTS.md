@@ -49,6 +49,11 @@ into the original. Never draw over a painting with code. Compare the new picture
 with the original in the page at full size, and keep the original if the new one
 breaks its mood.
 
+Safari allows a page's first sound only from a finger that lifts or a click, never
+from one that lands, and it drops what is said too early without an error. The
+first sound therefore goes through `onFirstTouchThatAllowsSound` in
+`shared/feedback.js`.
+
 Type comes from `styles/fonts.css`, which every page links before its own
 stylesheet: `var(--font-letters)` for anything the child reads as letters, and
 `var(--font-ui)` for small parent-facing chrome. Don't hard-code a family. The

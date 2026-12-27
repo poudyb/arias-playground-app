@@ -149,12 +149,14 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return !!(pieces[0].seat || pieces[0].parked); }), 'even the piece under the thumb').toBe(true);
   });
 
-  test('she is left to think, and a piece the wrong way round shows her how it turns', async ({ page, open, proof }) => {
+  test('she is left to think, and a piece the wrong way round shows her how it turns', async ({ page, open, press, proof }) => {
     await standInVoice(page, 400);
     await openPuzzle(page, open, 0);
     const texts = function () { return page.evaluate(function () { return heard.texts; }); };
     const make = await page.evaluate(function () { return 'Make a ' + puzzle.figure.name + '!'; });
-    await tap(page, (await whereIs(page, 0)).from);
+    const first = (await whereIs(page, 0)).from;
+    await press(page.locator('#puzzle-canvas'), { position: { x: first[0], y: first[1] } });
+    await page.clock.runFor(100);
     expect(await texts(), 'the first tap does not talk over what to make').toEqual([make]);
     await page.clock.runFor(1000);
     await tap(page, (await whereIs(page, 0)).from);

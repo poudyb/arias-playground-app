@@ -180,23 +180,15 @@ function whenVoicesReady(synth, go) {
 // prompt is voice-only, so the child is left with nothing to go on and it never
 // recovers. Hold the words until the first touch rather than spending them on a
 // synth that isn't listening yet.
-const SPEECH_GESTURES = ['touchstart', 'pointerdown', 'click'];
 let speechUnlocked = false;
 let pendingSpeech = [];
 
-function onFirstSpeechGesture() {
-  if (speechUnlocked) return;
+onFirstTouchThatAllowsSound(function() {
   speechUnlocked = true;
-  SPEECH_GESTURES.forEach(function(name) {
-    document.removeEventListener(name, onFirstSpeechGesture, true);
-  });
   const run = pendingSpeech;
   pendingSpeech = [];
   run.forEach(function(go) { go(); });
-}
-
-SPEECH_GESTURES.forEach(function(name) {
-  document.addEventListener(name, onFirstSpeechGesture, { capture: true, passive: true });
+  if (window.speechSynthesis && spokenAloud.length === 0) window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
 });
 
 // Only the newest request is worth holding: by the time the child touches the

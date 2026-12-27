@@ -88,11 +88,19 @@ function createAudioFeedback() {
   // load), and the clock stands still until it does. Scheduling against that
   // frozen clock plays the sound late and clipped once the context wakes, so
   // notes are laid down only once it is actually running.
+  let newestWaiting = null;
+
   function whenRunning(schedule) {
     const ctx = ensureAudioCtx();
     const resumed = resumeAudioCtx(ctx);
-    if (resumed) resumed.then(function() { schedule(ctx); }, function() {});
-    else if (ctx.state === 'running') schedule(ctx);
+    if (resumed) {
+      newestWaiting = schedule;
+      resumed.then(function() {
+        if (newestWaiting !== schedule) return;
+        newestWaiting = null;
+        schedule(ctx);
+      }, function() {});
+    } else if (ctx.state === 'running') schedule(ctx);
     return true;
   }
 
@@ -320,16 +328,19 @@ function createAudioFeedback() {
   return { getAudioCtx, whenRunning, playAlone, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };
 }
 
+const TOUCHES_THAT_ALLOW_SOUND = ['touchend', 'mousedown', 'click'];
+
+function onFirstTouchThatAllowsSound(fn) {
+  function onTouch() {
+    if (navigator.userActivation && !navigator.userActivation.isActive) return;
+    TOUCHES_THAT_ALLOW_SOUND.forEach(function(name) { document.removeEventListener(name, onTouch, true); });
+    fn();
+  }
+  TOUCHES_THAT_ALLOW_SOUND.forEach(function(name) { document.addEventListener(name, onTouch, { passive: true, capture: true }); });
+}
+
 function setupInteractionUnlock(callbacks = []) {
-  let unlocked = false;
-
-  function once() {
-    if (unlocked) return;
-    unlocked = true;
-    document.removeEventListener('touchstart', once, true);
-    document.removeEventListener('pointerdown', once, true);
-    document.removeEventListener('click', once, true);
-
+  onFirstTouchThatAllowsSound(function() {
     callbacks.forEach(function(callback) {
       try {
         callback();
@@ -341,11 +352,7 @@ function setupInteractionUnlock(callbacks = []) {
         window.speechSynthesis.getVoices();
       }
     } catch (_) {}
-  }
-
-  document.addEventListener('touchstart', once, { passive: true, capture: true });
-  document.addEventListener('pointerdown', once, { passive: true, capture: true });
-  document.addEventListener('click', once, { capture: true });
+  });
 }
 
 function spawnConfetti(options = {}) {

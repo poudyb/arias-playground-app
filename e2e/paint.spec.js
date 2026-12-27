@@ -70,7 +70,7 @@ function touch(page, type, id, at) {
 }
 
 atEverySize(function (test) {
-  test('Make It: the first thing she meets is two colors becoming a third, and it does not keep her waiting', async ({ page, open, proof }) => {
+  test('Make It: the first thing she meets is two colors becoming a third, and it does not keep her waiting', async ({ page, open, press, proof }) => {
     await standInVoice(page, 120);
     await openPaint(page, open);
     await page.clock.runFor(900);
@@ -78,11 +78,7 @@ atEverySize(function (test) {
     await expect(page.locator('#wish-recipe .paint-sum__drop')).toHaveCount(2);
     await proof('recipe');
     const recipe = await page.evaluate(function () { return paintRecipe(goal); });
-    for (const key of recipe) {
-      const at = await middleOf(page.locator('.paint-shelf [data-paint="' + key + '"]'));
-      await touch(page, 'pointerdown', 5, at);
-      await touch(page, 'pointerup', 5, at);
-    }
+    for (const key of recipe) await press(page.locator('.paint-shelf [data-paint="' + key + '"]'));
     const hasLanded = function () { return poured.length === 2 && !!pour && pour.flow >= 1; };
     for (let i = 0; i < 100 && !await page.evaluate(hasLanded); i++) await page.clock.runFor(40);
     expect(await page.evaluate(hasLanded), 'the second paint lands').toBe(true);
@@ -101,6 +97,7 @@ atEverySize(function (test) {
     await standInVoice(page, 120);
     await openPaint(page, open);
     await page.clock.runFor(900);
+    await press(page.locator('#wish-thing svg'));
     const pot = await middleOf(page.locator('.paint-shelf [data-paint="red"]'));
     const other = await middleOf(page.locator('.paint-shelf [data-paint="yellow"]'));
 

@@ -87,3 +87,21 @@ test('a sound that comes again takes over from itself instead of playing twice a
     assert.deepStrictEqual(outs.map((out) => out.gain.events.map((event) => [event.kind, event.value])), [[['fade', 0]], []], name);
   });
 });
+
+test('sounds asked for before the device allows any do not all play at once when it does', async () => {
+  const { ctx, all } = loadSounds();
+  let allow;
+  const allowed = new Promise(function (resolve) { allow = resolve; });
+  ctx.state = 'suspended';
+  ctx.resume = function () { return allowed; };
+  ['playChime', 'playBuzzer', 'boing', 'playHop'].forEach((name) => { all.find((s) => s.name === name).play(); });
+  assert.strictEqual(ctx.sources.length, 0);
+  ctx.state = 'running';
+  allow();
+  await allowed;
+  await null;
+  const heard = ctx.sources.length;
+  ctx.sources.length = 0;
+  all.find((s) => s.name === 'playHop').play();
+  assert.strictEqual(heard, ctx.sources.length);
+});
