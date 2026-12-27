@@ -82,3 +82,25 @@
   document.addEventListener('touchend', onEnd, { capture: true, passive: false });
   document.addEventListener('touchcancel', onCancel, watch);
 })();
+
+(function () {
+  let opening = null;
+
+  document.addEventListener('click', function (event) {
+    const link = event.target.closest('a[href]');
+    if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (opening) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    opening = link;
+    link.classList.add('is-opening');
+  }, true);
+
+  window.addEventListener('pageshow', function () {
+    if (!opening) return;
+    opening.classList.remove('is-opening');
+    opening = null;
+  });
+})();

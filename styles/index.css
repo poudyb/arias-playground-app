@@ -104,6 +104,7 @@ main {
     transition: transform 0.15s ease, box-shadow 0.15s ease;
     -webkit-tap-highlight-color: transparent;
     cursor: pointer;
+    will-change: transform;
   }
 .game-tile:active {
     transform: translateY(4px) scale(0.98);
@@ -798,3 +799,19 @@ main {
       0 18px 32px rgba(0, 0, 0, 0.4);
   }
   }
+.game-tile.is-opening {
+    transform: translateY(4px) scale(0.98);
+  }
+.game-tile.is-opening .game-tile__art {
+    animation: tile-opening 0.36s ease-in-out infinite alternate;
+  }
+body:has(.game-tile.is-opening) .game-tile:not(.is-opening) {
+    opacity: 0.45;
+  }
+@keyframes tile-opening {
+    from { transform: translateY(4%) scale(1.04); }
+    to { transform: translateY(-9%) scale(1.16); }
+  }
+@media (prefers-reduced-motion: reduce) {
+  .game-tile.is-opening .game-tile__art { animation: none; }
+}

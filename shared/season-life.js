@@ -348,22 +348,32 @@ const SEASON_LIFE = (function() {
       // Off it all comes.
       tapped: function(pile) {
         const ledge = kit.where(pile);
-        const many = Math.min(look.snow ? 44 : 16, Math.round(ledge.w / 12));
-        pile.heap = pile.heap.map(function() { return 0.06 + Math.random() * 0.08; });
-        pile.stale = true;
+        const many = Math.min(look.snow ? 22 : 16, Math.round(ledge.w / (look.snow ? 18 : 12)));
+        if (look.snow) {
+          pile.sliding = 0.5;
+        } else {
+          pile.heap = pile.heap.map(function() { return 0.06 + Math.random() * 0.08; });
+          pile.stale = true;
+        }
         for (let i = 0; i < many; i++) {
           const share = (i + Math.random()) / many;
           if (look.snow && pile.tops[Math.round(share * (pile.heap.length - 1))] > -1.5) continue;
           const p = lift(ledge, share);
-          p.vy = -40 - Math.random() * 70;
-          p.vx = (Math.random() - 0.5) * 220;
+          p.vy = look.snow ? Math.random() * 30 : -40 - Math.random() * 70;
+          p.vx = (Math.random() - 0.5) * (look.snow ? 50 : 220);
         }
       },
       edge: {
         deep: look.pile.deep,
         up: 1,
         down: 0.75,
-        grow: function() { return false; },
+        grow: function(pile, dt) {
+          if (!pile.sliding) return false;
+          pile.sliding = Math.max(0, pile.sliding - dt);
+          const left = Math.exp(-dt * 11);
+          pile.heap = pile.heap.map(function(high) { return 0.05 + (high - 0.05) * left; });
+          return true;
+        },
         draw: function(c, pile, night) {
           const n = pile.heap.length;
           const tops = [];
@@ -376,8 +386,9 @@ const SEASON_LIFE = (function() {
             const drift = look.snow ? 0.76 + 0.17 * Math.sin(i * 0.18 + pile.seed) + 0.07 * Math.cos(i * 0.49 + pile.seed) : 1;
             tops.push(arc - soft * pile.deep * drift * taper);
             const drip = 0.5 + 0.5 * Math.sin(i * 0.65 + pile.seed) * Math.sin(i * 0.285 + pile.seed * 2);
-            const overhang = look.snow ? 0.08 + drip * 0.16 : (0.8 + drip * 1.6) * 0.4;
-            lows.push(arc + 1 + overhang * soft * pile.deep * taper);
+            const overhang = look.snow ? 0.16 + drip * 0.34 : (0.8 + drip * 1.6) * 0.4;
+            const drape = look.snow ? 3.5 * Math.min(1, soft * 3) * taper : 1;
+            lows.push(arc + drape + overhang * soft * pile.deep * taper);
           }
           pile.tops = tops;
           look.pile.draw(c, tops, lows, pile.step, night, pile.seed, sprite);

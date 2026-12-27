@@ -50,6 +50,7 @@ const SEASON = (function() {
   const FRAME_MS = 32;
   const LOOK_EVERY_MS = 260;
   const PILE_STEP = 5;
+  const A_PRESS = 12;
 
   if (!look) {
     return { on: false, passBy: nothing, wear: nothing, wearing: nothing, cheer: nothing, wearOn: function(img) { return img; } };
@@ -514,7 +515,13 @@ const SEASON = (function() {
         piles.set(el, pile);
       }
       const last = pile.at;
-      const moved = last && (Math.abs(last.x - at.x) > 1.5 || Math.abs(last.y - at.y) > 1.5 || Math.abs(last.w - at.w) > 1.5 || Math.abs(last.h - at.h) > 1.5);
+      const by = last ? Math.max(Math.abs(last.x - at.x), Math.abs(last.y - at.y), Math.abs(last.w - at.w), Math.abs(last.h - at.h)) : 0;
+      if (pile.shown && by > 1.5 && by < A_PRESS && !pile.nudged) {
+        pile.nudged = true;
+        return;
+      }
+      pile.nudged = false;
+      const moved = by > 1.5;
       pile.at = at;
       // It hides while the thing under it is on the move, and is back once that rests.
       if (moved || !last) {
@@ -745,6 +752,7 @@ const SEASON = (function() {
 
   let clock = 0;
   let last = 0;
+  let scrolledTo = window.scrollY;
   let sinceLook = 0;
   let sinceLights = 0;
   let slow = 0;
@@ -802,6 +810,10 @@ const SEASON = (function() {
     const gone = now - last;
     if (gone < FRAME_MS - 6) return;
     last = now;
+    if (window.scrollY !== scrolledTo) {
+      scrolledTo = window.scrollY;
+      return;
+    }
     const dt = Math.min(0.08, gone / 1000);
     clock += dt;
     sinceLook += gone;
