@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-const NOT_PART_OF_THE_APP = ['.git', 'e2e', 'e2e-proof', 'node_modules', 'test'];
+const NOT_PART_OF_THE_APP = ['.git', 'e2e', 'e2e-proof', 'ipad', 'node_modules', 'test'];
 const SOUND_GATES = [path.join('shared', 'speech.js'), path.join('shared', 'feedback.js')];
 const UNLOCKS_AUDIO = 'setupInteractionUnlock([function() { audio.getAudioCtx(); }]);';
 const PLAYS_SOUND = /speechSynthesis|SpeechSynthesisUtterance|AudioContext|getAudioCtx|\bnew Audio\b|<audio\b|<video\b|createElement\(\s*['"`](?:audio|video)/g;
