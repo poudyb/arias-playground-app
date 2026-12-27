@@ -33,7 +33,7 @@ async function countClicks(page) {
 }
 
 atEverySize(function (test) {
-  test('a thumb resting on the screen never blocks a button', async ({ page, open, press }) => {
+  test('a thumb resting on the screen never blocks a button', { tag: '@two-fingers' }, async ({ page, open, press }) => {
     await open('walk.html');
     await press(page.locator('.who-card').first());
     await page.clock.runFor(1500);

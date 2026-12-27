@@ -27,7 +27,7 @@ async function pinchTogether(wire, { width, height }) {
 
 atEverySize(function (test) {
   for (let part = 0; part < PARTS; part++) {
-    test('a page left zoomed in can always be pinched back out, part ' + (part + 1), async ({ page }) => {
+    test('a page left zoomed in can always be pinched back out, part ' + (part + 1), { tag: '@two-fingers' }, async ({ page }) => {
       await letItZoomLikeSafari(page);
       const wire = await page.context().newCDPSession(page);
       const zoom = function () { return page.evaluate(function () { return window.visualViewport.scale; }); };

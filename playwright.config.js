@@ -8,6 +8,10 @@ module.exports = defineConfig({
   retries: 1,
   failOnFlakyTests: true,
   reporter: [['list'], ['./e2e/proof-reporter.js']],
+  projects: [
+    { name: 'chrome', use: { browserName: 'chromium' } },
+    { name: 'safari', use: { browserName: 'webkit' }, testIgnore: 'unit.spec.js', grepInvert: [/ desktop /, /@two-fingers/] }
+  ],
   webServer: {
     command: 'python3 -u -m http.server 0 --bind 127.0.0.1',
     wait: { stdout: /port (?<e2e_port>\d+)/ },

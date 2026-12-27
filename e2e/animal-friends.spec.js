@@ -81,7 +81,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return Date.now(); }) - next, 'the next animal is there soon').toBeLessThan(3700);
   });
 
-  test('Homes: a thumb resting on the animal does not stop her other hand', async ({ page, open, hasTouch }) => {
+  test('Homes: a thumb resting on the animal does not stop her other hand', { tag: '@two-fingers' }, async ({ page, open, hasTouch }) => {
     if (!hasTouch) return;
     await drawLess(page);
     await open('animal-friends.html');

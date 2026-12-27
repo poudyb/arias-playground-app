@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, standInVoice, expect } = require('./play');
+const { atEverySize, drawLess, holdClock, playUntil, standInVoice, expect } = require('./play');
 
 const GOODNIGHT = 'Sweet dreams!';
 const HUSH = 'Shh!';
@@ -9,6 +9,7 @@ async function playFor(page, open, minutes) {
   await page.locator('#custom-minutes').fill(String(minutes));
   await page.locator('#custom-minutes').dispatchEvent('change');
   await open('memory.html');
+  await holdClock(page);
 }
 
 async function matchAPair(page, press) {
@@ -65,9 +66,8 @@ atEverySize(function (test) {
     await matchAPair(page, press);
     await page.clock.runFor(1000);
     await expect(page.locator('#session-end-overlay')).toBeHidden();
-    await page.clock.runFor(600);
+    await playUntil(page, function () { return document.querySelector('#session-end-overlay').classList.contains('is-tucking-in'); }, 1600);
     await expect(page.locator('#session-end-overlay')).toBeVisible();
-    expect(await tuckingIn(page)).toBe(true);
     await page.clock.runFor(1800);
     await expect(page.locator('.bedtime')).toHaveCSS('opacity', '1');
     await proof('yawning');

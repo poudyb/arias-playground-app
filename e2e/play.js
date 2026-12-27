@@ -131,4 +131,8 @@ function atEverySize(checks) {
   });
 }
 
-module.exports = { atEverySize, drawLess, playUntil, standInVoice, expect: base.expect };
+async function holdClock(page) {
+  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 500);
+}
+
+module.exports = { atEverySize, drawLess, holdClock, playUntil, standInVoice, expect: base.expect };

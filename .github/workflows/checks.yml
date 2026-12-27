@@ -16,12 +16,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, safari]
     steps:
       - uses: actions/checkout@v7
-      - run: npm run check
+      - run: npm run check -- --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: e2e-proof
+          name: e2e-proof-${{ matrix.browser }}
           path: e2e-proof/
           compression-level: 0

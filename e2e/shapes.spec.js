@@ -1,4 +1,4 @@
-const { atEverySize, drawLess, playUntil, expect } = require('./play');
+const { atEverySize, drawLess, holdClock, playUntil, expect } = require('./play');
 
 async function openSort(page, open, press, rung) {
   await page.evaluate(function (rung) {
@@ -7,6 +7,7 @@ async function openSort(page, open, press, rung) {
   }, rung);
   await drawLess(page);
   await open('shapes.html');
+  await holdClock(page);
   await press(page.locator('.mode-btn[data-mode="sort"]'));
   await page.clock.runFor(1600);
   await listen(page);
@@ -232,26 +233,31 @@ atEverySize(function (test) {
     expect(misfits).toEqual([]);
   });
 
-  test('Sort: a hole she touches says its shape, the wood knocks, and a resting thumb stops nothing', async ({ page, open, press, hasTouch }) => {
+  test('Sort: a hole she touches says its shape, and the wood knocks', async ({ page, open, press }) => {
     await openSort(page, open, press, 1);
     const canvas = await page.locator('#sort-canvas').boundingBox();
     const spots = await page.evaluate(function () {
       const hole = sortBoard.holes[0];
       return {
         hole: { x: hole.x, y: hole.y }, say: sortBlocks.find(function (b) { return b.hole === 0; }).item.say,
-        wood: { x: sortBox.x + sortBox.w / 2, y: sortBox.bottom - 12 },
-        blocks: sortBlocks.slice(0, 2).map(function (b) { return { x: canvasLeft() + b.x, y: canvasTop() + b.y, say: b.item.say }; })
+        wood: { x: sortBox.x + sortBox.w / 2, y: sortBox.bottom - 12 }
       };
-      function canvasLeft() { return sortCanvasEl.getBoundingClientRect().left; }
-      function canvasTop() { return sortCanvasEl.getBoundingClientRect().top; }
     });
     await page.mouse.click(canvas.x + spots.hole.x, canvas.y + spots.hole.y);
     expect(await page.evaluate(function () { return [heard, played, sortBoard.misses]; })).toEqual([[spots.say], [], 0]);
     await page.mouse.click(canvas.x + spots.wood.x, canvas.y + spots.wood.y);
     expect(await page.evaluate(function () { return [heard.length, played, sortBoard.misses]; })).toEqual([1, ['playKnock'], 0]);
+  });
+
+  test('Sort: a thumb resting on a block does not stop her other hand', { tag: '@two-fingers' }, async ({ page, open, press, hasTouch }) => {
     if (!hasTouch) return;
-    await touchPastThumb(page, spots.blocks[0], spots.blocks[1]);
-    expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(spots.blocks[1].say);
+    await openSort(page, open, press, 1);
+    const blocks = await page.evaluate(function () {
+      const box = sortCanvasEl.getBoundingClientRect();
+      return sortBlocks.slice(0, 2).map(function (b) { return { x: box.left + b.x, y: box.top + b.y, say: b.item.say }; });
+    });
+    await touchPastThumb(page, blocks[0], blocks[1]);
+    expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(blocks[1].say);
   });
 
   test('Sort: tapping a block says its name, and a quiet spell lights the right hole', async ({ page, open, press, proof }) => {
@@ -395,7 +401,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return huntRound.scene; })).toBe('kitchen');
   });
 
-  test('Hunt: a thumb resting on the picture does not stop her other hand', async ({ page, open, press, hasTouch }) => {
+  test('Hunt: a thumb resting on the picture does not stop her other hand', { tag: '@two-fingers' }, async ({ page, open, press, hasTouch }) => {
     if (!hasTouch) return;
     await openHunt(page, open, press, 0);
     const answers = await huntAnswers(page);

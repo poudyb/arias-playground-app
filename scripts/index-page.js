@@ -183,7 +183,7 @@ function greetBlueFifteen() {
 }
 
 function offerHomeScreen() {
-  if (navigator.standalone !== false || !navigator.maxTouchPoints) return;
+  if (navigator.standalone !== false || !window.matchMedia('(pointer: coarse)').matches) return;
   const button = document.getElementById('add-app');
   const steps = document.getElementById('add-app-steps');
   button.hidden = false;
