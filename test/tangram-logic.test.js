@@ -40,7 +40,70 @@ test('every level has its pictures, and the later ones use all seven pieces', ()
       if (rung >= 2) assert.strictEqual(byKey[key].pieces.length, 7, key);
       else assert.ok(byKey[key].pieces.length < 7, key);
     });
-    level.figures.forEach((key) => assert.notStrictEqual(tan.pickTangram(rung, key, () => 0), key));
+  });
+});
+
+test('no picture comes back until she has seen them all, and no two of the same thing come close together', () => {
+  const kept = {};
+  const storage = { getItem: (key) => (key in kept ? kept[key] : null), setItem: (key, value) => { kept[key] = value; } };
+  const open = () => tan.createTangramBag({ storageKey: 'bag', storage, nameOf: (key) => byKey[key].name });
+  tan.TANGRAM_LEVELS.forEach((level, rung) => {
+    delete kept.bag;
+    let next = open();
+    let before = [];
+    for (let round = 0; round < 40; round++) {
+      const seen = level.figures.map((_, i) => {
+        if (i === 2) next = open();
+        return next(rung);
+      });
+      assert.deepStrictEqual(seen.slice().sort(), level.figures.slice().sort());
+      const names = before.concat(seen).map((key) => byKey[key].name);
+      names.forEach((name, i) => assert.ok(!names.slice(i + 1, i + 3).includes(name), name + ' came back too soon: ' + names));
+      before = seen;
+    }
+  });
+  const next = open();
+  const names = [];
+  for (let i = 0; i < 5000; i++) {
+    const name = byKey[next(Math.floor(Math.random() * tan.TANGRAM_LEVELS.length))].name;
+    assert.ok(!names.slice(-3).includes(name), name + ' came back too soon on another level: ' + names.slice(-3));
+    names.push(name);
+  }
+});
+
+test('a broken note of what she has seen just starts the bag again', () => {
+  ['{', 'null', '{"left":3}', '{"left":{"0":["gone"]},"recent":["fish"]}'].forEach((text) => {
+    const next = tan.createTangramBag({ storageKey: 'bag', storage: { getItem: () => text, setItem() {} }, nameOf: (key) => byKey[key].name });
+    assert.ok(tan.TANGRAM_LEVELS[0].figures.includes(next(0)));
+  });
+});
+
+test('every piece is dealt the wrong way round, and never more than a few taps from right', () => {
+  tan.TANGRAM_LEVELS.forEach((level) => level.figures.forEach((key) => {
+    const places = tan.figurePlaces(byKey[key]);
+    places.forEach((place) => {
+      for (let n = 0; n < 24; n++) {
+        const way = tan.dealtTurn(place.piece, places, () => n / 24);
+        const own = places.filter((other) => other.piece === place.piece);
+        assert.ok(!own.some((other) => tan.liesLike(way, other)), key + ': ' + place.piece + ' is dealt ready to go in');
+        if (level.outline === 'whole') continue;
+        const dropped = { piece: way.piece, turn: tan.squaredTo(way, place), flip: way.flip };
+        const taps = tan.turnsToFit(dropped, place, tan.turnStep(place.piece, level.outline));
+        assert.ok(taps >= 0 && taps <= 3, key + ': ' + place.piece + ' needs ' + taps + ' taps');
+      }
+    });
+  }));
+});
+
+test('the tray never holds the pieces in the order they go in', () => {
+  TANGRAM_FIGURES.forEach((figure) => {
+    const pieces = figure.pieces.map((row) => ({ piece: row[0] }));
+    const kinds = (list) => list.map((p) => p.piece).join('');
+    for (let n = 0; n < 50; n++) {
+      const order = tan.trayOrder(pieces);
+      assert.strictEqual(new Set(order).size, pieces.length);
+      assert.notStrictEqual(kinds(order), kinds(pieces), figure.key);
+    }
   });
 });
 
@@ -48,7 +111,7 @@ test('tapping alone reaches every way every piece can lie', () => {
   Object.keys(tan.TANS).forEach((kind) => {
     for (let turn = 0; turn < 8; turn++) {
       [false, true].forEach((flip) => {
-        const n = tan.turnsToFit({ piece: kind, turn: 0, flip: false }, { piece: kind, turn, flip, x: 0, y: 0 });
+        const n = tan.turnsToFit({ piece: kind, turn: 0, flip: false }, { piece: kind, turn, flip, x: 0, y: 0 }, tan.turnStep(kind, 'whole'));
         assert.ok(n >= 0 && n < 8, kind + ' never lies like ' + turn + ' ' + flip);
       });
     }
@@ -101,6 +164,15 @@ test('a few wrong tries are fine; a lot, or a hint, hold her where she is', () =
   assert.strictEqual(tan.tangramRoundOutcome(2, false), 'clean');
   assert.strictEqual(tan.tangramRoundOutcome(1, true), 'assisted');
   assert.strictEqual(tan.tangramRoundOutcome(3, false), 'missed');
+});
+
+test('nothing drawn on an unbuilt picture looks like another place for a piece', () => {
+  TANGRAM_FIGURES.forEach((figure) => {
+    (figure.details || []).forEach((part) => {
+      const row = figure.pieces[part.on];
+      if (row && !part.line) assert.strictEqual(part.fill === row[6], !!part.joins, figure.key + ' ' + part.d);
+    });
+  });
 });
 
 test('every picture can come alive: its act, its scene, its drawing and its joints all exist', () => {

@@ -11,10 +11,10 @@ const EPS = 1e-6;
 
 const TANS = {
   L: { name: 'big triangle', corners: [[0, 0], [2, 0], [0, 2]], states: 8 },
-  M: { name: 'middle triangle', corners: [[0, 0], [R2, 0], [0, R2]], states: 8 },
-  S: { name: 'small triangle', corners: [[0, 0], [1, 0], [0, 1]], states: 8 },
+  M: { name: 'triangle', corners: [[0, 0], [R2, 0], [0, R2]], states: 8 },
+  S: { name: 'little triangle', corners: [[0, 0], [1, 0], [0, 1]], states: 8 },
   Q: { name: 'square', corners: [[0, 0], [1, 0], [1, 1], [0, 1]], states: 2 },
-  P: { name: 'slanted one', corners: [[0, 0], [1, 0], [2, 1], [1, 1]], states: 4 }
+  P: { name: 'parallelogram', corners: [[0, 0], [1, 0], [2, 1], [1, 1]], states: 4 }
 };
 
 const TAN_SET = ['L', 'L', 'M', 'S', 'S', 'Q', 'P'];
@@ -88,15 +88,13 @@ function samePlace(a, b) {
 
 // ---- The puzzles ---------------------------------------------------------------------
 
-// What changes from one level to the next. `outline` is what the board shows:
-// each piece's place in its own color, plain places, or only the whole shape.
-// `turned` is how many pieces she has to turn before they fit.
+const SEVEN_PIECE_FIGURES = ['sailboat', 'bighouse', 'cat', 'swan', 'rabbit', 'dinosaur', 'dog', 'bigrocket'];
 const TANGRAM_LEVELS = [
-  { about: '3 or 4 pieces, with colored places', outline: 'color', turned: 0, figures: ['fish', 'boat', 'butterfly', 'duck', 'house'] },
-  { about: '5 or 6 pieces, with colored places', outline: 'color', turned: 0, figures: ['rocket', 'whale', 'tree', 'bird'] },
-  { about: 'all 7 pieces, with plain places', outline: 'plain', turned: 0, figures: ['fish7', 'sailboat', 'bighouse', 'cat', 'swan', 'rabbit', 'dinosaur', 'dog', 'bigrocket', 'bigbird'] },
-  { about: 'all 7 pieces, some to turn', outline: 'plain', turned: 3, figures: ['cat', 'dog', 'bigrocket', 'bigbird', 'swan', 'fish7', 'rabbit', 'sailboat', 'dinosaur', 'bighouse'] },
-  { about: 'all 7 pieces, only the whole shape to go by', outline: 'whole', turned: 7, figures: ['sailboat', 'cat', 'bigrocket', 'rabbit', 'fish7', 'swan', 'bighouse', 'dog', 'dinosaur', 'bigbird'] }
+  { about: '3 or 4 pieces, with the places in color', outline: 'color', figures: ['fish', 'fox', 'house', 'boat', 'truck', 'tree', 'butterfly'] },
+  { about: '5 or 6 pieces, with the places in color', outline: 'color', figures: ['duck', 'rocket', 'whale', 'train', 'robot'] },
+  { about: 'all 7 pieces, with the places in color', outline: 'color', figures: SEVEN_PIECE_FIGURES },
+  { about: 'all 7 pieces, with plain places', outline: 'plain', figures: SEVEN_PIECE_FIGURES },
+  { about: 'all 7 pieces, only the whole shape to go by', outline: 'whole', figures: SEVEN_PIECE_FIGURES }
 ];
 
 function figurePlaces(figure) {
@@ -117,20 +115,86 @@ function boxAround(shapes) {
   return { x: x, y: y, w: Math.max.apply(null, xs) - x, h: Math.max.apply(null, ys) - y };
 }
 
-function pickTangram(rung, lastKey, random) {
-  const roll = random || Math.random;
-  const keys = TANGRAM_LEVELS[rung].figures.filter(function(key) { return key !== lastKey; });
-  return keys[Math.min(keys.length - 1, Math.floor(roll() * keys.length))];
+function shuffledList(list, random) {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    const swap = out[i];
+    out[i] = out[j];
+    out[j] = swap;
+  }
+  return out;
 }
 
-// Tapping a piece turns it an eighth of the way round. The slanted one looks the
-// same after half a turn, so its every fourth tap turns it over instead; tapping
-// alone reaches every way each piece can lie.
-function turnedOnce(piece, taps) {
-  if (piece.piece === 'P' && taps % 4 === 3) {
+function createTangramBag(options) {
+  const { storageKey, storage, nameOf } = options;
+  const random = options.random || Math.random;
+  const state = { left: {}, recent: [] };
+  try {
+    const kept = JSON.parse(storage.getItem(storageKey));
+    if (kept && Array.isArray(kept.recent) && kept.left && typeof kept.left === 'object') {
+      state.left = kept.left;
+      state.recent = kept.recent.slice(-3);
+    }
+  } catch (_) {}
+
+  return function(rung) {
+    const all = TANGRAM_LEVELS[rung].figures;
+    const isFresh = function(key) { return state.recent.indexOf(nameOf(key)) < 0; };
+    let left = (Array.isArray(state.left[rung]) ? state.left[rung] : []).filter(function(key) { return all.indexOf(key) >= 0; });
+    if (!left.length) left = shuffledList(all, random);
+    const key = left.find(isFresh) || shuffledList(all, random).find(isFresh);
+    state.left[rung] = left.filter(function(other) { return other !== key; });
+    state.recent = state.recent.concat(nameOf(key)).slice(-3);
+    try {
+      storage.setItem(storageKey, JSON.stringify(state));
+    } catch (_) {}
+    return key;
+  };
+}
+
+function dealtTurn(kind, places, random) {
+  const roll = random || Math.random;
+  const wrong = [];
+  for (let turn = 0; turn < 8; turn++) {
+    (kind === 'P' ? [false, true] : [false]).forEach(function(flip) {
+      const way = { piece: kind, turn: turn, flip: flip };
+      if (!places.some(function(place) { return liesLike(way, place); })) wrong.push(way);
+    });
+  }
+  const aFewTapsOff = wrong.filter(function(way) {
+    return places.some(function(place) { return place.piece === kind && (way.turn - place.turn) % QUARTER_TURN === 0; });
+  });
+  const ways = aFewTapsOff.length ? aFewTapsOff : wrong;
+  return ways[Math.min(ways.length - 1, Math.floor(roll() * ways.length))];
+}
+
+function trayOrder(pieces, random) {
+  const roll = random || Math.random;
+  let order = shuffledList(pieces, roll);
+  if (order.every(function(p, i) { return p.piece === pieces[i].piece; })) order = order.slice(1).concat(order[0]);
+  return order;
+}
+
+const QUARTER_TURN = 2;
+const EIGHTH_TURN = 1;
+
+function turnStep(kind, outline) {
+  return outline === 'whole' || kind === 'Q' ? EIGHTH_TURN : QUARTER_TURN;
+}
+
+function turnedOnce(piece, taps, step) {
+  const round = 4 / step;
+  if (piece.piece === 'P' && taps % round === round - 1) {
     return { piece: piece.piece, turn: piece.turn, flip: !piece.flip };
   }
-  return { piece: piece.piece, turn: piece.turn + 1, flip: piece.flip };
+  return { piece: piece.piece, turn: piece.turn + step, flip: piece.flip };
+}
+
+function squaredTo(piece, place) {
+  const off = (((piece.turn - place.turn) % 8) + 8) % 8;
+  if (off % 2 === 0) return piece.turn;
+  return piece.turn + (off === 1 ? -1 : 1);
 }
 
 // Do these lie the same way, wherever they are? A square turned a quarter does.
@@ -144,12 +208,12 @@ function liesLike(a, b) {
   return samePlace(at(a), at(b));
 }
 
-function turnsToFit(piece, place) {
+function turnsToFit(piece, place, step) {
   let now = { piece: piece.piece, turn: piece.turn, flip: piece.flip };
   let taps = piece.taps || 0;
   for (let n = 0; n < 9; n++) {
     if (liesLike(now, place)) return n;
-    now = turnedOnce(now, taps);
+    now = turnedOnce(now, taps, step);
     taps += 1;
   }
   return -1;
@@ -245,8 +309,12 @@ if (typeof module !== 'undefined' && module.exports) {
     boxAround,
     areaOf,
     overlapArea,
-    pickTangram,
+    createTangramBag,
+    dealtTurn,
+    trayOrder,
+    turnStep,
     turnedOnce,
+    squaredTo,
     liesLike,
     turnsToFit,
     placeMiddle,

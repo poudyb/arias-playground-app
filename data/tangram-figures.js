@@ -48,16 +48,18 @@ const TANGRAM_FIGURES = [
   },
   {
     key: 'duck', name: 'duck', act: 'sail', place: 'water', faces: -1, sound: 'duck', sink: -0.02,
-    pieces: [['L', 1, 0, TR, 0, 0, '#ffd54f'], ['L', 5, 0, 2 * TR, TR, 0, '#ffd54f'], ['Q', 0, 0, TR, -1, 0, '#ffd54f'], ['S', 2, 0, TR, -1, 0, '#ff9800']],
+    pieces: [['Q', 0, 0, 0, -1, 0, '#ffd54f'], ['S', 4, 0, 0, 0, 0, '#ff9800'], ['M', 0, 0, 0, 0, 0, '#ffd54f'],
+      ['L', 1, 0, TR, 0, 0, '#ffca28'], ['L', 5, 0, 2 * TR, TR, 0, '#ffca28'], ['S', 4, 0, 3 * TR, 0, 0, '#ffb300']],
     bones: [
-      { at: [2, 0.3], on: ['wing'], swing: 13, hz: 1.3 },
-      { at: [1.9, 0], on: [2, 3], swing: 7, hz: 0.7 }
+      { at: [1.4, 0.4], on: ['wing'], swing: 11, hz: 1.3 },
+      { at: [0.5, 0], on: [0, 1], swing: 7, hz: 0.7 },
+      { at: [3.4, 0.2], on: [5], swing: 10, hz: 1.4 }
     ],
-    eyes: [{ at: [1.82, -0.6], r: 0.18, on: 2 }],
+    eyes: [{ at: [0.4, -0.62], r: 0.19, on: 0 }],
     details: [
-      { d: 'M1.85 .3 C2.1 1.1 3 1.15 3.35 .32 C2.9 .5 2.3 .1 1.85 .3 Z', fill: '#ffb300', line: T_INK, w: 0.8, on: 'wing' },
-      { d: 'O2.12 -.28 .14 .1', fill: '#ff8a80', on: 2 },
-      { d: 'M1.38 -.62 L.98 -.68', line: '#e65100', w: 0.9, on: 3 }
+      { d: 'M1.3 .28 C1.6 1.2 2.8 1.25 3.4 .3 C2.8 .52 2 .06 1.3 .28 Z', fill: '#ffb300', line: T_INK, w: 0.8, on: 'wing' },
+      { d: 'O.62 -.26 .15 .1', fill: '#ff8a80', on: 0 },
+      { d: 'M-.86 -.06 L-.1 -.3', line: '#e65100', w: 0.8, on: 1 }
     ]
   },
   {
@@ -69,6 +71,82 @@ const TANGRAM_FIGURES = [
       { d: 'O.13 2.55 .04 .04', fill: '#ffd54f' },
       { d: 'M-.8 1.35 L-.34 1.35 L-.34 1.81 L-.8 1.81 Z M.34 1.35 L.8 1.35 L.8 1.81 L.34 1.81 Z', fill: '#90caf9', lit: '#fff176', line: T_INK, w: 0.9 },
       { d: 'M-.57 1.35 L-.57 1.81 M-.8 1.58 L-.34 1.58 M.57 1.35 L.57 1.81 M.34 1.58 L.8 1.58', line: T_INK, w: 0.6 }
+    ]
+  },
+  {
+    key: 'fox', name: 'fox', act: 'hop', place: 'meadow', faces: 1, sound: 'yip',
+    pieces: [['S', 1, 0, -TH, -TH, 0, '#f4702a'], ['S', 1, 0, TH, -TH, 0, '#f4702a'], ['L', 5, 0, 0, TR, 0, '#ff8a3d']],
+    bones: [{ at: [-0.7, 0], on: [0], swing: 9, hz: 1.1 }, { at: [0.7, 0], on: [1], swing: -9, hz: 1.1 }],
+    eyes: [{ at: [-0.44, 0.42], r: 0.19, on: 2 }, { at: [0.44, 0.42], r: 0.19, on: 2 }],
+    details: [
+      { d: 'M-.71 -.5 L-.38 -.13 L-1.04 -.13 Z M.71 -.5 L1.04 -.13 L.38 -.13 Z', fill: '#5d4037', on: 0 },
+      { d: 'M-1.36 .05 C-.9 .1 -.72 .72 -.3 .78 C-.1 .8 0 .7 0 .7 L0 1.4 Z M1.36 .05 C.9 .1 .72 .72 .3 .78 C.1 .8 0 .7 0 .7 L0 1.4 Z', fill: '#fff3e0', on: 2 },
+      { d: 'O0 1.16 .2 .15', fill: '#37474f', on: 2 }
+    ]
+  },
+  {
+    key: 'truck', name: 'truck', act: 'drive', place: 'road', faces: 1, sound: 'horn',
+    pieces: [['L', 0, 0, -2, 0, 0, '#ffca28'], ['L', 4, 0, 0, 2, 0, '#ffca28'], ['Q', 0, 0, 0, 1, 0, '#ef5350'], ['S', 6, 0, 1, 2, 0, '#e53935']],
+    bones: [{ kind: 'spin', at: [-1.35, 2.05], on: ['back'], swing: 1, hz: 0.6 }, { kind: 'spin', at: [0.95, 2.05], on: ['front'], swing: 1, hz: 0.6 }],
+    eyes: [{ at: [0.34, 1.32], r: 0.17 }, { at: [0.72, 1.32], r: 0.17 }],
+    details: [
+      { d: 'M-1.7 .6 L-.3 .6 M-1.7 1 L-.3 1', line: '#f9a825', w: 2.2 },
+      { d: 'M.36 1.58 Q.52 1.7 .68 1.58', line: T_INK, w: 1 },
+      { d: 'O-1.35 2.05 .46 .46', fill: '#37474f', on: 'back' },
+      { d: 'O-1.35 2.05 .2 .2', fill: '#eceff1', on: 'back' },
+      { d: 'M-1.35 1.72 L-1.35 2.38 M-1.68 2.05 L-1.02 2.05', line: '#90a4ae', w: 1, on: 'back' },
+      { d: 'O.95 2.05 .46 .46', fill: '#37474f', on: 'front' },
+      { d: 'O.95 2.05 .2 .2', fill: '#eceff1', on: 'front' },
+      { d: 'M.95 1.72 L.95 2.38 M.62 2.05 L1.28 2.05', line: '#90a4ae', w: 1, on: 'front' }
+    ]
+  },
+  {
+    key: 'train', name: 'train', act: 'drive', place: 'road', faces: 1, sound: 'toot',
+    pieces: [['L', 0, 0, -2, 0, 0, '#ef5350'], ['L', 4, 0, 0, 2, 0, '#ef5350'], ['Q', 0, 0, 0, 1, 0, '#42a5f5'],
+      ['S', 0, 0, 1, 1, 0, '#1e88e5'], ['S', 4, 0, 2, 2, 0, '#1e88e5'], ['M', 5, 0, 1.2, 1, 0, '#ffca28']],
+    bones: [
+      { kind: 'spin', at: [-1.2, 2.05], on: ['big'], swing: 1, hz: 0.5 },
+      { kind: 'spin', at: [0.35, 2.2], on: ['mid'], swing: 1, hz: 0.8 },
+      { kind: 'spin', at: [1.35, 2.2], on: ['small'], swing: 1, hz: 0.8 },
+      { kind: 'puff', at: [1.2, 1], on: [5], swing: 0.06, hz: 2 }
+    ],
+    eyes: [{ at: [-1.32, 0.72], r: 0.2 }, { at: [-0.72, 0.72], r: 0.2 }],
+    details: [
+      { d: 'M-2.2 -.22 L.2 -.22 L.2 .06 L-2.2 .06 Z', fill: '#37474f' },
+      { d: 'M-1.2 1.1 Q-1.02 1.26 -.84 1.1', line: T_INK, w: 1.1 },
+      { d: 'M2 1.5 L2.5 2.1 L2 2.1 Z', fill: '#37474f' },
+      { d: 'O-1.2 2.05 .55 .55', fill: '#37474f', on: 'big' },
+      { d: 'O-1.2 2.05 .22 .22', fill: '#ffca28', on: 'big' },
+      { d: 'M-1.2 1.62 L-1.2 2.48 M-1.63 2.05 L-.77 2.05', line: '#90a4ae', w: 0.9, on: 'big' },
+      { d: 'O.35 2.2 .4 .4', fill: '#37474f', on: 'mid' },
+      { d: 'O.35 2.2 .16 .16', fill: '#ffca28', on: 'mid' },
+      { d: 'M.35 1.9 L.35 2.5 M.05 2.2 L.65 2.2', line: '#90a4ae', w: 0.9, on: 'mid' },
+      { d: 'O1.35 2.2 .4 .4', fill: '#37474f', on: 'small' },
+      { d: 'O1.35 2.2 .16 .16', fill: '#ffca28', on: 'small' },
+      { d: 'M1.35 1.9 L1.35 2.5 M1.05 2.2 L1.65 2.2', line: '#90a4ae', w: 0.9, on: 'small' }
+    ]
+  },
+  {
+    key: 'robot', name: 'robot', act: 'dance', place: 'meadow', faces: 1, sound: 'squeak',
+    pieces: [['Q', 0, 0, -0.5, -1, 0, '#4dd0e1'], ['L', 0, 0, -1, 0, 0, '#78909c'], ['L', 4, 0, 1, 2, 0, '#78909c'], ['S', 1, 0, -TH, 2, 0, '#ff8a65'], ['S', 1, 0, TH, 2, 0, '#ff8a65']],
+    bones: [
+      { at: [-1, 0.4], on: ['left'], swing: 24, hz: 0.9 },
+      { at: [1, 0.4], on: ['right'], swing: 24, hz: 0.9 },
+      { at: [0, 0], on: [0, 'top'], swing: 7, hz: 0.9 }
+    ],
+    eyes: [{ at: [-0.21, -0.6], r: 0.17, on: 0 }, { at: [0.21, -0.6], r: 0.17, on: 0 }],
+    details: [
+      { d: 'M0 -1 L0 -1.35', line: T_INK, w: 1.4, on: 'top' },
+      { d: 'O0 -1.45 .14 .14', fill: '#ef5350', line: T_INK, w: 0.7, on: 'top' },
+      { d: 'M-.2 -.26 L.2 -.26', line: T_INK, w: 1.3, on: 0 },
+      { d: 'M-1 .4 Q-1.55 .5 -1.55 1.1', line: '#546e7a', w: 3.4, on: 'left' },
+      { d: 'O-1.55 1.2 .2 .2', fill: '#ff8a65', line: T_INK, w: 0.7, on: 'left' },
+      { d: 'M1 .4 Q1.55 .5 1.55 1.1', line: '#546e7a', w: 3.4, on: 'right' },
+      { d: 'O1.55 1.2 .2 .2', fill: '#ff8a65', line: T_INK, w: 0.7, on: 'right' },
+      { d: 'M-.6 .4 L.6 .4 L.6 1.5 L-.6 1.5 Z', fill: '#cfd8dc', line: T_INK, w: 0.8 },
+      { d: 'O-.3 .75 .15 .15', fill: '#ef5350' },
+      { d: 'O.3 .75 .15 .15', fill: '#ffca28' },
+      { d: 'M-.35 1.2 L.35 1.2', line: '#66bb6a', w: 2.4 }
     ]
   },
   {
@@ -99,51 +177,20 @@ const TANGRAM_FIGURES = [
   },
   {
     key: 'tree', name: 'tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle',
-    pieces: [['M', 1, 0, 0, 0, 0, '#66bb6a'], ['L', 1, 0, 0, 1, 0, '#43a047'], ['L', 1, 0, 0, 1 + TR, 0, '#2e8b3a'],
-      ['S', 2, 0, -0.5, 1 + 2 * TR, 0, '#d84315'], ['Q', 0, 0, -0.5, 1 + 2 * TR, 0, '#d84315'], ['S', 0, 0, 0.5, 1 + 2 * TR, 0, '#d84315']],
-    bones: [{ at: [0, 3.83], on: [0, 1, 2, 'star'], dir: [0, -1], reach: 3.6, swing: 7, hz: 0.45 }, { kind: 'puff', at: [0, 0], on: ['star'], swing: 0.12, hz: 1.2 }],
-    eyes: [{ at: [-0.32, 3.18], r: 0.16, on: 2 }, { at: [0.32, 3.18], r: 0.16, on: 2 }],
+    pieces: [['S', 1, 0, 0, 0, 0, '#81c784'], ['M', 1, 0, 0, TH, 0, '#4caf50'], ['L', 1, 0, 0, TH + 1, 0, '#2e8b3a'], ['Q', 0, 0, -0.5, TH + 1 + TR, 0, '#8d5524']],
+    bones: [{ at: [0, 3.12], on: [0, 1, 2, 'angel'], dir: [0, -1], reach: 3.1, swing: 7, hz: 0.45 }],
+    eyes: [{ at: [-0.32, 2.42], r: 0.17, on: 2 }, { at: [0.32, 2.42], r: 0.17, on: 2 }],
     details: [
-      { d: 'M0 -.5 L.13 -.14 L.52 -.12 L.21 .12 L.32 .49 L0 .27 L-.32 .49 L-.21 .12 L-.52 -.12 L-.13 -.14 Z', fill: '#ffecb3', lit: '#ffeb3b', line: T_INK, w: 0.8, on: 'star' },
-      { d: 'M-.18 3.44 Q0 3.6 .18 3.44', line: T_INK, w: 1.1, on: 2 },
-      { d: 'M-.62 .92 Q0 1.12 .62 .92 M-1.02 2.28 Q0 2.62 1.02 2.28', line: '#fff59d', w: 0.9, on: 1 },
-      { d: 'O-.42 .8 .11 .11 O.95 2.1 .11 .11 O-1.05 3.62 .11 .11', fill: '#90a4ae', lit: '#ff5252', blinks: 0, on: 1 },
-      { d: 'O.4 .72 .11 .11 O-.8 2.16 .11 .11 O1.05 3.62 .11 .11', fill: '#90a4ae', lit: '#ffeb3b', blinks: 1.4, on: 1 },
-      { d: 'O-.18 1.75 .11 .11 O.32 2.2 .11 .11 O-.55 2.98 .11 .11', fill: '#90a4ae', lit: '#40c4ff', blinks: 2.8, on: 1 },
-      { d: 'O.05 .5 .11 .11 O.3 1.72 .11 .11 O.58 3 .11 .11', fill: '#90a4ae', lit: '#e040fb', blinks: 4.2, on: 1 }
-    ]
-  },
-  {
-    key: 'bird', name: 'bird', act: 'fly', place: 'sky', faces: 1, sound: 'tweet', size: 1.15,
-    pieces: [['L', 5, 0, TR, TR, 0, '#42a5f5'], ['L', 4, 0, 2, 0, 0, '#1e78c8'], ['Q', 0, 3, 2 * TR, 0, 0, '#42a5f5'], ['S', 0, 0, 2 * TR + 1, -1, 0, '#ffb300'],
-      ['P', 3, 0, 0, 0, 0, '#1565c0'], ['M', 4, 0, 0, 0, 0, '#64b5f6']],
-    bones: [
-      { kind: 'flap', at: [1, 0], axis: [0, 1], on: [1, 5], fold: 1.35, hz: 1.05 },
-      { at: [0, 0], on: [4], swing: 8, hz: 1 },
-      { at: [2.7, 0], on: [2, 3], swing: 4, hz: 0.6 }
-    ],
-    eyes: [{ at: [3.38, -0.6], r: 0.19, on: 2 }],
-    details: [
-      { d: 'M.7 .3 Q1.4 1.1 2.1 .3 Q1.4 .55 .7 .3 Z', fill: '#e3f2fd', on: 0 },
-      { d: 'O3.18 -.24 .14 .09', fill: '#ff8a80', on: 2 },
-      { d: 'M3.86 -.62 L4.42 -.62', line: '#e65100', w: 0.9, on: 3 }
-    ]
-  },
-  {
-    key: 'fish7', name: 'fish', act: 'swim', place: 'sea', faces: 1, sound: 'splash', size: 1.15,
-    pieces: [['L', 7, 0, -TR, 0, 0, '#26c6da'], ['L', 3, 0, TR, 0, 0, '#26c6da'], ['P', 3, 0, 0, -TR, 0, '#ffb300'], ['S', 1, 0, -TH, TH, 0, '#ffb300'],
-      ['S', 5, 0, -TR, TR, 0, '#ffb300'], ['Q', 1, 1, -TR, 0, 0, '#26c6da'], ['M', 3, 0, -2 * TR, 0, 0, '#ffb300']],
-    bones: [
-      { at: [-2 * TR, 0], on: [6], swing: 22, hz: 1.2, phase: -0.9 },
-      { at: [-TR, 0], on: [5, 6], swing: 14, hz: 1.2 },
-      { at: [0, -TR], on: [2], swing: 5, hz: 1.2 },
-      { at: [0, TR], on: [3, 4], swing: -5, hz: 1.2 }
-    ],
-    eyes: [{ at: [0.72, -0.28], r: 0.2, on: 1 }],
-    details: [
-      { d: 'M.2 -.75 Q-.15 0 .2 .75', line: '#00838f', w: 1.2, on: 1 },
-      { d: 'M-.2 -.8 Q-.55 0 -.2 .8 M-.72 -.4 Q-.9 0 -.72 .4', line: '#e0f7fa', w: 2.6, on: 0 },
-      { d: 'M1.12 .22 Q.9 .42 .66 .3', line: T_INK, w: 1.1, on: 1 }
+      { d: 'M-.32 .69 L.32 .69 L.32 1.03 L-.32 1.03 Z', fill: '#4caf50', on: 1, joins: true },
+      { d: 'M-.5 1.69 L.5 1.69 L.5 2.21 L-.5 2.21 Z', fill: '#2e8b3a', on: 2, joins: true },
+      { d: 'M-.18 2.68 Q0 2.84 .18 2.68', line: T_INK, w: 1.1, on: 2 },
+      { d: 'O-.55 1.48 .11 .11 O.86 2.8 .11 .11 O.05 .5 .1 .1', fill: '#ff8a80', lit: '#ff5252', blinks: 0, on: 2 },
+      { d: 'O.52 1.5 .11 .11 O-.86 2.8 .11 .11', fill: '#ffe082', lit: '#ffeb3b', blinks: 1.4, on: 2 },
+      { d: 'O-.05 1.28 .11 .11 O0 2.98 .11 .11', fill: '#90caf9', lit: '#40c4ff', blinks: 2.8, on: 2 },
+      { d: 'M-.06 -.5 C-.3 -.86 -.66 -.72 -.56 -.36 C-.48 -.16 -.22 -.2 -.06 -.34 Z M.06 -.5 C.3 -.86 .66 -.72 .56 -.36 C.48 -.16 .22 -.2 .06 -.34 Z', fill: '#e3f2fd', line: T_INK, w: 0.6, on: 'angel' },
+      { d: 'M0 -.62 L.27 .06 Q0 .14 -.27 .06 Z', fill: '#ffffff', line: T_INK, w: 0.6, on: 'angel' },
+      { d: 'O0 -.66 .15 .15', fill: '#ffd9b3', line: T_INK, w: 0.6, on: 'angel' },
+      { d: 'O0 -.92 .17 .05', line: '#ffb300', w: 0.9, on: 'angel' }
     ]
   },
   {
@@ -229,23 +276,6 @@ const TANGRAM_FIGURES = [
       { d: 'O.16 -.34 .14 .09', fill: '#ff8a80', on: 4 },
       { d: 'M1.25 1.92 Q1.05 .95 2.05 .92 Q2.6 1 2.55 1.5', line: '#8d6e63', w: 1.1, on: 1 },
       { d: 'M.05 1.96 Q.1 1.66 .5 1.7 Q.72 1.75 .7 1.96', line: '#8d6e63', w: 1, on: 0 }
-    ]
-  },
-  {
-    key: 'bigbird', name: 'bird', act: 'fly', place: 'sky', faces: 1, sound: 'tweet', size: 1.2,
-    pieces: [['L', 5, 0, TR, TR, 0, '#ff7043'], ['L', 4, 0, 2, 0, 0, '#26a69a'], ['Q', 0, 3, 2 * TR, 0, 0, '#ff7043'], ['S', 0, 0, 2 * TR + 1, -1, 0, '#ffca28'],
-      ['P', 3, 0, 0, 0, 0, '#42a5f5'], ['M', 4, 0, 0, 0, 0, '#66bb6a'], ['S', 3, 0, -TR, 0, 0, '#5c6bc0']],
-    bones: [
-      { kind: 'flap', at: [1, 0], axis: [0, 1], on: [1, 5], fold: 1.35, hz: 1.05 },
-      { at: [-TR, 0.2], on: [6], swing: 10, hz: 1, phase: -0.6 },
-      { at: [0, 0], on: [4, 6], swing: 8, hz: 1 },
-      { at: [2.7, 0], on: [2, 3], swing: 4, hz: 0.6 }
-    ],
-    eyes: [{ at: [3.38, -0.6], r: 0.19, on: 2 }],
-    details: [
-      { d: 'M.7 .3 Q1.4 1.1 2.1 .3 Q1.4 .55 .7 .3 Z', fill: '#ffe0b2', on: 0 },
-      { d: 'O3.18 -.24 .14 .09', fill: '#ffccbc', on: 2 },
-      { d: 'M3.86 -.62 L4.42 -.62', line: '#e65100', w: 0.9, on: 3 }
     ]
   },
   {
