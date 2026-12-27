@@ -14,12 +14,16 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, safari]
+        include:
+          - browser: chrome
+            machine: ubuntu-latest
+          - browser: safari
+            machine: macos-latest
     steps:
       - uses: actions/checkout@v7
       - run: npm run check -- --project=${{ matrix.browser }}
