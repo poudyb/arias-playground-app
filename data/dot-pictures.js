@@ -50,7 +50,7 @@ const DOT_PICTURES = [
     ]
   },
   {
-    key: 'balloon', name: 'balloon', act: 'float', place: 'sky', faces: 1, sound: 'whoosh', size: 1.25, color: '#ef5350',
+    key: 'balloon', name: 'hot air balloon', act: 'float', place: 'sky', faces: 1, sound: 'whoosh', size: 1.25, color: '#ef5350',
     line: 'M50 4 C78 4 90 24 86 42 C82 56 66 66 60 74 L60 94 L40 94 L40 74 C34 66 18 56 14 42 C10 24 22 4 50 4 Z',
     eyes: [{ at: [42, 34], r: 4.4 }, { at: [58, 34], r: 4.4 }],
     details: [
@@ -286,7 +286,7 @@ const DOT_PICTURES = [
     ]
   },
   {
-    key: 'tree', name: 'tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle', color: '#43a047',
+    key: 'tree', name: 'Christmas tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle', color: '#43a047',
     line: 'M50 6 L70 32 L62 32 L81 58 L71 58 L92 85 L58 85 L58 96 L42 96 L42 85 L8 85 L29 58 L19 58 L38 32 L30 32 Z',
     bones: [{ at: [50, 90], dir: [0, -1], reach: 84, swing: 7, hz: 0.45 }],
     eyes: [{ at: [42, 66], r: 4 }, { at: [58, 66], r: 4 }],

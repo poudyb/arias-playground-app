@@ -176,7 +176,7 @@ const TANGRAM_FIGURES = [
     ]
   },
   {
-    key: 'tree', name: 'tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle',
+    key: 'tree', name: 'Christmas tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle',
     pieces: [['S', 1, 0, 0, 0, 0, '#81c784'], ['M', 1, 0, 0, TH, 0, '#4caf50'], ['L', 1, 0, 0, TH + 1, 0, '#2e8b3a'], ['Q', 0, 0, -0.5, TH + 1 + TR, 0, '#8d5524']],
     bones: [{ at: [0, 3.12], on: [0, 1, 2, 'angel'], dir: [0, -1], reach: 3.1, swing: 7, hz: 0.45 }],
     eyes: [{ at: [-0.32, 2.42], r: 0.17, on: 2 }, { at: [0.32, 2.42], r: 0.17, on: 2 }],
