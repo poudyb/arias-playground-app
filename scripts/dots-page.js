@@ -3,17 +3,19 @@ const nameEl = document.getElementById('picture-name');
 
 const DOTS_SESSION_KEY = 'ariaDotsSession';
 
-// How near her finger has to come to the next dot, and how near a tap has to be
-// to a dot to mean it.
-const DRAW_REACH_PX = 34;
-const TAP_REACH_PX = 46;
+const DOT_SHARE = 0.46;
+const BIGGEST_DOT = 8.5;
+const TAP_REACH = 1.3;
+const SMALLEST_REACH_PX = 40;
 const TAP_SLACK_PX = 10;
+const BOARD_EDGE_PX = 14;
 const CURTAIN_SECONDS = 0.7;
 // Once the last dot is reached: the line runs home, then the color floods in.
 const HOME_SECONDS = 0.45;
 const FLOOD_SECONDS = 0.95;
 const FLOOD_REST_SECONDS = 0.25;
 
+const FIFTEEN_BLUE = '#1e88e5';
 const LINE_COLORS = ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#26c6da', '#42a5f5', '#7e57c2', '#ec407a'];
 
 let mode = 'numbers';
@@ -22,7 +24,7 @@ let view = { u: 6, x: 0, y: 0 };
 let finger = null;
 let sparks = [];
 let curtain = 0;
-let recent = [];
+const seen = { numbers: [], letters: [] };
 let roundSerial = 0;
 let introTimer = null;
 
@@ -74,7 +76,7 @@ setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 const alive = createComeAlive(audio);
 
 const hint = createHintNudge({
-  idleMs: 9000,
+  idleMs: 12000,
   voiceOnMiss: true,
   onFlash: showHint,
   isActive: function() {
@@ -100,24 +102,17 @@ function toPx(p) {
 
 function layout(w, h) {
   if (!picture) return;
-  // Fewer dots leave room for bigger ones.
-  const roomy = Math.max(0, Math.min(1, (20 - picture.dots.length) / 13));
-  const r = Math.max(8, Math.min(22, Math.min(w, h) * (0.015 + roomy * 0.011)));
-  picture.r = r;
-  picture.letter = Math.max(17, Math.min(58, Math.min(w, h) * (0.042 + roomy * 0.028)));
   const xs = picture.points.map(function(p) { return p[0]; });
   const ys = picture.points.map(function(p) { return p[1]; });
   const left = Math.min.apply(null, xs);
   const top = Math.min.apply(null, ys);
   const wide = Math.max.apply(null, xs) - left;
   const tall = Math.max.apply(null, ys) - top;
-  // Room all round for the labels, which sit outside the picture.
-  const half = mode === 'letters' ? 0.88 : picture.dots.length > 9 ? 0.72 : 0.5;
-  const across = r * 1.3 + picture.letter * half;
-  const u = Math.min((w - (across + picture.letter) * 2) / wide, (h - (r + picture.letter * 1.4) * 2) / tall);
+  const r = Math.min(BIGGEST_DOT, closestDots(picture.points, picture.dots) * DOT_SHARE);
+  const u = Math.min((w - BOARD_EDGE_PX * 2) / (wide + r * 2), (h - BOARD_EDGE_PX * 2) / (tall + r * 2));
   view = { u: u, x: w / 2 - (left + wide / 2) * u, y: h / 2 - (top + tall / 2) * u };
+  picture.r = r * u;
   picture.box = { x: left, y: top, w: wide, h: tall };
-  picture.labels = placeLabels(picture.points, picture.dots, (r + picture.letter * 0.62) / u, across / u);
 }
 
 // ---- Sounds and sparkles --------------------------------------------------------------
@@ -128,7 +123,7 @@ function sparkle(at, n, color, reach) {
     const speed = reach * (0.5 + Math.random());
     sparks.push({
       x: at[0], y: at[1], vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, age: 0,
-      r: picture.r * (0.35 + Math.random() * 0.5), color: i % 3 ? color : '#ffffff'
+      r: 5 + Math.random() * 7, color: i % 3 ? color : '#ffffff'
     });
   }
 }
@@ -138,6 +133,14 @@ function lineColor(i) {
   return colors[i % colors.length];
 }
 
+function isFifteen(i) {
+  return mode === 'numbers' && i === 14;
+}
+
+function dotColor(i) {
+  return isFifteen(i) ? FIFTEEN_BLUE : lineColor(i);
+}
+
 // ---- Drawing ------------------------------------------------------------------------------
 
 function drawPaper(ctx, w, h) {
@@ -145,11 +148,6 @@ function drawPaper(ctx, w, h) {
   const night = nightQuery.matches;
   ctx.fillStyle = night ? '#241f3a' : '#d1c4e9';
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = night ? 'rgba(255, 255, 255, 0.05)' : 'rgba(255, 255, 255, 0.5)';
-  const gap = 34;
-  for (let y = gap / 2; y < h; y += gap) {
-    for (let x = gap / 2; x < w; x += gap) ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
-  }
 }
 
 // One stretch of the line. It is pulled straight between its dots, then let go:
@@ -233,12 +231,11 @@ function drawPull(ctx) {
   strokeLine(ctx, points, lineColor(picture.at - 1), lineWidth());
   ctx.fillStyle = lineColor(picture.at - 1);
   ctx.beginPath();
-  ctx.arc(to[0], to[1], picture.r * 0.9, 0, Math.PI * 2);
+  ctx.arc(to[0], to[1], lineWidth() * 0.9, 0, Math.PI * 2);
   ctx.fill();
 }
 
 function drawDots(ctx) {
-  const night = nightQuery.matches;
   const gone = picture.stage === 'flood' || picture.stage === 'wake' ? aliveEase(picture.clock / 0.4) : 0;
   if (gone >= 1) return;
   picture.dots.forEach(function(d, i) {
@@ -246,67 +243,41 @@ function drawDots(ctx) {
     const grow = alivePop((picture.age - 0.12 - i * 0.045) / 0.4) * (1 - gone);
     if (grow <= 0) return;
     const at = toPx(picture.points[d]);
-    const done = i < picture.at;
-    const x = at[0] + Math.sin(dot.shake * 24) * dot.shake * 9;
-    const r = picture.r * grow * (1 + dot.pop * 0.7);
-    if (dot.glow > 0.01) {
-      const beat = 0.5 + 0.5 * Math.sin(picture.age * 5.2);
-      ctx.fillStyle = 'rgba(255, 193, 7, ' + dot.glow * 0.38 + ')';
-      ctx.beginPath();
-      ctx.arc(x, at[1], r * (2 + beat * 0.7), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 235, 59, ' + dot.glow * 0.8 + ')';
-      ctx.beginPath();
-      ctx.arc(x, at[1], r * (1.5 + beat * 0.25), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = done ? lineColor(i) : night ? '#ede7f6' : '#4527a0';
-    ctx.strokeStyle = done ? '#ffffff' : night ? '#4a4170' : '#ffffff';
-    ctx.lineWidth = r * 0.36;
-    ctx.beginPath();
-    ctx.arc(x, at[1], r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
-    ctx.beginPath();
-    ctx.arc(x - r * 0.3, at[1] - r * 0.34, r * 0.24, 0, Math.PI * 2);
-    ctx.fill();
-    drawLabel(ctx, i, dot, grow, done);
+    drawDot(ctx, i, at[0] + Math.sin(dot.shake * 24) * dot.shake * 9, at[1], picture.r * grow * (1 + dot.pop * 0.25));
   });
 }
 
-function drawLabel(ctx, i, dot, grow, done) {
-  const at = toPx(picture.labels[i]);
-  const size = picture.letter * grow * (1 + dot.pop * 0.9);
+function drawDot(ctx, i, x, y, r) {
+  const done = i < picture.at;
+  const glow = picture.marks[i].glow;
+  if (glow > 0.01) {
+    const beat = 0.5 + 0.5 * Math.sin(picture.age * 3.6);
+    ctx.fillStyle = 'rgba(255, 193, 7, ' + glow * 0.85 + ')';
+    ctx.beginPath();
+    ctx.arc(x, y, r * (1.1 + beat * 0.14), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const edge = r * 0.12;
+  const filled = done || isFifteen(i);
+  ctx.fillStyle = filled ? dotColor(i) : '#ffffff';
+  ctx.strokeStyle = filled ? '#ffffff' : '#4527a0';
+  ctx.lineWidth = edge;
+  ctx.beginPath();
+  ctx.arc(x, y, r - edge / 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   const label = dotLabel(mode, i);
-  const night = nightQuery.matches;
-  const x = at[0] + Math.sin(dot.shake * 24) * dot.shake * 9;
-  ctx.textBaseline = 'middle';
+  ctx.font = '700 ' + r * (label.length > 1 ? 1.08 : 1.3) + 'px ' + letterFont;
   ctx.textAlign = 'center';
-  ctx.lineJoin = 'round';
-  ctx.font = '700 ' + size + 'px ' + letterFont;
-  ctx.globalAlpha = done ? 0.42 + dot.pop * 0.58 : 1;
-  const ink = done ? (night ? '#b39ddb' : '#4527a0') : (night ? '#ffffff' : '#263238');
-  function write(text, tx, alpha) {
-    const base = ctx.globalAlpha;
-    ctx.strokeStyle = SEASON.table ? SEASON.tableColor() : night ? '#241f3a' : '#d1c4e9';
-    ctx.lineWidth = size * 0.28;
-    ctx.strokeText(text, tx, at[1]);
-    ctx.globalAlpha = base * alpha;
-    ctx.fillStyle = ink;
-    ctx.fillText(text, tx, at[1]);
-    ctx.globalAlpha = base;
-  }
-  if (mode === 'letters') {
-    // The capital leads, with its small twin faded beside it.
-    const big = ctx.measureText(label).width;
-    const small = ctx.measureText(label.toLowerCase()).width;
-    write(label.toLowerCase(), x + big / 2, 0.5);
-    write(label, x - small / 2, 1);
-  } else {
-    write(label, x, 1);
-  }
-  ctx.globalAlpha = 1;
+  ctx.textBaseline = 'alphabetic';
+  const ink = ctx.measureText(label);
+  ctx.fillStyle = filled && isDark(dotColor(i)) ? '#ffffff' : '#263238';
+  ctx.fillText(label, x, y + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+}
+
+function isDark(color) {
+  const n = parseInt(color.slice(1), 16);
+  return (n >> 16) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114 < 150;
 }
 
 // The color pours out from where the line closed until the picture is full.
@@ -345,8 +316,8 @@ function drawBoard(ctx, w, h) {
   drawFlood(ctx);
   drawLines(ctx);
   drawPull(ctx);
-  drawDots(ctx);
   sparks.forEach(function(s) { drawSpark(ctx, s.x, s.y, s.r * Math.sin(Math.min(1, s.age / s.life) * Math.PI) * 1.6, s.color); });
+  drawDots(ctx);
 }
 
 function drawFrame(ctx, w, h, dt) {
@@ -433,23 +404,24 @@ function dealPicture() {
   roundSerial += 1;
   const rung = ladders[mode].getRung();
   const level = DOT_LEVELS[rung];
-  // On the blue day every picture is blue and has fifteen dots. One that still looks
-  // like itself on the fourth level's dots has room for those too.
-  const count = BLUE_FIFTEEN.on ? 15 : level.dots[mode];
-  let choices = picturesFor(BLUE_FIFTEEN.on ? 3 : rung, mode, DOT_PICTURES);
-  const fresh = choices.filter(function(p) { return recent.indexOf(p.key) < 0; });
-  if (fresh.length) choices = fresh;
-  const chosen = choices[Math.floor(Math.random() * choices.length)];
+  const shown = BLUE_FIFTEEN.on ? FIFTEEN_RUNG : rung;
+  const choices = picturesFor(shown, mode, DOT_PICTURES);
+  let fresh = choices.filter(function(p) { return seen[mode].indexOf(p.key) < 0; });
+  if (!fresh.length) {
+    const last = seen[mode][seen[mode].length - 1];
+    seen[mode] = [];
+    fresh = choices.filter(function(p) { return p.key !== last; });
+  }
+  const chosen = fresh[Math.floor(Math.random() * fresh.length)];
+  seen[mode].push(chosen.key);
   const figure = BLUE_FIFTEEN.on ? Object.assign({}, chosen, { color: BLUE_FIFTEEN.blues[roundSerial % 4] }) : chosen;
-  // The last few don't come round again straight away.
-  recent = recent.concat(figure.key).slice(-5);
-  const dots = chooseDots(figure.points, count);
+  const dots = dotsFor(shown, mode, chosen);
   picture = {
     figure: figure, level: level, points: figure.points, dots: dots,
     stretches: lineStretches(figure.points, dots).map(measureStretch),
     marks: dots.map(function() { return { glow: 0, pop: 0, shake: 0 }; }),
     lines: [], at: 0, stage: 'draw', age: 0, clock: 0, waited: 0,
-    misses: 0, hinted: false, nudged: false, labels: [], box: null, r: 10, letter: 20
+    misses: 0, hinted: false, nudged: false, box: null, r: 10
   };
   finger = null;
   sparks = [];
@@ -500,7 +472,7 @@ function reachDot() {
   picture.marks[i].pop = 1;
   if (i > 0) picture.lines.push({ age: 0, grow: 1 });
   audio.playPluck(i);
-  sparkle(at, 9, lineColor(i), picture.r * 9);
+  sparkle(at, isFifteen(i) ? 30 : 9, dotColor(i), picture.r * (isFifteen(i) ? 5 : 3));
   dropIntro();
   speakText(spoken(i), { rate: 0.95 });
   hint.reset();
@@ -548,6 +520,13 @@ function endShow() {
   dealPicture();
 }
 
+function sayDot(i) {
+  picture.marks[i].pop = 1;
+  audio.playPluck(i);
+  speakText(spoken(i), { rate: 0.95 });
+  hint.poke();
+}
+
 // A dot she took for the next one: a step, not an answer, so there is no X.
 function wrongDot(i) {
   picture.marks[i].shake = 1;
@@ -584,15 +563,19 @@ function nearestDot(x, y) {
   return best;
 }
 
+function tapReach() {
+  return Math.max(SMALLEST_REACH_PX, picture.r * TAP_REACH);
+}
+
 // Between two dots that are close together, the next one wins.
 function isOnNext(x, y, reach) {
   if (picture.at >= picture.dots.length) return false;
   const d = distanceToDot(picture.at, x, y);
-  return d < reach && d <= distanceToDot(nearestDot(x, y), x, y) + 12;
+  return d < reach && d <= distanceToDot(nearestDot(x, y), x, y) + picture.r * 0.25;
 }
 
 function onDown(event) {
-  if (session.isSessionEnded() || finger) return;
+  if (session.isSessionEnded()) return;
   event.preventDefault();
   const at = board.at(event);
   if (alive.isOn() && curtain === 0) {
@@ -601,12 +584,12 @@ function onDown(event) {
   }
   if (!picture || picture.stage !== 'draw') return;
   finger = { id: event.pointerId, x: at.x, y: at.y, x0: at.x, y0: at.y, vx: 0, vy: 0, moved: false, pulling: false, reached: 0 };
-  if (isOnNext(at.x, at.y, TAP_REACH_PX)) {
+  if (isOnNext(at.x, at.y, tapReach())) {
     finger.reached += 1;
     finger.pulling = true;
     reachDot();
   } else if (picture.at > 0) {
-    finger.pulling = distanceToDot(picture.at - 1, at.x, at.y) < TAP_REACH_PX * 1.3;
+    finger.pulling = distanceToDot(picture.at - 1, at.x, at.y) < tapReach();
   }
   board.wake();
 }
@@ -625,7 +608,7 @@ function onMove(event) {
   for (let k = 1; k <= steps; k++) {
     const x = from[0] + (at.x - from[0]) * k / steps;
     const y = from[1] + (at.y - from[1]) * k / steps;
-    if (finger.moved && isOnNext(x, y, DRAW_REACH_PX)) {
+    if (finger.moved && isOnNext(x, y, picture.r)) {
       finger.reached += 1;
       finger.pulling = true;
       reachDot();
@@ -644,10 +627,11 @@ function onUp(event) {
   if (picture.stage !== 'draw') return;
   // Passing over other dots is fine. Stopping on one says "this is next".
   const i = nearestDot(was.x, was.y);
-  if (event.type === 'pointerup' && i >= picture.at && distanceToDot(i, was.x, was.y) < TAP_REACH_PX && !(was.reached && !was.moved)) {
-    if (i === picture.at) reachDot();
-    else wrongDot(i);
-  } else if (!was.reached) {
+  const isOn = event.type === 'pointerup' && distanceToDot(i, was.x, was.y) < tapReach() && !(was.reached && !was.moved);
+  if (isOn && i === picture.at) reachDot();
+  else if (isOn && i > picture.at) wrongDot(i);
+  else if (isOn && !was.moved) sayDot(i);
+  else if (!was.reached) {
     hint.poke();
   }
   board.wake();

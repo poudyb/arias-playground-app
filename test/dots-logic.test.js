@@ -21,44 +21,35 @@ test('each level has plenty of pictures, with as many dots as it says', () => {
   dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => {
     const list = dots.picturesFor(rung, kind, pictures);
     assert.ok(list.length >= 8, 'level ' + rung + ' has ' + list.length + ' for ' + kind);
-    list.forEach((p) => {
-      const at = dots.chooseDots(p.points, level.dots[kind]);
-      assert.strictEqual(at.length, level.dots[kind], p.key);
-    });
+    list.forEach((p) => assert.strictEqual(dots.dotsFor(rung, kind, p).length, level.dots[kind], p.key));
   }));
   assert.strictEqual(dots.DOT_LEVELS[4].dots.letters, 26, 'the last level is the whole alphabet');
 });
 
+test('no picture stops just short of fifteen, her favorite number', () => {
+  dots.DOT_LEVELS.forEach((level) => assert.ok(level.dots.numbers <= 10 || level.dots.numbers >= 15, level.about));
+  assert.strictEqual(dots.DOT_LEVELS[dots.FIFTEEN_RUNG].dots.numbers, 15);
+});
+
 test('every picture turns up somewhere', () => {
   pictures.forEach((p) => {
-    assert.ok(dots.DOT_LEVELS.some((level, rung) => dots.picturesFor(rung, 'numbers', [p]).length), p.key + ' is never dealt');
+    assert.ok(dots.DOT_LEVELS.some((level, rung) => kinds.some((kind) => dots.picturesFor(rung, kind, [p]).length)), p.key + ' is never dealt');
   });
 });
 
 test('dots start at the start, go round in order and keep apart', () => {
-  pictures.forEach((p) => [7, 14, 20].forEach((count) => {
-    const at = dots.chooseDots(p.points, count);
+  dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => dots.picturesFor(rung, kind, pictures).forEach((p) => {
+    const at = dots.dotsFor(rung, kind, p);
     assert.strictEqual(at[0], 0);
-    at.forEach((d, i) => {
-      if (i) assert.ok(d > at[i - 1]);
-      at.slice(i + 1).forEach((e) => {
-        const gap = Math.hypot(p.points[d][0] - p.points[e][0], p.points[d][1] - p.points[e][1]);
-        assert.ok(gap >= dots.DOT_GAP - 1e-9, p.key + ' has dots ' + gap + ' apart');
-      });
-    });
-  }));
-});
-
-test('more dots never look less like the picture', () => {
-  pictures.forEach((p) => {
-    const miss = (count) => dots.worstMiss(p.points, dots.chooseDots(p.points, count));
-    assert.ok(miss(20) <= miss(7) + 1e-9, p.key);
-  });
+    at.forEach((d, i) => assert.ok(!i || d > at[i - 1]));
+    assert.ok(dots.closestDots(p.points, at) >= level.gap - 1e-9, p.key + ' has dots too close to touch');
+    assert.ok(dots.worstMiss(p.points, at) <= level.miss, p.key + ' does not look like itself');
+  })));
 });
 
 test('the stretches join up into the whole line, back to the first dot', () => {
   pictures.forEach((p) => {
-    const at = dots.chooseDots(p.points, 10);
+    const at = dots.chooseDots(p.points, 10, 8);
     const stretches = dots.lineStretches(p.points, at);
     assert.strictEqual(stretches.length, at.length);
     stretches.forEach((line, i) => {
@@ -66,22 +57,6 @@ test('the stretches join up into the whole line, back to the first dot', () => {
       assert.deepStrictEqual(line[line.length - 1], p.points[at[(i + 1) % at.length]]);
     });
   });
-});
-
-test('no label sits on another dot or another label', () => {
-  dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => {
-    dots.picturesFor(rung, kind, pictures).forEach((p) => {
-      const at = dots.chooseDots(p.points, level.dots[kind]);
-      const labels = dots.placeLabels(p.points, at, 4.4, 5.2);
-      labels.forEach((l, i) => {
-        at.forEach((d) => {
-          const gap = Math.hypot(p.points[d][0] - l[0], p.points[d][1] - l[1]);
-          assert.ok(gap > 3, p.key + ' ' + kind + ' ' + dots.dotLabel(kind, i) + ' is on a dot');
-        });
-        labels.slice(i + 1).forEach((m) => assert.ok(Math.hypot(l[0] - m[0], l[1] - m[1]) > 2.6, p.key + ' has labels on top of each other'));
-      });
-    });
-  }));
 });
 
 test('dots are named 1, 2, 3 or A, B, C', () => {

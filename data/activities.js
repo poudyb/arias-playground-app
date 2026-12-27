@@ -248,8 +248,8 @@ const ACTIVITIES = [
     id: 'paint',
     below: true,
     href: 'paint.html',
-    title: 'Mix Paint',
-    hint: 'Pour, swirl and stir!',
+    title: 'Mix Colors',
+    hint: 'Yellow and blue make green!',
     tileClass: 'game-tile--paint',
     artClasses: 'game-tile__art game-tile__art--paint',
     artHtml:
@@ -270,7 +270,7 @@ const ACTIVITIES = [
     below: true,
     href: 'tangram.html',
     title: 'Tangrams',
-    hint: 'Build it, then wake it up!',
+    hint: 'Fit the pieces together!',
     tileClass: 'game-tile--tangram',
     artClasses: 'game-tile__art game-tile__art--puzzle',
     artHtml:
@@ -292,14 +292,13 @@ const ACTIVITIES = [
     tileClass: 'game-tile--dots',
     artClasses: 'game-tile__art game-tile__art--puzzle',
     artHtml:
-      '<svg viewBox="-8 -6 126 100" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="M94 58 C94 36 72 27 52 31 C38 34 30 43 24 46 C21 37 14 31 5 29" stroke="#fff" stroke-width="10"/>' +
-      '<path d="M94 58 C94 36 72 27 52 31" stroke="#ff7043" stroke-width="6"/><path d="M52 31 C38 34 30 43 24 46" stroke="#ffca28" stroke-width="6"/>' +
-      '<path d="M24 46 C21 37 14 31 5 29" stroke="#66bb6a" stroke-width="6"/>' +
-      '<g fill="#fff" stroke="#4527a0" stroke-width="3"><circle cx="94" cy="58" r="5.5"/><circle cx="52" cy="31" r="5.5"/><circle cx="24" cy="46" r="5.5"/>' +
-      '<circle cx="5" cy="29" r="5.5"/><circle cx="4" cy="68" r="5.5"/><circle cx="50" cy="81" r="5.5"/></g>' +
-      '<g fill="currentColor" font-family="Andika, sans-serif" font-weight="700" font-size="20" text-anchor="middle">' +
-      '<text x="109" y="65">1</text><text x="55" y="20">2</text><text x="35" y="64">3</text><text x="6" y="17">4</text></g></svg>',
+      '<svg viewBox="0 0 126 96" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M22 72 L40 26 L72 58" stroke="#fff" stroke-width="13"/>' +
+      '<path d="M22 72 L40 26" stroke="#ef5350" stroke-width="8"/><path d="M40 26 L72 58" stroke="#ff9800" stroke-width="8"/>' +
+      '<g stroke="#fff" stroke-width="3"><circle cx="22" cy="72" r="18" fill="#ef5350"/><circle cx="40" cy="26" r="18" fill="#ff9800"/><circle cx="72" cy="58" r="18" fill="#ffca28"/></g>' +
+      '<circle cx="104" cy="26" r="18" fill="#fff" stroke="#4527a0" stroke-width="3"/>' +
+      '<g fill="#263238" font-family="Andika, sans-serif" font-weight="700" font-size="25" text-anchor="middle">' +
+      '<text x="22" y="81">1</text><text x="40" y="35">2</text><text x="72" y="67">3</text><text x="104" y="35">4</text></g></svg>',
     sessionKey: 'ariaDotsSession',
     statsKey: 'ariaDotsStats',
     defaultStats: function() { return createDotsStats(); }

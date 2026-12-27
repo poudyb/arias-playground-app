@@ -31,7 +31,7 @@ atEverySize(function (test) {
     for (let i = 1; i < spots.length; i++) {
       await page.mouse.move(spots[i][0], spots[i][1], { steps: 3 });
       if (i === 5) {
-        await page.mouse.move(spots[5][0] + 30, spots[5][1] + 30);
+        await page.mouse.move((spots[5][0] + spots[6][0]) / 2, (spots[5][1] + spots[6][1]) / 2);
         await page.clock.runFor(150);
         await proof('halfway');
       }
@@ -66,5 +66,65 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return picture.stage; })).toBe('home');
     await page.clock.runFor(3600);
     await proof('letters-awake');
+  });
+
+  test('Numbers: the number is in the dot, so touching the number is touching the dot, and the fifteen is blue', async ({ page, open, proof }) => {
+    await openDots(page, open, 'numbers', 2);
+    await page.clock.runFor(2400);
+    const spots = await dotSpots(page);
+    expect(spots.length).toBe(15);
+    const r = await page.evaluate(function () { return picture.r; });
+    expect(r, 'the dots are too small for her').toBeGreaterThan(24);
+    await proof('fifteen');
+    const blue = await page.evaluate(function () {
+      const at = toPx(picture.points[picture.dots[14]]);
+      const scale = canvasEl.width / canvasEl.getBoundingClientRect().width;
+      return Array.from(canvasEl.getContext('2d').getImageData(Math.round((at[0] - picture.r * 0.72) * scale), Math.round(at[1] * scale), 1, 1).data).slice(0, 3);
+    });
+    expect(blue[2], 'the fifteen is not blue: ' + blue).toBeGreaterThan(blue[0] + 60);
+    const edges = [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]];
+    for (let i = 0; i < 15; i++) {
+      const [dx, dy] = edges[i % edges.length];
+      await page.mouse.click(spots[i][0] + dx * r, spots[i][1] + dy * r);
+      await page.clock.runFor(30);
+    }
+    expect(await page.evaluate(function () { return [picture.at, picture.misses]; })).toEqual([15, 0]);
+  });
+
+  test('Numbers: a thumb resting on the screen stops nothing', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 0);
+    await page.clock.runFor(1500);
+    const spots = await dotSpots(page);
+    const touch = function (type, id, at) {
+      return page.evaluate(function (go) {
+        canvasEl.dispatchEvent(new PointerEvent(go.type, {
+          pointerId: go.id, pointerType: 'touch', clientX: go.at[0], clientY: go.at[1], bubbles: true, cancelable: true
+        }));
+      }, { type: type, id: id, at: at });
+    };
+    const corner = await page.evaluate(function () {
+      const box = canvasEl.getBoundingClientRect();
+      return [box.left + 3, box.bottom - 3];
+    });
+    await touch('pointerdown', 7, corner);
+    for (let i = 0; i < 3; i++) {
+      await touch('pointerdown', 8 + i, spots[i]);
+      await touch('pointerup', 8 + i, spots[i]);
+    }
+    expect(await page.evaluate(function () { return picture.at; })).toBe(3);
+  });
+
+  test('Numbers: no picture comes back until she has seen them all', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 2);
+    const names = await page.evaluate(function () {
+      const count = picturesFor(2, 'numbers', DOT_PICTURES).length;
+      const out = [picture.figure.key];
+      while (out.length < count) {
+        dealPicture();
+        out.push(picture.figure.key);
+      }
+      return out;
+    });
+    expect(new Set(names).size).toBe(names.length);
   });
 });

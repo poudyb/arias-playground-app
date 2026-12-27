@@ -5,18 +5,15 @@
 // dots so far miss the picture by most, so a few dots already look like it and
 // more dots only make it finer.
 
-// What changes from one level to the next. `glow` is how long the next dot
-// waits before it lights up; null leaves that to the hint.
 const DOT_LEVELS = [
-  { about: 'pictures with 7 dots, the next one always lit', dots: { numbers: 7, letters: 7 }, glow: 0, miss: 15 },
-  { about: 'pictures with 10 dots, the next one lit after a moment', dots: { numbers: 10, letters: 10 }, glow: 1600, miss: 12 },
-  { about: 'pictures with 14 dots', dots: { numbers: 14, letters: 14 }, glow: 4000, miss: 9 },
-  { about: 'pictures with 17 dots, none lit', dots: { numbers: 17, letters: 19 }, glow: null, miss: 8 },
-  { about: 'pictures with 20 dots (or A to Z), none lit', dots: { numbers: 20, letters: 26 }, glow: null, miss: 7 }
+  { about: 'pictures with 7 dots, the next one always lit', dots: { numbers: 7, letters: 7 }, glow: 0, gap: 18, miss: 15 },
+  { about: 'pictures with 10 dots, the next one lit after a moment', dots: { numbers: 10, letters: 10 }, glow: 2500, gap: 15.5, miss: 12 },
+  { about: 'pictures with 15 dots', dots: { numbers: 15, letters: 15 }, glow: 6000, gap: 12, miss: 9 },
+  { about: 'pictures with 17 dots, none lit', dots: { numbers: 17, letters: 19 }, glow: null, gap: 9, miss: 9 },
+  { about: 'pictures with 20 dots (or A to Z), none lit', dots: { numbers: 20, letters: 26 }, glow: null, gap: 7.5, miss: 8 }
 ];
-
-// Dots nearer than this (on a board of 100) are too close for small fingers.
-const DOT_GAP = 7.4;
+const FIFTEEN_RUNG = 2;
+const WIDEST_GAP = 24;
 
 function lineLengths(points) {
   const at = [0];
@@ -35,9 +32,7 @@ function distanceToChord(p, a, b) {
   return Math.hypot(a[0] + (b[0] - a[0]) * t - p[0], a[1] + (b[1] - a[1]) * t - p[1]);
 }
 
-// The places of `count` dots, as positions in `points`, in the order she
-// connects them. The first is always the line's own start.
-function chooseDots(points, count) {
+function chooseDots(points, count, gap) {
   const n = points.length;
   const lengths = lineLengths(points);
   let far = 0;
@@ -45,7 +40,7 @@ function chooseDots(points, count) {
     if (Math.hypot(p[0] - points[0][0], p[1] - points[0][1]) > Math.hypot(points[far][0] - points[0][0], points[far][1] - points[0][1])) far = i;
   });
   const dots = [0, far];
-  const isRoomy = function(i, gap) {
+  const isRoomy = function(i) {
     return dots.every(function(d) { return Math.hypot(points[d][0] - points[i][0], points[d][1] - points[i][1]) >= gap; });
   };
   while (dots.length < count) {
@@ -54,7 +49,7 @@ function chooseDots(points, count) {
     dots.forEach(function(from, k) {
       const to = k + 1 < dots.length ? dots[k + 1] : n;
       for (let i = from + 1; i < to; i++) {
-        if (!isRoomy(i, DOT_GAP)) continue;
+        if (!isRoomy(i)) continue;
         const miss = distanceToChord(points[i], points[from], points[to % n]);
         // On a straight stretch nothing is missed, so the longest gap is split.
         const middle = Math.min(lengths[i] - lengths[from], lengths[to] - lengths[i]);
@@ -91,51 +86,28 @@ function lineStretches(points, dots) {
   });
 }
 
-// Where each dot's number goes: outside the line if it can, and clear of the
-// line, the other dots and the other numbers. A label is wider than it is tall,
-// so it sits `across` from its dot sideways and `away` from it up and down.
-function placeLabels(points, dots, away, across) {
-  const labels = [];
-  let area = 0;
-  points.forEach(function(p, i) {
-    const q = points[(i + 1) % points.length];
-    area += p[0] * q[1] - q[0] * p[1];
-  });
-  const sign = area > 0 ? 1 : -1;
-  dots.forEach(function(d, k) {
-    const p = points[d];
-    const a = points[dots[(k + dots.length - 1) % dots.length]];
-    const b = points[dots[(k + 1) % dots.length]];
-    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    const out = [(b[1] - a[1]) / long * sign, -(b[0] - a[0]) / long * sign];
-    let best = null;
-    for (let step = 0; step < 16; step++) {
-      const angle = step * Math.PI / 8;
-      // A little further out on the slant, where a label's corner would touch.
-      const slant = 1 + Math.abs(Math.sin(angle * 2)) * 0.16;
-      const spot = [p[0] + Math.cos(angle) * across * slant, p[1] + Math.sin(angle) * away * slant];
-      let room = Infinity;
-      points.forEach(function(q) { room = Math.min(room, Math.hypot(q[0] - spot[0], q[1] - spot[1])); });
-      dots.forEach(function(e) {
-        if (e !== d) room = Math.min(room, Math.hypot(points[e][0] - spot[0], points[e][1] - spot[1]) - 1.5);
-      });
-      labels.forEach(function(l) { room = Math.min(room, Math.hypot(l[0] - spot[0], l[1] - spot[1]) - away * 0.55); });
-      const score = Math.min(room, away) + (Math.cos(angle) * out[0] + Math.sin(angle) * out[1]) * away * 0.35;
-      if (!best || score > best.score) best = { spot: spot, score: score };
-    }
-    labels.push(best.spot);
-  });
-  return labels;
-}
-
-// The pictures that still look like themselves with this level's dots.
-function picturesFor(rung, kind, pictures) {
+function dotsFor(rung, kind, picture) {
   const level = DOT_LEVELS[rung];
   const count = level.dots[kind];
-  return pictures.filter(function(picture) {
-    const dots = chooseDots(picture.points, count);
-    return dots.length === count && worstMiss(picture.points, dots) <= level.miss;
+  for (let gap = WIDEST_GAP; gap >= level.gap; gap -= 0.5) {
+    const dots = chooseDots(picture.points, count, gap);
+    if (dots.length === count && worstMiss(picture.points, dots) <= level.miss) return dots;
+  }
+  return null;
+}
+
+function picturesFor(rung, kind, pictures) {
+  return pictures.filter(function(picture) { return dotsFor(rung, kind, picture) != null; });
+}
+
+function closestDots(points, dots) {
+  let near = Infinity;
+  dots.forEach(function(d, k) {
+    dots.slice(k + 1).forEach(function(e) {
+      near = Math.min(near, Math.hypot(points[d][0] - points[e][0], points[d][1] - points[e][1]));
+    });
   });
+  return near;
 }
 
 // The finished picture as something shared/come-alive.js can wake. The line she
@@ -165,11 +137,12 @@ function dotsRoundOutcome(misses, hinted) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DOT_LEVELS,
-    DOT_GAP,
+    FIFTEEN_RUNG,
     chooseDots,
+    dotsFor,
+    closestDots,
     worstMiss,
     lineStretches,
-    placeLabels,
     picturesFor,
     dotFigure,
     dotLabel,
