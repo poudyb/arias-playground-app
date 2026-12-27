@@ -9,6 +9,28 @@ match its round, difficulty, feedback, and cleanup patterns. Difficulty changes
 at a round or board boundary. Never show a numeric level to the child; progress
 belongs in a parent-facing summary.
 
+She is two and can't read. Before building a game or changing one, picture what
+she will touch first and what she will expect it to do, then play it that way:
+
+- Whatever looks touchable answers a touch, and nothing that isn't touchable
+  looks as if it is. A label is part of the thing it names, so a number sits
+  inside its dot rather than beside it. Touch areas are big, the nearest thing
+  wins, and a thumb resting on the screen never blocks another finger.
+- A game opens on its goal, with Free Play as the last tab. A supply runs out,
+  so tapping it can't fill the screen.
+- A puzzle leaves her something to work out. Its pieces don't lie in their
+  answer's order or turned the right way, and no picture comes back until she
+  has seen the others.
+- Give her time to think. A hint after a few seconds suits a question with one
+  answer, not a puzzle.
+- The voice says what to do ("Walk to the cow!", "Can you catch a little pink
+  fish with spots?") or names the thing she touched. It never tells her what
+  just happened ("Yes! The purple fish!", "You made a tree!"), and a right
+  answer gets its sound and confetti with no sentence.
+- There is no sound button. The device has its own volume.
+- Animation and art come after all of this. Fifteen is her favorite number, so a
+  count that gets near it reaches it, in blue.
+
 Keep feedback warm. A correct answer uses sound and confetti. A wrong answer to
 a question (picking a picture, a word, a clock) gets the big red X and the
 buzzer: that is the normal feedback, and Quiz, Read It, Match and Clock all use
