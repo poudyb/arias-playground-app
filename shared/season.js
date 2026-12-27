@@ -460,7 +460,6 @@ const SEASON = (function() {
     pile.up = Math.ceil(pile.deep * life.edge.up) + 3;
     pile.down = Math.ceil(pile.round * 0.5 + pile.deep * life.edge.down) + 4;
     pile.ctx = fit(pile.canvas, pile.along, pile.up + pile.down, sharpness);
-    pile.canvas.style.width = pile.along + 'px';
     pile.canvas.style.height = pile.up + pile.down + 'px';
     pile.w = w;
     pile.h = at.h;
@@ -531,7 +530,10 @@ const SEASON = (function() {
       }
       if (pile.shown && pile.w) return;
       if (pile.w !== at.w || pile.h !== at.h) sizePile(pile, at);
-      pile.canvas.style.transform = 'translate(' + (at.x + pile.inset) + 'px, ' + (at.y - pile.up) + 'px)';
+      const percentOfPage = 100 / ledgeBox.offsetWidth;
+      pile.canvas.style.left = (at.x + pile.inset) * percentOfPage + '%';
+      pile.canvas.style.width = pile.along * percentOfPage + '%';
+      pile.canvas.style.transform = 'translateY(' + (at.y - pile.up) + 'px)';
       pile.shown = true;
       pile.canvas.classList.add('is-there');
       drawPile(pile);
