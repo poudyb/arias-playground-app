@@ -3,6 +3,7 @@ const { atEverySize, expect } = require('./play');
 
 const PAGES = readdirSync('.').filter(function (file) { return file.endsWith('.html'); });
 const PARTS = 4;
+const STEPS = 12;
 
 async function letItZoomLikeSafari(page) {
   await page.route('**/*.html*', async function (route) {
@@ -10,6 +11,18 @@ async function letItZoomLikeSafari(page) {
     const body = (await response.text()).replace(/, maximum-scale=1\.0, user-scalable=no/, '');
     await route.fulfill({ response, body });
   });
+}
+
+async function pinchTogether(wire, { width, height }) {
+  const fingers = function (step) {
+    const apart = 0.45 - 0.4 * step / STEPS;
+    return [{ id: 1, x: width * (0.5 - apart), y: height / 2 }, { id: 2, x: width * (0.5 + apart), y: height / 2 }];
+  };
+  await wire.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(0) });
+  for (let step = 1; step <= STEPS; step++) {
+    await wire.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(step) });
+  }
+  await wire.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
 atEverySize(function (test) {
@@ -22,8 +35,7 @@ atEverySize(function (test) {
         await page.goto('/' + name);
         await wire.send('Emulation.setPageScaleFactor', { pageScaleFactor: 3 });
         await expect.poll(zoom, { message: name + ' zoomed in' }).toBeGreaterThan(2.5);
-        const middle = await page.evaluate(function () { return { x: visualViewport.width / 2, y: visualViewport.height / 2 }; });
-        await wire.send('Input.synthesizePinchGesture', { ...middle, scaleFactor: 0.2, relativeSpeed: 3000, gestureSourceType: 'touch' });
+        await pinchTogether(wire, page.viewportSize());
         await expect.poll(zoom, { message: name + ' pinched back out' }).toBeLessThan(1.05);
       }
     });
