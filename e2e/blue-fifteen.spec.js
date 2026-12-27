@@ -110,7 +110,7 @@ atEverySize(function (test) {
     await expect(page.locator(PYRAMID)).toBeVisible();
 
     await visit(page, 'dots');
-    expect(await page.evaluate(function () { return picture.dots.length; }), 'dots in the picture').toBe(15);
+    expect(await page.evaluate(function () { return dotLabel(mode, picture.dots.length); }), 'the number that closes the picture').toBe('15');
     await proof('dots');
 
     await visit(page, 'memory');

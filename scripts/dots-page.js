@@ -10,8 +10,8 @@ const SMALLEST_REACH_PX = 40;
 const TAP_SLACK_PX = 10;
 const BOARD_EDGE_PX = 14;
 const CURTAIN_SECONDS = 0.7;
-// Once the last dot is reached: the line runs home, then the color floods in.
-const HOME_SECONDS = 0.45;
+const CLOSED_SECONDS = 0.45;
+const TURN_SECONDS = 0.5;
 const FLOOD_SECONDS = 0.95;
 const FLOOD_REST_SECONDS = 0.25;
 
@@ -95,6 +95,18 @@ if (document.fonts && document.fonts.load) {
 }
 
 // ---- The board --------------------------------------------------------------------
+
+function dotAt(step) {
+  return step % picture.dots.length;
+}
+
+function stepOn(dot) {
+  return dot === 0 && picture.at >= picture.dots.length ? picture.dots.length : dot;
+}
+
+function spotOf(step) {
+  return toPx(picture.points[picture.dots[dotAt(step)]]);
+}
 
 function toPx(p) {
   return [view.x + p[0] * view.u, view.y + p[1] * view.u];
@@ -197,25 +209,17 @@ function drawLines(ctx) {
   const inked = picture.stage === 'flood' || picture.stage === 'wake' ? aliveEase(picture.clock / (FLOOD_SECONDS * 0.7)) : 0;
   const width = lineWidth();
   picture.lines.forEach(function(line, i) {
-    let points = stretchPoints(i);
-    if (line.grow < 1) {
-      // The last stretch runs home by itself.
-      const upTo = Math.max(1, Math.round((points.length - 1) * line.grow));
-      points = points.slice(0, upTo + 1);
-    }
-    if (inked < 1) strokeLine(ctx, points, edgeColor(), width * 1.9);
+    if (inked < 1) strokeLine(ctx, stretchPoints(i), edgeColor(), width * 1.9);
   });
   picture.lines.forEach(function(line, i) {
-    let points = stretchPoints(i);
-    if (line.grow < 1) points = points.slice(0, Math.max(1, Math.round((points.length - 1) * line.grow)) + 1);
-    strokeLine(ctx, points, mixHexColors(lineColor(i), D_INK, inked), width * (1 + Math.max(0, 0.5 - line.age) * 0.9));
+    strokeLine(ctx, stretchPoints(i), mixHexColors(lineColor(i), D_INK, inked), width * (1 + Math.max(0, 0.5 - line.age) * 0.9));
   });
 }
 
 // The line that follows her finger, slack when it moves fast.
 function drawPull(ctx) {
   if (!finger || !finger.pulling || picture.at < 1) return;
-  const from = toPx(picture.points[picture.dots[picture.at - 1]]);
+  const from = spotOf(picture.at - 1);
   const to = [finger.x, finger.y];
   const bendX = (from[0] + to[0]) / 2 - finger.vx * 0.05;
   const bendY = (from[1] + to[1]) / 2 - finger.vy * 0.05;
@@ -248,8 +252,10 @@ function drawDots(ctx) {
 }
 
 function drawDot(ctx, i, x, y, r) {
-  const done = i < picture.at;
-  const glow = picture.marks[i].glow;
+  const mark = picture.marks[i];
+  const step = mark.turn > 0.5 ? i : stepOn(i);
+  const done = step < picture.at;
+  const glow = mark.glow;
   if (glow > 0.01) {
     const beat = 0.5 + 0.5 * Math.sin(picture.age * 3.6);
     ctx.fillStyle = 'rgba(255, 193, 7, ' + glow * 0.85 + ')';
@@ -258,21 +264,25 @@ function drawDot(ctx, i, x, y, r) {
     ctx.fill();
   }
   const edge = r * 0.12;
-  const filled = done || isFifteen(i);
-  ctx.fillStyle = filled ? dotColor(i) : '#ffffff';
+  const filled = done || isFifteen(step);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(Math.max(0.02, Math.abs(Math.cos(mark.turn * Math.PI))), 1);
+  ctx.fillStyle = filled ? dotColor(step) : '#ffffff';
   ctx.strokeStyle = filled ? '#ffffff' : '#4527a0';
   ctx.lineWidth = edge;
   ctx.beginPath();
-  ctx.arc(x, y, r - edge / 2, 0, Math.PI * 2);
+  ctx.arc(0, 0, r - edge / 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  const label = dotLabel(mode, i);
+  const label = dotLabel(mode, step);
   ctx.font = '700 ' + r * (label.length > 1 ? 1.08 : 1.3) + 'px ' + letterFont;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   const ink = ctx.measureText(label);
-  ctx.fillStyle = filled && isDark(dotColor(i)) ? '#ffffff' : '#263238';
-  ctx.fillText(label, x, y + (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+  ctx.fillStyle = filled && isDark(dotColor(step)) ? '#ffffff' : '#263238';
+  ctx.fillText(label, 0, (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+  ctx.restore();
 }
 
 function isDark(color) {
@@ -359,14 +369,15 @@ function stepBoard(dt) {
     if (line.age < 1) busy = true;
   });
   const level = picture.level;
-  const lit = picture.stage === 'draw' && (picture.at === 0 || picture.nudged ||
+  const lit = picture.stage === 'draw' && (dotAt(picture.at) === 0 || picture.nudged ||
     (level.glow != null && picture.waited * 1000 >= level.glow));
   picture.marks.forEach(function(dot, i) {
-    const want = lit && i === picture.at ? 1 : 0;
+    const want = lit && i === dotAt(picture.at) ? 1 : 0;
     dot.glow += (want - dot.glow) * (1 - Math.exp(-dt * 9));
     dot.pop = Math.max(0, dot.pop - dt * 1.9);
     dot.shake = Math.max(0, dot.shake - dt * 2.2);
-    if (dot.pop > 0 || dot.shake > 0 || dot.glow > 0.01) busy = true;
+    dot.turn = Math.max(0, dot.turn - dt / TURN_SECONDS);
+    if (dot.pop > 0 || dot.shake > 0 || dot.turn > 0 || dot.glow > 0.01) busy = true;
   });
   // Until the next dot lights up there is something still to wait for.
   if (picture.stage === 'draw' && level.glow != null && !lit) busy = true;
@@ -381,17 +392,10 @@ function stepBoard(dt) {
     s.y += s.vy * dt;
     return s.age < s.life;
   });
-  if (picture.stage === 'home') {
-    const last = picture.lines[picture.lines.length - 1];
-    last.grow = Math.min(1, picture.clock / HOME_SECONDS);
-    last.age = 0;
-    const line = stretchPoints(picture.lines.length - 1);
-    sparkle(line[Math.round((line.length - 1) * last.grow)], 1, '#ffd54f', 40);
-    if (last.grow === 1) {
-      picture.stage = 'flood';
-      picture.clock = 0;
-      alive.sound('splash');
-    }
+  if (picture.stage === 'closed' && picture.clock > CLOSED_SECONDS) {
+    picture.stage = 'flood';
+    picture.clock = 0;
+    alive.sound('splash');
   } else if (picture.stage === 'flood' && picture.clock > FLOOD_SECONDS + FLOOD_REST_SECONDS) {
     wakePicture();
   }
@@ -419,7 +423,7 @@ function dealPicture() {
   picture = {
     figure: figure, level: level, points: figure.points, dots: dots,
     stretches: lineStretches(figure.points, dots).map(measureStretch),
-    marks: dots.map(function() { return { glow: 0, pop: 0, shake: 0 }; }),
+    marks: dots.map(function() { return { glow: 0, pop: 0, shake: 0, turn: 0 }; }),
     lines: [], at: 0, stage: 'draw', age: 0, clock: 0, waited: 0,
     misses: 0, hinted: false, nudged: false, box: null, r: 10
   };
@@ -465,25 +469,25 @@ function spoken(i) {
 // The next dot is reached.
 function reachDot() {
   const i = picture.at;
-  const at = toPx(picture.points[picture.dots[i]]);
+  const at = spotOf(i);
   picture.at += 1;
   picture.waited = 0;
   picture.nudged = false;
-  picture.marks[i].pop = 1;
-  if (i > 0) picture.lines.push({ age: 0, grow: 1 });
+  picture.marks[dotAt(i)].pop = 1;
+  if (i > 0) picture.lines.push({ age: 0 });
   audio.playPluck(i);
   sparkle(at, isFifteen(i) ? 30 : 9, dotColor(i), picture.r * (isFifteen(i) ? 5 : 3));
   dropIntro();
   speakText(spoken(i), { rate: 0.95 });
   hint.reset();
-  if (picture.at === picture.dots.length) finishLine();
+  if (picture.at === picture.dots.length) picture.marks[0].turn = 1;
+  if (picture.at > picture.dots.length) finishLine();
 }
 
 function finishLine() {
   hint.stop();
   finger = null;
-  picture.lines.push({ age: 0, grow: 0 });
-  picture.stage = 'home';
+  picture.stage = 'closed';
   picture.clock = 0;
   const outcome = dotsRoundOutcome(picture.misses, picture.hinted);
   ladders[mode].recordRound(outcome);
@@ -521,7 +525,7 @@ function endShow() {
 }
 
 function sayDot(i) {
-  picture.marks[i].pop = 1;
+  picture.marks[dotAt(i)].pop = 1;
   audio.playPluck(i);
   speakText(spoken(i), { rate: 0.95 });
   hint.poke();
@@ -541,8 +545,7 @@ function wrongDot(i) {
 }
 
 function showHint(speak) {
-  // The first dot is always lit, so waiting there is no sign she's stuck.
-  if (picture.at > 0) picture.hinted = true;
+  if (dotAt(picture.at) !== 0) picture.hinted = true;
   picture.nudged = true;
   if (speak) speakText('Find ' + spoken(picture.at) + '!', { rate: 0.9, queue: true });
   board.wake();
@@ -551,7 +554,7 @@ function showHint(speak) {
 // ---- Her finger -------------------------------------------------------------------------------------
 
 function distanceToDot(i, x, y) {
-  const at = toPx(picture.points[picture.dots[i]]);
+  const at = spotOf(i);
   return Math.hypot(at[0] - x, at[1] - y);
 }
 
@@ -569,7 +572,7 @@ function tapReach() {
 
 // Between two dots that are close together, the next one wins.
 function isOnNext(x, y, reach) {
-  if (picture.at >= picture.dots.length) return false;
+  if (picture.at > picture.dots.length) return false;
   const d = distanceToDot(picture.at, x, y);
   return d < reach && d <= distanceToDot(nearestDot(x, y), x, y) + picture.r * 0.25;
 }
@@ -626,7 +629,7 @@ function onUp(event) {
   finger = null;
   if (picture.stage !== 'draw') return;
   // Passing over other dots is fine. Stopping on one says "this is next".
-  const i = nearestDot(was.x, was.y);
+  const i = stepOn(nearestDot(was.x, was.y));
   const isOn = event.type === 'pointerup' && distanceToDot(i, was.x, was.y) < tapReach() && !(was.reached && !was.moved);
   if (isOn && i === picture.at) reachDot();
   else if (isOn && i > picture.at) wrongDot(i);

@@ -17,18 +17,18 @@ test('every picture is one line that closes, and stays on its board', () => {
   });
 });
 
-test('each level has plenty of pictures, with as many dots as it says', () => {
+test('each level has plenty of pictures, and going back to the first dot makes the last number it says', () => {
   dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => {
     const list = dots.picturesFor(rung, kind, pictures);
     assert.ok(list.length >= 8, 'level ' + rung + ' has ' + list.length + ' for ' + kind);
-    list.forEach((p) => assert.strictEqual(dots.dotsFor(rung, kind, p).length, level.dots[kind], p.key));
+    list.forEach((p) => assert.strictEqual(dots.dotsFor(rung, kind, p).length + 1, level.last[kind], p.key));
   }));
-  assert.strictEqual(dots.DOT_LEVELS[4].dots.letters, 26, 'the last level is the whole alphabet');
+  assert.strictEqual(dots.DOT_LEVELS[4].last.letters, 26, 'the last level is the whole alphabet');
 });
 
 test('no picture stops just short of fifteen, her favorite number', () => {
-  dots.DOT_LEVELS.forEach((level) => assert.ok(level.dots.numbers <= 10 || level.dots.numbers >= 15, level.about));
-  assert.strictEqual(dots.DOT_LEVELS[dots.FIFTEEN_RUNG].dots.numbers, 15);
+  dots.DOT_LEVELS.forEach((level) => assert.ok(level.last.numbers <= 10 || level.last.numbers >= 15, level.about));
+  assert.strictEqual(dots.DOT_LEVELS[dots.FIFTEEN_RUNG].last.numbers, 15);
 });
 
 test('every picture turns up somewhere', () => {

@@ -54,7 +54,7 @@ function middleOf(selector) {
 function nextDot() {
   return ipad.run(function () {
     const box = canvasEl.getBoundingClientRect();
-    const at = toPx(picture.points[picture.dots[picture.at]]);
+    const at = spotOf(picture.at);
     return [box.left + at[0], box.top + at[1]];
   });
 }

@@ -6,11 +6,11 @@
 // more dots only make it finer.
 
 const DOT_LEVELS = [
-  { about: 'pictures with 7 dots, the next one always lit', dots: { numbers: 7, letters: 7 }, glow: 0, gap: 18, miss: 15 },
-  { about: 'pictures with 10 dots, the next one lit after a moment', dots: { numbers: 10, letters: 10 }, glow: 2500, gap: 15.5, miss: 12 },
-  { about: 'pictures with 15 dots', dots: { numbers: 15, letters: 15 }, glow: 6000, gap: 12, miss: 9 },
-  { about: 'pictures with 17 dots, none lit', dots: { numbers: 17, letters: 19 }, glow: null, gap: 9, miss: 9 },
-  { about: 'pictures with 20 dots (or A to Z), none lit', dots: { numbers: 20, letters: 26 }, glow: null, gap: 7.5, miss: 8 }
+  { about: 'pictures that end on 7 or G, the next dot always lit', last: { numbers: 7, letters: 7 }, glow: 0, gap: 18, miss: 15 },
+  { about: 'pictures that end on 10 or J, the next dot lit after a moment', last: { numbers: 10, letters: 10 }, glow: 2500, gap: 15.5, miss: 12 },
+  { about: 'pictures that end on 15 or O', last: { numbers: 15, letters: 15 }, glow: 6000, gap: 12, miss: 9 },
+  { about: 'pictures that end on 17 or S, no dot lit', last: { numbers: 17, letters: 19 }, glow: null, gap: 9, miss: 9 },
+  { about: 'pictures that end on 20 or Z, no dot lit', last: { numbers: 20, letters: 26 }, glow: null, gap: 7.5, miss: 8 }
 ];
 const FIFTEEN_RUNG = 2;
 const WIDEST_GAP = 24;
@@ -88,7 +88,7 @@ function lineStretches(points, dots) {
 
 function dotsFor(rung, kind, picture) {
   const level = DOT_LEVELS[rung];
-  const count = level.dots[kind];
+  const count = level.last[kind] - 1;
   for (let gap = WIDEST_GAP; gap >= level.gap; gap -= 0.5) {
     const dots = chooseDots(picture.points, count, gap);
     if (dots.length === count && worstMiss(picture.points, dots) <= level.miss) return dots;
