@@ -1,46 +1,19 @@
 const playLimit = document.getElementById('play-limit');
 const customWrap = document.getElementById('custom-minutes-wrap');
 const customMinutes = document.getElementById('custom-minutes');
-const gameGrid = document.getElementById('games');
-const gameGridBelow = document.getElementById('games-below');
 const lockOverlay = document.getElementById('session-end-overlay');
 const grownUpsButton = document.getElementById('grown-ups');
 const audio = createAudioFeedback();
 let watchedEndsAt = null;
 let deadlineTimer = null;
 
-function renderTiles() {
-  gameGrid.innerHTML = '';
-  gameGridBelow.innerHTML = '';
+function openFromTiles() {
   ACTIVITIES.forEach(function(activity) {
-    const link = document.createElement('a');
-    link.className = ['game-tile', activity.tileClass].filter(Boolean).join(' ');
-    link.href = activity.href;
-    link.id = 'tile-' + activity.id;
-
-    const art = document.createElement('span');
-    art.className = activity.artClasses;
-    art.setAttribute('aria-hidden', 'true');
-    art.innerHTML = BLUE_FIFTEEN.on && activity.id === 'numbers' ? '15' : activity.artHtml;
-
-    const label = document.createElement('span');
-    label.className = 'game-tile__label';
-    label.textContent = activity.title;
-
-    const hint = document.createElement('span');
-    hint.className = 'game-tile__hint';
-    hint.textContent = activity.hint;
-
-    link.appendChild(art);
-    link.appendChild(label);
-    link.appendChild(hint);
-    link.addEventListener('click', function(event) {
+    document.getElementById('tile-' + activity.id).addEventListener('click', function(event) {
       event.preventDefault();
-      navigateToActivity(activity);
+      navigateToActivity(activity, event.currentTarget.href);
     });
-    (activity.below ? gameGridBelow : gameGrid).appendChild(link);
   });
-  [gameGrid, gameGridBelow].forEach(function(grid) { grid.style.setProperty('--games', grid.children.length); });
 }
 
 function syncCustomVisibility() {
@@ -140,7 +113,7 @@ function chooseLimit() {
   });
 }
 
-function navigateToActivity(activity) {
+function navigateToActivity(activity, href) {
   persistPlayLimitUi();
   if (!readPlayDeadline()) writePlayDeadline(nextPlayDeadline(null, resolveMinutes(), Date.now()));
 
@@ -149,7 +122,7 @@ function navigateToActivity(activity) {
     sessionStorage.setItem(activity.statsKey, JSON.stringify(activity.defaultStats()));
   } catch (_) {}
 
-  window.location.href = activity.href;
+  window.location.href = href;
 }
 
 playLimit.addEventListener('change', function() {
@@ -199,6 +172,7 @@ function tickClockTile() {
 // Tapping the title does it again.
 function greetBlueFifteen() {
   if (!BLUE_FIFTEEN.on) return;
+  document.querySelector('#tile-numbers .game-tile__art').textContent = '15';
   document.querySelector('.portal-sub').textContent = 'Happy Blue Fifteen Day, Aria!';
   document.querySelector('.portal-header').addEventListener('click', function() { BLUE_FIFTEEN.finale(); });
   try {
@@ -208,8 +182,24 @@ function greetBlueFifteen() {
   window.setTimeout(function() { BLUE_FIFTEEN.finale(); }, 900);
 }
 
-renderTiles();
+function offerHomeScreen() {
+  if (navigator.standalone !== false || !navigator.maxTouchPoints) return;
+  const button = document.getElementById('add-app');
+  const steps = document.getElementById('add-app-steps');
+  button.hidden = false;
+  button.addEventListener('click', function() { steps.hidden = false; });
+  steps.addEventListener('click', function(event) {
+    if (!event.target.closest('.grown-ups__card') || event.target.closest('.grown-ups__close')) steps.hidden = true;
+  });
+}
+
+openFromTiles();
+offerHomeScreen();
 tickClockTile();
 restorePlayLimitUiFromStorage();
 watchPlayDeadline();
 greetBlueFifteen();
+
+if (location.protocol === 'https:' && navigator.serviceWorker) {
+  window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js'); });
+}

@@ -6,6 +6,8 @@
 <title>Aria's Playroom</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="preload" href="assets/fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles/fonts.css">
 <link rel="stylesheet" href="styles/shared.css">
 <link rel="stylesheet" href="styles/index.css">
@@ -45,13 +47,119 @@
         <input type="number" id="custom-minutes" name="custom-minutes" min="1" max="180" value="15" inputmode="numeric" aria-label="Custom minutes">
         <span class="parent-panel__custom-suffix">min</span>
       </span>
+      <button type="button" class="parent-panel__add" id="add-app" hidden>Add to Home Screen</button>
     </div>
   </section>
 
-  <div class="game-grid" id="games"></div>
+  <div class="game-grid" id="games" style="--games: 13">
+    <a class="game-tile" id="tile-alphabets" href="alphabet.html">
+      <span class="game-tile__art game-tile__art--letters" aria-hidden="true"><span class="game-tile__art__emoji">🔤</span><span class="game-tile__art__emoji">✨</span></span>
+      <span class="game-tile__label">Learn ABCs</span>
+      <span class="game-tile__hint">Letters A to Z!</span>
+    </a>
+    <a class="game-tile game-tile--numbers" id="tile-numbers" href="numbers.html">
+      <span class="game-tile__art game-tile__art--letters game-tile__art--numbers" aria-hidden="true"><span class="game-tile__art__nums"><span class="game-tile__art__n game-tile__art__n--0">0</span><span class="game-tile__art__n game-tile__art__n--1">1</span><span class="game-tile__art__n game-tile__art__n--2">2</span></span></span>
+      <span class="game-tile__label">Learn Numbers</span>
+      <span class="game-tile__hint">0 to 20</span>
+    </a>
+    <a class="game-tile game-tile--animals" id="tile-animals" href="animals.html">
+      <span class="game-tile__art" aria-hidden="true">🐄🔊🦆</span>
+      <span class="game-tile__label">Learn Animals and Sounds</span>
+      <span class="game-tile__hint">Moos, quacks and more!</span>
+    </a>
+    <a class="game-tile game-tile--shapes" id="tile-shapes" href="shapes.html">
+      <span class="game-tile__art game-tile__art--shapes-icons" aria-hidden="true"><span class="game-tile__art__shape">🔴</span><span class="game-tile__art__shape">🟦</span><span class="game-tile__art__shape">⭐</span></span>
+      <span class="game-tile__label">Learn Shapes and Colors</span>
+      <span class="game-tile__hint">Circles, squares, and more!</span>
+    </a>
+    <a class="game-tile game-tile--colors" id="tile-colors" href="colors.html">
+      <span class="game-tile__art game-tile__art--colors-dots" aria-hidden="true"><span class="game-tile__art__dot game-tile__art__dot--red"></span><span class="game-tile__art__dot game-tile__art__dot--blue"></span><span class="game-tile__art__dot game-tile__art__dot--yellow"></span><span class="game-tile__art__dot game-tile__art__dot--green"></span></span>
+      <span class="game-tile__label">Learn Colors</span>
+      <span class="game-tile__hint">Red, blue, yellow and more!</span>
+    </a>
+    <a class="game-tile game-tile--same" id="tile-same-as" href="same-as.html">
+      <span class="game-tile__art game-tile__art--same-pair" aria-hidden="true"><span class="game-tile__art__same-icon">🐸</span><span class="game-tile__art__same-icon">🟰</span><span class="game-tile__art__same-icon">🐸</span></span>
+      <span class="game-tile__label">Same As</span>
+      <span class="game-tile__hint">Pick the one that matches!</span>
+    </a>
+    <a class="game-tile game-tile--clock" id="tile-clock" href="clock.html">
+      <span class="game-tile__art game-tile__art--clock-digits" aria-hidden="true"><span class="game-tile__art__digit">10</span><span class="game-tile__art__digit game-tile__art__digit--colon">:</span><span class="game-tile__art__digit">30</span></span>
+      <span class="game-tile__label">Clock</span>
+      <span class="game-tile__hint">Watch the time tick!</span>
+    </a>
+    <a class="game-tile game-tile--spelling" id="tile-spelling" href="spelling.html">
+      <span class="game-tile__art game-tile__art--letters" aria-hidden="true"><span class="game-tile__art__emoji">🔤</span><span class="game-tile__art__emoji">✏️</span><span class="game-tile__art__emoji">🐝</span></span>
+      <span class="game-tile__label">Spelling</span>
+      <span class="game-tile__hint">Spell three-letter words!</span>
+    </a>
+    <a class="game-tile game-tile--memory" id="tile-memory" href="memory.html">
+      <span class="game-tile__art game-tile__art--memory" aria-hidden="true"><span class="game-tile__art__card">🐱</span><span class="game-tile__art__card game-tile__art__card--back"></span><span class="game-tile__art__card">🐱</span></span>
+      <span class="game-tile__label">Memory</span>
+      <span class="game-tile__hint">Find the pairs!</span>
+    </a>
+    <a class="game-tile game-tile--calc" id="tile-calculator" href="calculator.html">
+      <span class="game-tile__art game-tile__art--calc" aria-hidden="true"><span class="game-tile__art__calc-screen"><span class="game-tile__art__calc-a">3</span><span class="game-tile__art__calc-op">+</span><span class="game-tile__art__calc-b">2</span></span></span>
+      <span class="game-tile__label">Calculator</span>
+      <span class="game-tile__hint">Plus and minus!</span>
+    </a>
+    <a class="game-tile game-tile--walk" id="tile-walk" href="walk.html">
+      <span class="game-tile__art game-tile__art--walk" aria-hidden="true">🐱➡️🐶</span>
+      <span class="game-tile__label">Walk and Jump</span>
+      <span class="game-tile__hint">Walk to a friend!</span>
+    </a>
+    <a class="game-tile game-tile--maze" id="tile-maze" href="maze.html">
+      <span class="game-tile__art game-tile__art--maze" aria-hidden="true">🐱🌳🐶</span>
+      <span class="game-tile__label">Garden Maze</span>
+      <span class="game-tile__hint">Find the way round!</span>
+    </a>
+    <a class="game-tile game-tile--write" id="tile-write" href="write.html">
+      <span class="game-tile__art game-tile__art--puzzle" aria-hidden="true"><svg viewBox="0 0 120 92" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#263238" stroke-width="23"/><path d="M46 16 L22 78 M46 16 L70 78 M32 57 L60 57" stroke="#fff" stroke-width="17"/><path d="M46 15 C43 26 39 34 36 42 C33 52 26 62 23 77" stroke="#e53935" stroke-width="5.5"/><path d="M46 15 C51 25 52 32 56 41 C59 46 60 50 62 54" stroke="#e53935" stroke-width="5.5"/><g stroke="#263238" stroke-width="2.6"><path d="M62 54 L66 44 L73 49 Z" fill="#e53935"/><path d="M66 44 L68 36 L82 46 L73 49 Z" fill="#fff"/><path d="M68 36 L90 6 L104 16 L82 46 Z" fill="#e53935"/></g><path d="M76 34 L92 12" stroke="#fff" stroke-width="3" opacity="0.5"/></svg></span>
+      <span class="game-tile__label">Write Letters</span>
+      <span class="game-tile__hint">Pick a marker and draw!</span>
+    </a>
+  </div>
   <hr class="game-divider" aria-hidden="true">
-  <div class="game-grid" id="games-below"></div>
+  <div class="game-grid" id="games-below" style="--games: 5">
+    <a class="game-tile game-tile--fishing" id="tile-fishing" href="fishing.html">
+      <span class="game-tile__art game-tile__art--puzzle" aria-hidden="true"><svg viewBox="0 0 120 92" stroke="#263238" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M44 8 C62 2 80 4 84 14 L84 40" fill="none" stroke="#fff" stroke-width="3"/><path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#263238" stroke-width="5.5"/><path d="M84 34 L84 46 A6 6 0 0 1 72 46" fill="none" stroke="#eceff1" stroke-width="2.6"/><circle cx="84" cy="28" r="6.5" fill="#fff"/><path d="M77.5 28 A6.5 6.5 0 0 1 90.5 28 Z" fill="#e53935"/><path d="M22 58 C14 48 6 46 3 42 C5 54 5 66 3 78 C8 74 16 70 22 64 Z" fill="#d9730a"/><path d="M34 46 C38 34 54 34 58 42 Z" fill="#d9730a"/><path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="#fb8c00"/><path d="M34 47 C30 56 30 66 35 75 L41 77 C36 66 36 54 40 44 Z M49 41.5 C46 54 46 68 49 78.5 L55 77 C52 66 52 54 55 42 Z" fill="#fff3e0" stroke="none"/><path d="M20 61 C28 40 60 36 72 58 C64 84 30 82 20 61 Z" fill="none"/><circle cx="62" cy="55" r="4.6" fill="#fff" stroke-width="2"/><circle cx="63.5" cy="55" r="2.3" fill="#263238" stroke="none"/><path d="M69 64 C67 68 63 68 61 66" fill="none"/><g fill="none" stroke="#fff" stroke-width="2"><circle cx="100" cy="66" r="5"/><circle cx="108" cy="52" r="3.5"/><circle cx="96" cy="80" r="3"/></g></svg></span>
+      <span class="game-tile__label">Go Fishing</span>
+      <span class="game-tile__hint">What will you catch?</span>
+    </a>
+    <a class="game-tile game-tile--friends" id="tile-animal-friends" href="animal-friends.html">
+      <span class="game-tile__art game-tile__art--puzzle" aria-hidden="true"><svg viewBox="0 0 132 92" stroke="#5d4037" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M22 34 C10 24 2 28 0 38 C8 46 18 46 24 42 Z M78 34 C90 24 98 28 100 38 C92 46 82 46 76 42 Z" fill="#fffaf0"/><path d="M30 20 C28 8 24 6 21 4 C36 2 40 10 41 18 Z M70 20 C72 8 76 6 79 4 C64 2 60 10 59 18 Z" fill="#ffe082"/><ellipse cx="50" cy="46" rx="33" ry="31" fill="#fffaf0"/><path d="M25 26 C36 14 48 18 46 32 C44 46 30 54 18.5 50 C16 40 19 32 25 26 Z" fill="#4e342e" stroke="none"/><ellipse cx="50" cy="46" rx="33" ry="31" fill="none"/><ellipse cx="50" cy="61" rx="23" ry="14" fill="#f8a9b8"/><path d="M41 57 L41 60 M59 57 L59 60" stroke-width="4.5"/><path d="M43 67 C46 71 54 71 57 67" fill="none"/><g fill="#2b1d16" stroke="none"><ellipse cx="37" cy="40" rx="4.6" ry="5.6"/><ellipse cx="63" cy="40" rx="4.6" ry="5.6"/></g><g fill="#fff" stroke="none"><circle cx="35.4" cy="37.6" r="2"/><circle cx="61.4" cy="37.6" r="2"/></g><path d="M89 62 C82 56 77 58 76 64 C81 69 87 69 90 67 Z M119 62 C126 56 131 58 132 64 C127 69 121 69 118 67 Z" fill="#fff3e0"/><ellipse cx="104" cy="70" rx="20" ry="19" fill="#fff3e0"/><path d="M90 57 C96 51 103 53 102 62 C101 70 92 74 84.6 71 C84 66 86 61 90 57 Z" fill="#a1674a" stroke="none"/><ellipse cx="104" cy="70" rx="20" ry="19" fill="none"/><ellipse cx="104" cy="79" rx="13.5" ry="8.5" fill="#f8a9b8"/><path d="M99 77 L99 78.5 M109 77 L109 78.5" stroke-width="3.4"/><g fill="#2b1d16" stroke="none"><ellipse cx="96" cy="66" rx="3.6" ry="4.4"/><ellipse cx="112" cy="66" rx="3.6" ry="4.4"/></g><g fill="#fff" stroke="none"><circle cx="94.8" cy="64.2" r="1.6"/><circle cx="110.8" cy="64.2" r="1.6"/></g></svg></span>
+      <span class="game-tile__label">Animal Friends</span>
+      <span class="game-tile__hint">Homes, food and babies!</span>
+    </a>
+    <a class="game-tile game-tile--paint" id="tile-paint" href="paint.html">
+      <span class="game-tile__art game-tile__art--paint" aria-hidden="true"><svg viewBox="0 0 160 100"><path d="M14 38 C18 78 44 94 80 94 S142 78 146 38 Z" fill="#fffaf0"/><ellipse cx="80" cy="38" rx="68" ry="30" fill="#fffaf0"/><ellipse cx="80" cy="40" rx="58" ry="23" fill="#1e88e5"/><path d="M24 34 C34 14 92 12 118 26 C142 40 108 58 84 54 C62 50 66 36 82 37 C96 38 92 47 84 46 C100 50 112 38 92 31 C66 22 42 38 60 53 C40 56 20 48 24 34 Z" fill="#ffd600"/><path d="M30 48 C46 62 100 68 130 48 C112 66 48 68 30 48 Z" fill="#43a047"/><path d="M42 28 L56 23 L58 30 L45 35 Z" fill="#fff" opacity="0.7"/></svg></span>
+      <span class="game-tile__label">Mix Colors</span>
+      <span class="game-tile__hint">Yellow and blue make green!</span>
+    </a>
+    <a class="game-tile game-tile--tangram" id="tile-tangram" href="tangram.html">
+      <span class="game-tile__art game-tile__art--puzzle" aria-hidden="true"><svg viewBox="-60 -44 112 88" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M-28 0 L0 -28 L0 28 Z" fill="#ef5350"/><path d="M28 0 L0 28 L0 -28 Z" fill="#42a5f5"/><path d="M-28 0 L-48 20 L-48 -20 Z" fill="#ab47bc"/><path d="M0 -28 L-14 -14 L-42 -14 L-28 -28 Z" fill="#26c6da"/><path d="M0 28 L-14 14 L-28 28 Z" fill="#66bb6a"/><path d="M-14 14 L-28 28 L-42 14 Z" fill="#ffca28"/><circle cx="14" cy="-6" r="5" fill="#fff" stroke="#263238"/><circle cx="15" cy="-6" r="2.6" fill="#263238" stroke="none"/></svg></span>
+      <span class="game-tile__label">Tangrams</span>
+      <span class="game-tile__hint">Fit the pieces together!</span>
+    </a>
+    <a class="game-tile game-tile--dots" id="tile-dots" href="dots.html">
+      <span class="game-tile__art game-tile__art--puzzle" aria-hidden="true"><svg viewBox="0 0 126 96" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M22 72 L40 26 L72 58" stroke="#fff" stroke-width="13"/><path d="M22 72 L40 26" stroke="#ef5350" stroke-width="8"/><path d="M40 26 L72 58" stroke="#ff9800" stroke-width="8"/><g stroke="#fff" stroke-width="3"><circle cx="22" cy="72" r="18" fill="#ef5350"/><circle cx="40" cy="26" r="18" fill="#ff9800"/><circle cx="72" cy="58" r="18" fill="#ffca28"/></g><circle cx="104" cy="26" r="18" fill="#fff" stroke="#4527a0" stroke-width="3"/><g fill="#263238" font-family="Andika, sans-serif" font-weight="700" font-size="25" text-anchor="middle"><text x="22" y="81">1</text><text x="40" y="35">2</text><text x="72" y="67">3</text><text x="104" y="35">4</text></g></svg></span>
+      <span class="game-tile__label">Connect the Dots</span>
+      <span class="game-tile__hint">What will it be?</span>
+    </a>
+  </div>
 </main>
+<div class="grown-ups" id="add-app-steps" role="dialog" aria-modal="true" aria-labelledby="add-app-title" hidden>
+  <div class="add-app__arrow" aria-hidden="true">↑</div>
+  <div class="grown-ups__card add-app">
+    <button type="button" class="grown-ups__close" aria-label="Close">×</button>
+    <h2 class="add-app__title" id="add-app-title">Put Aria's Playroom on the Home Screen</h2>
+    <ol class="add-app__steps">
+      <li class="add-app__step-on-ipad">Tap <svg class="add-app__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9.5H6v11h12v-11h-2.5M12 15V3.5M8.5 7 12 3.5 15.5 7"/></svg> <b>Share</b> at the top of Safari.</li>
+      <li class="add-app__step-on-iphone">Open Safari's menu and tap <svg class="add-app__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9.5H6v11h12v-11h-2.5M12 15V3.5M8.5 7 12 3.5 15.5 7"/></svg> <b>Share</b>.</li>
+      <li>Tap <svg class="add-app__icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg> <b>Add to Home Screen</b>. It may be under View More.</li>
+      <li>Tap <b>Add</b>.</li>
+    </ol>
+  </div>
+</div>
 <script src="shared/touch-guard.js"></script>
 <script src="shared/season-art.js"></script>
 <script src="shared/season-looks.js"></script>

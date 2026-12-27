@@ -4,6 +4,10 @@ This is a static child-facing web app, served over HTTP (GitHub Pages). Don't
 open it from `file://`: Chrome blocks the animal sound fetches there. Locally,
 run `python3 -m http.server 8080`. There is no build step.
 
+The home page's cards are written in `index.html`, so she sees every game before
+any script loads. Above the divider they stand in the order they were made, and a
+new game's card goes last there.
+
 Before extending a game, read the closest existing mode from start to finish and
 match its round, difficulty, feedback, and cleanup patterns. Difficulty changes
 at a round or board boundary. Never show a numeric level to the child; progress
@@ -86,7 +90,7 @@ something she can see or touch, add to `e2e/` a check that plays it, using
 `open`, `press` and `proof` from `e2e/play.js`, and look at its screenshots. Skip
 the app's own pauses with `page.clock.runFor(ms)` instead of sitting through
 them. The iPad sizes are Chrome emulating touch, not Safari, so something that
-depends on WebKit still needs a real iPad.
+depends on WebKit needs trying in Safari, on a simulated iPad or a real one.
 
 Finished work goes straight to `master`: no feature branch, no pull request, and
 no need to ask first. One person works on this, so a PR has nobody to review it.
@@ -95,8 +99,13 @@ session starts you on a branch anyway, land it on `master` before you finish
 rather than leaving it open.
 
 GitHub runs the same command on every push to master, with the screenshots in the
-run's `e2e-proof` artifact. It holds nothing back: a push reaches her in under a
+run's `e2e-proof` artifact. It holds nothing back: a push is live in under a
 minute either way. If that run fails, fix master right away.
+
+The app opens from a copy saved on the iPad (`sw.js`), so it's instant and works
+with no connection. Opening any page fetches the new version if there is one, and
+the pages opened after that show it. A change she needs right away therefore takes
+two openings, not one.
 
 Several sessions push to master at once, so never force-push: if a push is
 rejected, rebase onto the latest master, rerun the check and push again.

@@ -41,7 +41,9 @@ atEverySize(function (test) {
   });
 
   test('every game shows at once, with nothing to scroll', async ({ page, proof }) => {
-    for (const season of ['christmas', 'none']) {
+    const biggestIpad = { width: 1024, height: 1292 };
+    for (const [season, size] of [['christmas', page.viewportSize()], ['none', page.viewportSize()], ['none', biggestIpad]]) {
+      await page.setViewportSize(size);
       await page.goto('/index.html?season=' + season);
       await page.clock.runFor(1500);
       const seen = await page.evaluate(function () {
@@ -50,7 +52,7 @@ atEverySize(function (test) {
           const edge = card.getBoundingClientRect();
           return Array.from(card.children).some(function (part) {
             const box = part.getBoundingClientRect();
-            return part.scrollWidth > part.clientWidth + 1 || box.top < edge.top || box.bottom > edge.bottom;
+            return part.scrollWidth > part.clientWidth + 1 || parseFloat(getComputedStyle(part).fontSize) > part.clientHeight || box.top < edge.top || box.bottom > edge.bottom;
           });
         };
         return {
@@ -67,8 +69,40 @@ atEverySize(function (test) {
       expect(seen.spilling, 'pictures or names that do not fit their card').toEqual([]);
       expect(seen.shortest, 'height of the smallest card').toBeGreaterThan(88);
       expect(seen.scrolls).toBe(false);
-      await proof('all-games-' + season);
+      await proof('all-games-' + season + '-' + size.width);
     }
+  });
+
+  test('every game is there before any script has loaded', async ({ page, proof }) => {
+    await page.route('**/*.js', function (route) { return route.fulfill({ contentType: 'text/javascript', body: '' }); });
+    await page.goto('/index.html');
+    const cards = page.locator('.game-tile');
+    expect(await cards.count()).toBeGreaterThanOrEqual(18);
+    for (const card of await cards.all()) await expect(card).toBeInViewport({ ratio: 1 });
+    await proof('no-scripts');
+    await cards.first().click();
+    await page.waitForURL('/alphabet.html');
+  });
+
+  test('Safari on a touch screen shows a grown-up how to add it to the home screen', async ({ page, press, hasTouch, proof }) => {
+    const add = page.locator('#add-app');
+    const steps = page.locator('#add-app-steps');
+    await page.addInitScript(function () { Object.defineProperty(navigator, 'standalone', { value: sessionStorage.fromHomeScreen === 'yes' }); });
+    await page.goto('/index.html');
+    await expect(add).toBeVisible({ visible: hasTouch });
+    if (!hasTouch) return;
+    expect(await page.evaluate(function () { return document.documentElement.scrollHeight <= innerHeight; })).toBe(true);
+    await press(add);
+    await expect(steps).toBeVisible();
+    await proof('add-to-home-screen');
+    await press(steps.locator('.grown-ups__close'));
+    await expect(steps).toBeHidden();
+    await press(add);
+    await press(steps, { position: { x: 20, y: 300 } });
+    await expect(steps).toBeHidden();
+    await page.evaluate(function () { sessionStorage.fromHomeScreen = 'yes'; });
+    await page.reload();
+    await expect(add).toBeHidden();
   });
 
   test('the snow waits while the home page scrolls', async ({ page, proof }) => {

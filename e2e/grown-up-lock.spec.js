@@ -71,7 +71,7 @@ atEverySize(function (test) {
     await runOutInMemory(page, open);
     await holdClock(page);
     await press(page.locator('#grown-ups'));
-    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await proof('grown-ups-question');
 
     const first = await answer(page, press, false);
@@ -86,7 +86,7 @@ atEverySize(function (test) {
 
     const key = page.locator('.grown-ups__key').first();
     await answer(page, press, false);
-    await press(page.locator('.grown-ups__close'));
+    await press(page.getByRole('dialog').locator('.grown-ups__close'));
     await page.clock.runFor(1000);
     await press(page.locator('#grown-ups'));
     await expect(key).toBeDisabled();
@@ -156,35 +156,35 @@ atEverySize(function (test) {
     await goHome(page, press);
 
     await limit.selectOption('15');
-    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await expect(limit).toHaveValue('10');
     await proof('limit-asks');
-    await press(page.locator('.grown-ups__close'));
-    await expect(page.locator('.grown-ups')).toBeHidden();
+    await press(page.getByRole('dialog').locator('.grown-ups__close'));
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
     await open('memory.html');
     await expect(page.locator('#play-timer')).toHaveText(/^(10:00|9:\d\d) left$/);
     await goHome(page, press);
 
     await limit.selectOption('5');
-    await expect(page.locator('.grown-ups')).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
     await open('memory.html');
     await expect(page.locator('#play-timer')).toHaveText(/^(5:00|4:\d\d) left$/);
     await goHome(page, press);
 
     await limit.selectOption('custom');
     await expect(page.locator('#custom-minutes')).toHaveValue('5');
-    await expect(page.locator('.grown-ups')).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
     await page.locator('#custom-minutes').fill('30');
     await page.locator('#custom-minutes').dispatchEvent('change');
-    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await expect(limit).toHaveValue('5');
     await expect(page.locator('#custom-minutes')).toBeHidden();
-    await press(page.locator('.grown-ups__close'));
+    await press(page.getByRole('dialog').locator('.grown-ups__close'));
 
     await limit.selectOption('unlimited');
-    await expect(page.locator('.grown-ups')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await answer(page, press, true);
-    await expect(page.locator('.grown-ups')).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
     await expect(limit).toHaveValue('unlimited');
     await open('memory.html');
     await page.clock.runFor(2000);

@@ -25,6 +25,13 @@ test('every page can be put on the home screen, with the same icon', () => {
   });
 });
 
+test('its name is the same under the icon as on the page', () => {
+  const home = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const name = /<title>([^<]+)<\/title>/.exec(home)[1];
+  assert.strictEqual(app.name, name);
+  assert.strictEqual(app.short_name, name);
+});
+
 test('from the home screen it opens on the home page, without the browser around it', () => {
   assert.strictEqual(app.display, 'standalone');
   assert.strictEqual(app.start_url, './');
@@ -38,4 +45,14 @@ test('the icons are the size they say and fill their square', () => {
     assert.strictEqual(png.width + 'x' + png.height, icon.sizes, icon.src);
     assert.strictEqual(png.color, COLOR_WITHOUT_TRANSPARENCY, icon.src + ' has see-through parts');
   });
+});
+
+test('the home page lays out as many cards as it has, one for every game', () => {
+  const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const grids = Array.from(page.matchAll(/<div class="game-grid" id="([\w-]+)" style="--games: (\d+)">([\s\S]*?)\n\s*<\/div>/g));
+  assert.strictEqual(grids.length, 2);
+  grids.forEach(([, id, games, cards]) => { assert.strictEqual((cards.match(/<a class="game-tile/g) || []).length, Number(games), id); });
+  const onCards = Array.from(page.matchAll(/<a class="game-tile[^>]*id="tile-([\w-]+)"/g), (match) => match[1]);
+  const games = fs.readFileSync(path.join(ROOT, 'data', 'activities.js'), 'utf8');
+  assert.deepStrictEqual(onCards, Array.from(games.matchAll(/\{ id: '([\w-]+)'/g), (match) => match[1]));
 });
