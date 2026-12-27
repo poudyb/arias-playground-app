@@ -9,6 +9,8 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html { -webkit-tap-highlight-color: transparent; }
+
 .picture-card__name {
   flex: 0 0 auto;
   font-family: var(--font-letters);

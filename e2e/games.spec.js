@@ -12,6 +12,11 @@ atEverySize(function (test) {
       await page.clock.runFor(1000);
       const free = page.locator('.mode-btn[data-mode="freeplay"]');
       if (await free.count()) await expect(free, game + ' opens on Free Play').not.toHaveClass(/\bactive\b/);
+      const flashing = await page.locator('body *').evaluateAll(function (parts) {
+        return parts.filter(function (part) { return getComputedStyle(part).webkitTapHighlightColor !== 'rgba(0, 0, 0, 0)'; })
+          .map(function (part) { return part.id || part.getAttribute('class') || part.tagName; });
+      });
+      expect(flashing, 'parts of ' + game + ' where the browser flashes a square over her touch').toEqual([]);
       await proof(game.replace('.html', ''));
       await page.goBack();
     }
