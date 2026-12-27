@@ -16,6 +16,8 @@ const CURIOUS_FOR_MS = 9000;
 // In Catch It the hook has to stay on a fish this long, so passing over one on
 // the way to another is not an answer.
 const LINGER_SECONDS = 0.4;
+const REEL_NOTE_PX = 22;
+const REEL_NOTE_SECONDS = 0.13;
 const LEAP_SECONDS = 0.75;
 const LOOK_SECONDS = 1.7;
 const AWAY_SECONDS = 0.6;
@@ -149,7 +151,7 @@ function layout(w, h) {
       s.homeY = laneY(s.lane);
     });
   }
-  hook = { x: w * 0.55, y: sea.top + (sea.floor - sea.top) * 0.3, vx: 0, vy: 0, fish: null, rise: 0, ticked: 0 };
+  hook = { x: w * 0.55, y: sea.top + (sea.floor - sea.top) * 0.3, vx: 0, vy: 0, fish: null, rise: 0, sungAt: 0, sungY: 0, notes: 0 };
   boat.x = w * 0.45;
   rope = [];
 }
@@ -417,7 +419,9 @@ function bite(s) {
   hook.fish = s;
   hook.chase = null;
   hook.rise = 0;
-  hook.ticked = hook.y;
+  hook.sungY = hook.y;
+  hook.sungAt = clock;
+  hook.notes = 0;
   sound('boing');
   burst('bubble', hook.x, hook.y, 9);
   if (mode === 'catch') hint.stop();
@@ -433,9 +437,11 @@ function stepHook(dt) {
     const pull = finger && finger.y < hook.y - 10 ? sea.h * 0.62 : 0;
     ty = hook.y - Math.max(sea.h * 0.2 + hook.rise * sea.h * 0.75, pull) * dt * 6;
     tx = finger ? finger.x : hook.x;
-    if (hook.ticked - hook.y > 22) {
-      hook.ticked = hook.y;
-      audio.playStep();
+    if (hook.sungY - hook.y > REEL_NOTE_PX && clock - hook.sungAt > REEL_NOTE_SECONDS) {
+      hook.sungY = hook.y;
+      hook.sungAt = clock;
+      audio.playPluck(hook.notes);
+      hook.notes += 1;
     }
   } else if (hook.chase && hook.chase.state === 'swim') {
     const at = mouthOf(hook.chase);

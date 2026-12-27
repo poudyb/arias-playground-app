@@ -649,7 +649,8 @@ const ALIVE_FRONTS = {
 function createAliveSounds(audio) {
   const clips = {};
 
-  function tone(ctx, at, type, from, to, volume, length) {
+  function tone(line, at, type, from, to, volume, length) {
+    const ctx = line.ctx;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
@@ -659,12 +660,13 @@ function createAliveSounds(audio) {
     gain.gain.exponentialRampToValueAtTime(volume, at + Math.min(0.03, length * 0.3));
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(line.out);
     osc.start(at);
     osc.stop(at + length + 0.02);
   }
 
-  function rush(ctx, at, from, to, volume, length) {
+  function rush(line, at, from, to, volume, length) {
+    const ctx = line.ctx;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -680,11 +682,12 @@ function createAliveSounds(audio) {
     gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
     noise.connect(low);
     low.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(line.out);
     noise.start(at);
   }
 
-  function throat(ctx, at, from, top, to, length) {
+  function throat(line, at, from, top, to, length) {
+    const ctx = line.ctx;
     const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0, beat = 0; i < data.length; beat++) {
@@ -703,7 +706,8 @@ function createAliveSounds(audio) {
     return source;
   }
 
-  function mouth(ctx, source, at, length, size, volume, opens, shapes) {
+  function mouth(line, source, at, length, size, volume, opens, shapes) {
+    const ctx = line.ctx;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0, at);
     opens.forEach(function(point) { gain.gain.linearRampToValueAtTime(point[1] * volume, at + point[0] * length); });
@@ -719,18 +723,19 @@ function createAliveSounds(audio) {
       filter.connect(level);
       level.connect(gain);
     });
-    gain.connect(ctx.destination);
+    gain.connect(line.out);
   }
 
   const made = {
-    boing: function(ctx, at) { tone(ctx, at, 'sine', 210, 520, 0.12, 0.17); },
-    step: function(ctx, at) { tone(ctx, at, 'sine', 190, 110, 0.07, 0.07); },
-    thud: function(ctx, at) { tone(ctx, at, 'sine', 95, 45, 0.3, 0.2); },
-    pop: function(ctx, at) { tone(ctx, at, 'sine', 420, 980, 0.1, 0.09); },
-    tick: function(ctx, at) {
-      [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05].forEach(function(gap, i) { tone(ctx, at + gap, 'triangle', i % 2 ? 1250 : 1750, i % 2 ? 1150 : 1600, 0.1, 0.035); });
+    boing: function(line, at) { tone(line, at, 'sine', 210, 520, 0.12, 0.17); },
+    step: function(line, at) { tone(line, at, 'sine', 190, 110, 0.07, 0.07); },
+    thud: function(line, at) { tone(line, at, 'sine', 95, 45, 0.3, 0.2); },
+    pop: function(line, at) { tone(line, at, 'sine', 420, 980, 0.1, 0.09); },
+    tick: function(line, at) {
+      [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05].forEach(function(gap, i) { tone(line, at + gap, 'triangle', i % 2 ? 1250 : 1750, i % 2 ? 1150 : 1600, 0.1, 0.035); });
     },
-    hum: function(ctx, at) {
+    hum: function(line, at) {
+      const ctx = line.ctx;
       const voice = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const level = ctx.createGain();
@@ -752,84 +757,84 @@ function createAliveSounds(audio) {
       depth.connect(level.gain);
       voice.connect(filter);
       filter.connect(level);
-      level.connect(ctx.destination);
+      level.connect(line.out);
       voice.start(at);
       wobble.start(at);
       voice.stop(at + 1.15);
       wobble.stop(at + 1.15);
     },
-    splash: function(ctx, at) { rush(ctx, at, 2600, 380, 0.13, 0.7); },
-    whoosh: function(ctx, at) { rush(ctx, at, 500, 2400, 0.1, 0.6); },
-    rumble: function(ctx, at) {
-      rush(ctx, at, 160, 900, 0.4, 4.6);
-      tone(ctx, at + 1, 'sawtooth', 60, 220, 0.05, 3);
+    splash: function(line, at) { rush(line, at, 2600, 380, 0.13, 0.7); },
+    whoosh: function(line, at) { rush(line, at, 500, 2400, 0.1, 0.6); },
+    rumble: function(line, at) {
+      rush(line, at, 160, 900, 0.4, 4.6);
+      tone(line, at + 1, 'sawtooth', 60, 220, 0.05, 3);
     },
-    horn: function(ctx, at) {
+    horn: function(line, at) {
       [0, 0.24].forEach(function(gap) {
-        tone(ctx, at + gap, 'triangle', 392, 390, 0.13, 0.17);
-        tone(ctx, at + gap, 'triangle', 494, 492, 0.1, 0.17);
+        tone(line, at + gap, 'triangle', 392, 390, 0.13, 0.17);
+        tone(line, at + gap, 'triangle', 494, 492, 0.1, 0.17);
       });
     },
-    toot: function(ctx, at) {
+    toot: function(line, at) {
       [0, 0.4].forEach(function(gap, i) {
-        [466, 587, 698].forEach(function(f) { tone(ctx, at + gap, 'triangle', f, f * 0.98, 0.07, i ? 0.7 : 0.3); });
+        [466, 587, 698].forEach(function(f) { tone(line, at + gap, 'triangle', f, f * 0.98, 0.07, i ? 0.7 : 0.3); });
       });
     },
-    twinkle: function(ctx, at) {
-      [1047, 1319, 1568, 2093].forEach(function(f, i) { tone(ctx, at + i * 0.09, 'sine', f, f, 0.07, 0.4); });
+    twinkle: function(line, at) {
+      [1047, 1319, 1568, 2093].forEach(function(f, i) { tone(line, at + i * 0.09, 'sine', f, f, 0.07, 0.4); });
     },
-    tweet: function(ctx, at) {
-      [0, 0.16, 0.32, 0.56].forEach(function(gap, i) { tone(ctx, at + gap, 'sine', 2100 + i * 160, 3000 + i * 100, 0.06, 0.1); });
+    tweet: function(line, at) {
+      [0, 0.16, 0.32, 0.56].forEach(function(gap, i) { tone(line, at + gap, 'sine', 2100 + i * 160, 3000 + i * 100, 0.06, 0.1); });
     },
-    whale: function(ctx, at) {
-      tone(ctx, at, 'sine', 160, 330, 0.16, 0.9);
-      tone(ctx, at + 0.85, 'sine', 340, 140, 0.16, 1.1);
+    whale: function(line, at) {
+      tone(line, at, 'sine', 160, 330, 0.16, 0.9);
+      tone(line, at + 0.85, 'sine', 340, 140, 0.16, 1.1);
     },
-    roar: function(ctx, at) {
-      tone(ctx, at, 'sawtooth', 150, 62, 0.16, 0.9);
-      tone(ctx, at, 'square', 78, 44, 0.07, 0.9);
-      rush(ctx, at, 900, 180, 0.12, 0.9);
+    roar: function(line, at) {
+      tone(line, at, 'sawtooth', 150, 62, 0.16, 0.9);
+      tone(line, at, 'square', 78, 44, 0.07, 0.9);
+      rush(line, at, 900, 180, 0.12, 0.9);
     },
-    buzz: function(ctx, at) {
-      tone(ctx, at, 'sawtooth', 190, 230, 0.05, 0.5);
-      tone(ctx, at + 0.5, 'sawtooth', 230, 180, 0.05, 0.5);
+    buzz: function(line, at) {
+      tone(line, at, 'sawtooth', 190, 230, 0.05, 0.5);
+      tone(line, at + 0.5, 'sawtooth', 230, 180, 0.05, 0.5);
     },
-    cluck: function(ctx, at, up) {
-      [0, 0.15, 0.3].forEach(function(gap) { tone(ctx, at + gap, 'triangle', 620 * up, 420 * up, 0.12, 0.07); });
-      tone(ctx, at + 0.47, 'triangle', 480 * up, 900 * up, 0.13, 0.26);
+    cluck: function(line, at, up) {
+      [0, 0.15, 0.3].forEach(function(gap) { tone(line, at + gap, 'triangle', 620 * up, 420 * up, 0.12, 0.07); });
+      tone(line, at + 0.47, 'triangle', 480 * up, 900 * up, 0.13, 0.26);
     },
-    hoot: function(ctx, at, up) {
-      tone(ctx, at, 'sine', 400 * up, 370 * up, 0.18, 0.24);
-      tone(ctx, at + 0.38, 'sine', 410 * up, 330 * up, 0.18, 0.6);
+    hoot: function(line, at, up) {
+      tone(line, at, 'sine', 400 * up, 370 * up, 0.18, 0.24);
+      tone(line, at + 0.38, 'sine', 410 * up, 330 * up, 0.18, 0.6);
     },
-    squeak: function(ctx, at, up) { [0, 0.14, 0.34].forEach(function(gap) { tone(ctx, at + gap, 'sine', 1700 * up, 2500 * up, 0.08, 0.09); }); },
-    chatter: function(ctx, at, up) {
-      [0, 0.1, 0.2, 0.34, 0.44, 0.54].forEach(function(gap, i) { tone(ctx, at + gap, 'triangle', (i % 2 ? 760 : 540) * up, (i % 2 ? 1050 : 820) * up, 0.12, 0.08); });
+    squeak: function(line, at, up) { [0, 0.14, 0.34].forEach(function(gap) { tone(line, at + gap, 'sine', 1700 * up, 2500 * up, 0.08, 0.09); }); },
+    chatter: function(line, at, up) {
+      [0, 0.1, 0.2, 0.34, 0.44, 0.54].forEach(function(gap, i) { tone(line, at + gap, 'triangle', (i % 2 ? 760 : 540) * up, (i % 2 ? 1050 : 820) * up, 0.12, 0.08); });
     },
-    honk: function(ctx, at, up) {
-      [0, 0.24, 0.48].forEach(function(gap) { tone(ctx, at + gap, 'sawtooth', 330 * up, 250 * up, 0.07, 0.17); });
+    honk: function(line, at, up) {
+      [0, 0.24, 0.48].forEach(function(gap) { tone(line, at + gap, 'sawtooth', 330 * up, 250 * up, 0.07, 0.17); });
     },
-    yip: function(ctx, at, up) { [0, 0.2].forEach(function(gap) { tone(ctx, at + gap, 'triangle', 700 * up, 1250 * up, 0.14, 0.11); }); },
-    bubbles: function(ctx, at, up) {
-      [0, 0.11, 0.2, 0.36, 0.44, 0.58].forEach(function(gap, i) { tone(ctx, at + gap, 'sine', (300 + i % 3 * 120) * up, (620 + i % 3 * 160) * up, 0.11, 0.08); });
+    yip: function(line, at, up) { [0, 0.2].forEach(function(gap) { tone(line, at + gap, 'triangle', 700 * up, 1250 * up, 0.14, 0.11); }); },
+    bubbles: function(line, at, up) {
+      [0, 0.11, 0.2, 0.36, 0.44, 0.58].forEach(function(gap, i) { tone(line, at + gap, 'sine', (300 + i % 3 * 120) * up, (620 + i % 3 * 160) * up, 0.11, 0.08); });
     },
-    munch: function(ctx, at) {
-      rush(ctx, at, 1700, 500, 0.2, 0.12);
-      tone(ctx, at, 'triangle', 190, 110, 0.12, 0.09);
+    munch: function(line, at) {
+      rush(line, at, 1700, 500, 0.2, 0.12);
+      tone(line, at, 'triangle', 190, 110, 0.12, 0.09);
     },
-    burp: function(ctx, at, up) {
+    burp: function(line, at, up) {
       const length = 0.5 * Math.sqrt(1.1 / up);
-      mouth(ctx, throat(ctx, at, 112 * up, 124 * up, 70 * up, length), at, length, Math.sqrt(up), 1.3, [[0.02, 0.7], [0.1, 1], [0.5, 0.75], [0.85, 0.5], [0.92, 0]], [
+      mouth(line, throat(line, at, 112 * up, 124 * up, 70 * up, length), at, length, Math.sqrt(up), 1.3, [[0.02, 0.7], [0.1, 1], [0.5, 0.75], [0.85, 0.5], [0.92, 0]], [
         ['bandpass', 5, 1, [[0, 250], [0.1, 520], [0.8, 480], [0.92, 250]]],
         ['bandpass', 7, 0.75, [[0, 800], [0.1, 1300], [0.8, 1250], [0.92, 800]]],
         ['bandpass', 8, 0.35, [[0, 1900], [0.1, 1650], [1, 1650]]],
         ['lowpass', 0.7, 0.12, [[0, 350]]]
       ]);
-      rush(ctx, at + length * 0.94, 2500, 800, 0.04, 0.03);
+      rush(line, at + length * 0.94, 2500, 800, 0.04, 0.03);
     },
-    snore: function(ctx, at) {
-      rush(ctx, at, 260, 700, 0.16, 0.9);
-      rush(ctx, at + 1.1, 900, 260, 0.1, 0.9);
+    snore: function(line, at) {
+      rush(line, at, 260, 700, 0.16, 0.9);
+      rush(line, at + 1.1, 900, 260, 0.1, 0.9);
     }
   };
 
@@ -844,11 +849,13 @@ function createAliveSounds(audio) {
           });
       }
       clips[key].then(function(buffer) {
-        const source = ctx.createBufferSource();
-        source.buffer = buffer;
-        source.playbackRate.value = up;
-        source.connect(ctx.destination);
-        source.start();
+        audio.playAlone(key, function(line, at) {
+          const source = line.ctx.createBufferSource();
+          source.buffer = buffer;
+          source.playbackRate.value = up;
+          source.connect(line.out);
+          source.start(at);
+        });
       }).catch(function() { delete clips[key]; });
     });
   }
@@ -860,7 +867,7 @@ function createAliveSounds(audio) {
       playClip(key, up || 1);
       return;
     }
-    audio.whenRunning(function(ctx) { made[key](ctx, ctx.currentTime, up || 1); });
+    audio.playAlone(key, function(line, at) { made[key](line, at, up || 1); });
   };
 }
 

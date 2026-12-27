@@ -37,6 +37,25 @@ try {
   if (navigator.audioSession) navigator.audioSession.type = 'playback';
 } catch (_) {}
 
+const NOTE_ATTACK_SECONDS = 0.012;
+const NOTE_LOOKAHEAD_SECONDS = 0.01;
+const TAKE_OVER_SECONDS = 0.008;
+
+function playNote(line, note) {
+  const osc = line.ctx.createOscillator();
+  const gain = line.ctx.createGain();
+  osc.type = note.type;
+  osc.frequency.setValueAtTime(note.from, note.at);
+  if (note.to) osc.frequency.exponentialRampToValueAtTime(note.to, note.at + note.glide);
+  gain.gain.setValueAtTime(0, note.at);
+  gain.gain.linearRampToValueAtTime(note.level, note.at + NOTE_ATTACK_SECONDS);
+  gain.gain.setTargetAtTime(0, note.at + note.hold, note.fade);
+  osc.connect(gain);
+  gain.connect(line.out);
+  osc.start(note.at);
+  osc.stop(note.at + note.hold + note.fade * 7);
+}
+
 function createAudioFeedback() {
   let audioCtx = null;
 
@@ -77,6 +96,18 @@ function createAudioFeedback() {
     return true;
   }
 
+  const ringing = {};
+
+  function playAlone(name, schedule) {
+    whenRunning(function(ctx) {
+      const line = { ctx: ctx, out: ctx.createGain() };
+      line.out.connect(ctx.destination);
+      if (ringing[name]) ringing[name].gain.setTargetAtTime(0, ctx.currentTime, TAKE_OVER_SECONDS);
+      ringing[name] = line.out;
+      schedule(line, ctx.currentTime + NOTE_LOOKAHEAD_SECONDS);
+    });
+  }
+
   function decode(data) {
     const ctx = ensureAudioCtx();
     return new Promise(function(resolve, reject) {
@@ -86,20 +117,20 @@ function createAudioFeedback() {
   }
 
   // A shake of sleigh bells over the top of a happy sound, at Christmas.
-  function ringBells(ctx, at, shakes) {
+  function ringBells(line, at, shakes) {
     if (typeof SEASON === 'undefined' || !SEASON.bells) return;
     for (let i = 0; i < shakes; i++) {
       [2637, 3520, 4699, 6272].forEach(function(freq, k) {
         const start = at + i * 0.13 + k * 0.004;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const osc = line.ctx.createOscillator();
+        const gain = line.ctx.createGain();
         osc.type = 'sine';
         osc.frequency.value = freq * (1 + (i % 2) * 0.012);
         gain.gain.setValueAtTime(0.0001, start);
         gain.gain.exponentialRampToValueAtTime((i % 2 ? 0.012 : 0.02) / (1 + k * 0.4), start + 0.006);
         gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(line.out);
         osc.start(start);
         osc.stop(start + 0.26);
       });
@@ -107,35 +138,17 @@ function createAudioFeedback() {
   }
 
   function playChime() {
-    whenRunning(function(ctx) {
-      ringBells(ctx, ctx.currentTime + 0.05, 4);
+    playAlone('chime', function(line, at) {
+      ringBells(line, at + 0.05, 4);
       [523.25, 659.25, 783.99].forEach(function(freq, index) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.value = 0.15;
-        gain.gain.setTargetAtTime(0, ctx.currentTime + index * 0.1 + 0.08, 0.02);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + index * 0.1);
-        osc.stop(ctx.currentTime + index * 0.1 + 0.2);
+        playNote(line, { type: 'sine', from: freq, at: at + index * 0.1, level: 0.15, hold: 0.08, fade: 0.02 });
       });
     });
   }
 
   function playBuzzer() {
-    whenRunning(function(ctx) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.value = 200;
-      gain.gain.value = 0.08;
-      gain.gain.setTargetAtTime(0, ctx.currentTime + 0.25, 0.03);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.35);
+    playAlone('buzzer', function(line, at) {
+      playNote(line, { type: 'sawtooth', from: 200, at: at, level: 0.08, hold: 0.25, fade: 0.03 });
     });
   }
 
@@ -198,18 +211,9 @@ function createAudioFeedback() {
   // gentle so a missed memory flip never feels like a mistake (that is what the
   // buzzer is for, reserved for unforced errors).
   function playSoftTone() {
-    whenRunning(function(ctx) {
+    playAlone('soft tone', function(line, at) {
       [494.0, 440.0].forEach(function(freq, index) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.value = 0.05;
-        gain.gain.setTargetAtTime(0, ctx.currentTime + index * 0.12 + 0.05, 0.03);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + index * 0.12);
-        osc.stop(ctx.currentTime + index * 0.12 + 0.2);
+        playNote(line, { type: 'sine', from: freq, at: at + index * 0.12, level: 0.05, hold: 0.05, fade: 0.03 });
       });
     });
   }
@@ -218,81 +222,33 @@ function createAudioFeedback() {
   // lands on a held major chord. Reserved for level-ups so it feels like a real
   // reward, distinct from the smaller per-match chime.
   function playFanfare() {
-    whenRunning(function(ctx) {
-      ringBells(ctx, ctx.currentTime + 0.1, 10);
+    playAlone('fanfare', function(line, at) {
+      ringBells(line, at + 0.1, 10);
       const run = [523.25, 659.25, 783.99, 1046.5];
       run.forEach(function(freq, index) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.value = freq;
-        gain.gain.value = 0.14;
-        gain.gain.setTargetAtTime(0, ctx.currentTime + index * 0.11 + 0.07, 0.03);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + index * 0.11);
-        osc.stop(ctx.currentTime + index * 0.11 + 0.22);
+        playNote(line, { type: 'triangle', from: freq, at: at + index * 0.11, level: 0.14, hold: 0.07, fade: 0.03 });
       });
-      const chordStart = ctx.currentTime + run.length * 0.11 + 0.02;
-      [523.25, 659.25, 783.99, 1046.5].forEach(function(freq) {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.value = 0.1;
-        gain.gain.setTargetAtTime(0, chordStart + 0.5, 0.06);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(chordStart);
-        osc.stop(chordStart + 0.95);
+      run.forEach(function(freq) {
+        playNote(line, { type: 'sine', from: freq, at: at + run.length * 0.11 + 0.02, level: 0.1, hold: 0.5, fade: 0.06 });
       });
     });
   }
 
   function playStep() {
-    whenRunning(function(ctx) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = 587.33;
-      gain.gain.value = 0.07;
-      gain.gain.setTargetAtTime(0, ctx.currentTime + 0.04, 0.025);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.16);
+    playAlone('step', function(line, at) {
+      playNote(line, { type: 'triangle', from: 587.33, at: at, level: 0.07, hold: 0.04, fade: 0.025 });
     });
   }
 
   function playHop() {
-    whenRunning(function(ctx) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(330, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.22);
-      gain.gain.value = 0.09;
-      gain.gain.setTargetAtTime(0, ctx.currentTime + 0.2, 0.04);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.36);
+    playAlone('hop', function(line, at) {
+      playNote(line, { type: 'sine', from: 330, to: 880, glide: 0.22, at: at, level: 0.09, hold: 0.2, fade: 0.04 });
     });
   }
 
   function playBump() {
-    whenRunning(function(ctx) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(180, ctx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.12);
-      gain.gain.value = 0.16;
-      gain.gain.setTargetAtTime(0, ctx.currentTime + 0.06, 0.03);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.2);
+    playAlone('bump', function(line, at) {
+      playNote(line, { type: 'sine', from: 180, to: 110, glide: 0.12, at: at, level: 0.16, hold: 0.06, fade: 0.03 });
     });
   }
 
@@ -361,7 +317,7 @@ function createAudioFeedback() {
   }
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
-  return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };
+  return { getAudioCtx, whenRunning, playAlone, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };
 }
 
 function setupInteractionUnlock(callbacks = []) {
