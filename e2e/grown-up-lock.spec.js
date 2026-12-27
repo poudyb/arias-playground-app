@@ -22,6 +22,10 @@ async function locked(page) {
   await expect(page.locator('#link-home')).toBeHidden();
 }
 
+async function holdClock(page) {
+  await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 10000);
+}
+
 async function runOutInMemory(page, open) {
   await page.locator('#play-limit').selectOption('custom');
   await page.locator('#custom-minutes').fill('1');
@@ -63,9 +67,9 @@ atEverySize(function (test) {
     await tab.close();
   });
 
-  test('a grown-up unlocks it, and each wrong answer rests longer, even across a reload', async ({ page, open, press, proof }) => {
+  test('each wrong answer rests longer', async ({ page, open, press, proof }) => {
     await runOutInMemory(page, open);
-    await page.clock.pauseAt(await page.evaluate(function () { return Date.now(); }) + 100);
+    await holdClock(page);
     await press(page.locator('#grown-ups'));
     await expect(page.locator('.grown-ups')).toBeVisible();
     await proof('grown-ups-question');
@@ -86,13 +90,9 @@ atEverySize(function (test) {
     await page.clock.runFor(1000);
     await press(page.locator('#grown-ups'));
     await expect(key).toBeDisabled();
-    await page.reload();
-    await locked(page);
-    await page.clock.runFor(1000);
-    await press(page.locator('#grown-ups'));
+    await page.clock.runFor(2000);
     await expect(key).toBeDisabled();
-    await proof('grown-ups-second-rest-after-reload');
-    await page.clock.runFor(2100);
+    await page.clock.runFor(1100);
     await expect(key).toBeEnabled();
 
     await answer(page, press, false);
@@ -100,9 +100,27 @@ atEverySize(function (test) {
     await expect(key).toBeDisabled();
     await page.clock.runFor(1100);
     await expect(key).toBeEnabled();
+  });
+
+  test('a reload does not cut the rest short', async ({ page, open, press, proof }) => {
+    await runOutInMemory(page, open);
+    await holdClock(page);
+    await press(page.locator('#grown-ups'));
+    await answer(page, press, false);
+    const key = page.locator('.grown-ups__key').first();
+    await expect(key).toBeDisabled();
     await page.reload();
     await locked(page);
+    await page.clock.runFor(1000);
+    await press(page.locator('#grown-ups'));
+    await expect(key).toBeDisabled();
+    await proof('grown-ups-rest-after-reload');
+    await page.clock.runFor(1100);
+    await expect(key).toBeEnabled();
+  });
 
+  test('a grown-up unlocks it, and it stays unlocked', async ({ page, open, press, proof }) => {
+    await runOutInMemory(page, open);
     await press(page.locator('#grown-ups'));
     await answer(page, press, true);
     await page.waitForURL('/index.html');
