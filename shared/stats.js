@@ -149,11 +149,8 @@ function normalizePaintStats(parsed) {
 
 function createTangramStats() {
   return {
-    freeWoken: 0,
     puzzlesDone: 0,
-    puzzlesHard: [],
-    usedFreeplay: false,
-    usedPuzzle: false
+    puzzlesHard: []
   };
 }
 
@@ -182,8 +179,7 @@ function createFishingStats() {
     wishesDone: 0,
     wishesHard: [],
     usedFreeplay: false,
-    usedCatch: false,
-    usedTank: false
+    usedCatch: false
   };
 }
 
