@@ -33,6 +33,17 @@ async function paintOnScreen(page) {
   }, shot.toString('base64'));
 }
 
+async function roomAboveJar(page) {
+  return page.locator('#paint-jar svg').evaluate(function (svg) {
+    const tops = Array.from(svg.querySelectorAll('path')).map(function (glass) {
+      const onScreen = glass.getScreenCTM();
+      const steps = Array.from({ length: 41 }, function (_, i) { return glass.getPointAtLength(glass.getTotalLength() * i / 40).matrixTransform(onScreen).y; });
+      return Math.min.apply(null, steps);
+    });
+    return Math.min.apply(null, tops) - document.querySelector('.paint-stage').getBoundingClientRect().top;
+  });
+}
+
 async function stir(page) {
   const box = await page.locator('#paint-canvas').boundingBox();
   const x = box.x + box.width / 2;
@@ -150,6 +161,7 @@ atEverySize(function (test) {
     await page.clock.runFor(1600);
     await press(page.locator('.paint-shelf [data-paint="blue"]'));
     await page.clock.runFor(1000);
+    expect(await roomAboveJar(page), 'the whole jar shows while it pours').toBeGreaterThanOrEqual(0);
     await proof('pouring');
     await page.clock.runFor(700);
     await stir(page);

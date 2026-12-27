@@ -157,16 +157,6 @@ body {
     opacity: 1;
   }
 
-.puzzle-buttons {
-    position: absolute;
-    left: 14px;
-    bottom: 14px;
-    z-index: 4;
-    display: flex;
-    gap: 14px;
-    align-items: flex-end;
-  }
-.puzzle-buttons[hidden] { display: none; }
 .puzzle-btn {
     width: clamp(58px, 10vmin, 84px);
     height: clamp(58px, 10vmin, 84px);
@@ -190,11 +180,6 @@ body {
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
   }
 .puzzle-btn:disabled { opacity: 0.35; }
-.puzzle-btn.is-ready { animation: puzzle-ready 1.6s ease-in-out infinite; }
-@keyframes puzzle-ready {
-    0%, 100% { box-shadow: 0 5px 0 #ef6c00, 0 0 0 0 rgba(255, 213, 79, 0.9); }
-    60%, 99% { box-shadow: 0 5px 0 #ef6c00, 0 0 0 22px rgba(255, 213, 79, 0); }
-  }
 
 /* ---- Time's up ---------------------------------------------------------------------------- */
 .session-end-card {

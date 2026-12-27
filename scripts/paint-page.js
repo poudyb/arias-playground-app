@@ -497,6 +497,10 @@ function ease(t) {
   return c * c * (3 - 2 * c);
 }
 
+function airScale(lipY) {
+  return Math.min(1.12, lipY / (jarWidth() * 1.4));
+}
+
 function updatePour(dt) {
   if (!pour) {
     if (washing || !waiting.length) return;
@@ -511,7 +515,7 @@ function updatePour(dt) {
     const t = ease(p.t / POUR_FLY_SECONDS);
     p.lip.x = p.from.x + (above.x - p.from.x) * t;
     p.lip.y = p.from.y + (above.y - p.from.y) * t - Math.sin(t * Math.PI) * 30;
-    p.scale = p.from.scale + (1.12 - p.from.scale) * t;
+    p.scale = p.from.scale + (airScale(above.y) - p.from.scale) * t;
     p.turn = p.turnFrom * (1 - t) - 10 * t;
     if (p.t >= POUR_FLY_SECONDS) nextPhase('tilt');
   } else if (p.phase === 'tilt') {
@@ -579,7 +583,7 @@ function heldPour(p, dt) {
   const wantY = over ? Math.max(jarWidth() * 0.82, land.y - geo.ry * 1.05) : at.y - jarWidth() * 0.6;
   p.lip.x += (wantX - p.lip.x) * Math.min(1, dt * 20);
   p.lip.y += (wantY - p.lip.y) * Math.min(1, dt * 20);
-  p.scale += (1.12 - p.scale) * Math.min(1, dt * 14);
+  p.scale += ((over ? airScale(wantY) : 1.12) - p.scale) * Math.min(1, dt * 14);
   p.turn += ((over || p.owed > 0 ? POUR_TILT_DEG : -8) - p.turn) * Math.min(1, dt * 15);
   if (over) p.spot = spot;
   if (over && p.owed <= 0 && p.turn < POUR_TILT_DEG * 0.8 && !at.done) {
