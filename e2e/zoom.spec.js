@@ -40,4 +40,37 @@ atEverySize(function (test) {
       }
     });
   }
+
+  test('two quick taps are never left to the browser, which would zoom in on them', async ({ page, hasTouch }) => {
+    if (!hasTouch) return;
+    const { width, height } = page.viewportSize();
+    for (const name of PAGES) {
+      await page.goto('/' + name + '?season=none');
+      await page.evaluate(function () {
+        window.taps = { lifted: 0, left: 0 };
+        window.addEventListener('touchend', function (event) {
+          window.taps.lifted += 1;
+          if (!event.defaultPrevented) window.taps.left += 1;
+        });
+        window.addEventListener('click', function (event) {
+          event.stopImmediatePropagation();
+          event.preventDefault();
+        }, true);
+      });
+      await page.touchscreen.tap(width / 2, height * 0.6);
+      await page.touchscreen.tap(width / 2, height * 0.6);
+      expect(await page.evaluate(function () { return window.taps; }), name).toEqual({ lifted: 2, left: 0 });
+    }
+  });
+
+  test('a grown-up can still pick how long to play', async ({ page, hasTouch }) => {
+    if (!hasTouch) return;
+    const left = page.evaluate(function () {
+      return new Promise(function (resolve) {
+        window.addEventListener('touchend', function (event) { resolve(!event.defaultPrevented); });
+      });
+    });
+    await page.locator('#play-limit').tap();
+    expect(await left, 'the menu opens from the browser\'s own tap').toBe(true);
+  });
 });

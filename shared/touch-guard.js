@@ -28,6 +28,7 @@
 
 (function () {
   const TAP_SLOP = 24;
+  const NEEDS_THE_BROWSERS_OWN_TAP = 'label, select, input';
   const touches = new Map();
 
   function onStart(event) {
@@ -44,6 +45,12 @@
     }
   }
 
+  function belongsToTheBrowser(touch) {
+    if (touch.moved) return true;
+    if (touch.overlaps) return false;
+    return document.documentElement.classList.contains('is-zoomed-in') || Boolean(touch.target.closest(NEEDS_THE_BROWSERS_OWN_TAP));
+  }
+
   function markOlderAsResting(finished) {
     for (const [id, touch] of touches) {
       if (id === finished) return;
@@ -57,7 +64,7 @@
       if (!held) continue;
       markOlderAsResting(touch.identifier);
       touches.delete(touch.identifier);
-      if (!held.overlaps || held.moved) continue;
+      if (belongsToTheBrowser(held)) continue;
       if (event.cancelable) event.preventDefault();
       if (held.resting || !held.target.isConnected || held.target.closest(':disabled')) continue;
       held.target.dispatchEvent(new MouseEvent('click', {
