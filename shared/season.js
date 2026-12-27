@@ -899,7 +899,7 @@ const SEASON = (function() {
       if (air) drawAir(0);
       strings.forEach(function(string) { drawString(string, 0); });
     }
-    window.addEventListener('resize', resize);
+    new ResizeObserver(resize).observe(front);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() {
       crownTitle();
       if (panorama && page === 'index') drawScenes();

@@ -53,11 +53,11 @@ function createPlayCanvas(canvas, options) {
     frame = requestAnimationFrame(run);
   }
 
-  window.addEventListener('resize', function() {
+  new ResizeObserver(function() {
     if (stopped) return;
     measure();
     wake();
-  });
+  }).observe(canvas);
 
   return {
     start: function() {

@@ -1298,11 +1298,13 @@ document.querySelectorAll('.mode-btn').forEach(function(btn) {
     btn.blur();
   });
 });
-window.addEventListener('resize', function() {
+const tableWatcher = new ResizeObserver(function() {
   layout();
   drawnFill = null;
   wake();
 });
+tableWatcher.observe(stageEl);
+tableWatcher.observe(tableEl);
 
 initGamePage({
   session: session,

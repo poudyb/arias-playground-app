@@ -564,9 +564,9 @@ whoBtn.addEventListener('click', function() {
   whoBtn.blur();
 });
 
-window.addEventListener('resize', function() {
+new ResizeObserver(function() {
   if (board) layoutField();
-});
+}).observe(stageEl);
 
 syncWhoButton();
 
