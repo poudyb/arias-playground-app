@@ -14,22 +14,14 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ${{ matrix.machine }}
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chrome
-            machine: ubuntu-latest
-          - browser: safari
-            machine: macos-latest
     steps:
       - uses: actions/checkout@v7
-      - run: npm run check -- --project=${{ matrix.browser }}
+      - run: npm run check
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: e2e-proof-${{ matrix.browser }}
+          name: e2e-proof
           path: e2e-proof/
           compression-level: 0

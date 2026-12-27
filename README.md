@@ -31,7 +31,7 @@ These functions live in `shared/*.js` and end with a small
 `require`d under Node while remaining plain globals in the browser.
 
 One command runs those and plays the app in headless Chrome at desktop and iPad
-sizes, and in WebKit, Safari's engine, at iPad sizes. It needs Node and Python 3,
+sizes, and on a Mac in WebKit, Safari's engine, at iPad sizes. It needs Node and Python 3,
 and installs Playwright and its browsers the first time.
 
 ```bash

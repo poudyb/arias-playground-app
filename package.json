@@ -5,7 +5,7 @@
   "description": "Aria's Playroom — static learning games. No runtime dependencies; unit tests use Node's built-in runner, end-to-end checks use Playwright.",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "precheck": "[ node_modules/.package-lock.json -nt package-lock.json ] && [ node_modules/.package-lock.json -nt package.json ] || { npm ci && playwright install --with-deps --only-shell chromium webkit; }",
+    "precheck": "[ node_modules/.package-lock.json -nt package-lock.json ] && [ node_modules/.package-lock.json -nt package.json ] || { npm ci && playwright install --with-deps --only-shell chromium $([ $(uname) = Darwin ] && echo webkit); }",
     "check": "playwright test",
     "check:ipad": "node --test ipad/ipad.test.js"
   },

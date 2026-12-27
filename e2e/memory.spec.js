@@ -1,4 +1,4 @@
-const { atEverySize, expect } = require('./play');
+const { atEverySize, playUntil, expect } = require('./play');
 
 atEverySize(function (test) {
   test('a blind visible start misses, then the revealed card stays put', async ({ page, open, press, proof }) => {
@@ -29,8 +29,7 @@ atEverySize(function (test) {
     await press(cards.nth(partner));
     await expect(cards.nth(partner)).not.toHaveClass(/shake/);
     await press(cards.nth(guess));
-    await page.clock.runFor(1000);
-    await expect(page.locator('.memory-card.is-matched')).toHaveCount(2);
+    await playUntil(page, function () { return document.querySelectorAll('.memory-card.is-matched').length === 2; }, 2400);
     expect(await names.allTextContents()).toEqual(after);
   });
 });

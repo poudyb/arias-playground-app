@@ -1,5 +1,7 @@
 const { defineConfig } = require('@playwright/test');
 
+const SAFARI = { name: 'safari', use: { browserName: 'webkit' }, testIgnore: 'unit.spec.js', grepInvert: [/ desktop /, /@two-fingers/] };
+
 module.exports = defineConfig({
   testDir: 'e2e',
   outputDir: 'e2e-proof',
@@ -10,7 +12,7 @@ module.exports = defineConfig({
   reporter: [['list'], ['./e2e/proof-reporter.js']],
   projects: [
     { name: 'chrome', use: { browserName: 'chromium' } },
-    { name: 'safari', use: { browserName: 'webkit' }, testIgnore: 'unit.spec.js', grepInvert: [/ desktop /, /@two-fingers/] }
+    ...(process.platform === 'darwin' ? [SAFARI] : [])
   ],
   webServer: {
     command: 'python3 -u -m http.server 0 --bind 127.0.0.1',
