@@ -1,4 +1,4 @@
-const { atEverySize, expect } = require('./play');
+const { atEverySize, drawLess, expect } = require('./play');
 
 atEverySize(function (test) {
   test('every game on the home page opens without errors', async ({ page, open, proof }) => {
@@ -7,6 +7,7 @@ atEverySize(function (test) {
     });
     expect(games.length).toBeGreaterThan(0);
     await proof('home');
+    await drawLess(page);
     for (const game of games) {
       await open(game);
       await page.clock.runFor(1000);

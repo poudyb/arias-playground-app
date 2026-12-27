@@ -1,4 +1,4 @@
-const { atEverySize, expect } = require('./play');
+const { atEverySize, drawLess, expect } = require('./play');
 
 async function answer(page, press, right) {
   const sum = await page.locator('.grown-ups__sum').textContent();
@@ -27,6 +27,7 @@ async function holdClock(page) {
 }
 
 async function runOutInMemory(page, open) {
+  await drawLess(page);
   await page.locator('#play-limit').selectOption('custom');
   await page.locator('#custom-minutes').fill('1');
   await page.locator('#custom-minutes').dispatchEvent('change');
