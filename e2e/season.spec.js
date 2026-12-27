@@ -200,6 +200,7 @@ atEverySize(function (test) {
   });
 
   test('no emoji on the home page can be painted ahead of its card', async ({ page }) => {
+    await drawLess(page);
     for (const season of ['none', 'christmas']) {
       await wear(page, 'index', season);
       const holding = await page.evaluate(function () {
