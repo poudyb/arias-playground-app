@@ -40,7 +40,39 @@ atEverySize(function (test) {
     await expect(page.locator('.is-opening')).toHaveCount(0);
   });
 
+  test('every game shows at once, with nothing to scroll', async ({ page, proof }) => {
+    for (const season of ['christmas', 'none']) {
+      await page.goto('/index.html?season=' + season);
+      await page.clock.runFor(1500);
+      const seen = await page.evaluate(function () {
+        const cards = Array.from(document.querySelectorAll('.game-tile'));
+        const spills = function (card) {
+          const edge = card.getBoundingClientRect();
+          return Array.from(card.children).some(function (part) {
+            const box = part.getBoundingClientRect();
+            return part.scrollWidth > part.clientWidth + 1 || box.top < edge.top || box.bottom > edge.bottom;
+          });
+        };
+        return {
+          offScreen: cards.filter(function (card) {
+            const box = card.getBoundingClientRect();
+            return box.top < 0 || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight;
+          }).map(function (card) { return card.id; }),
+          spilling: cards.filter(spills).map(function (card) { return card.id; }),
+          shortest: Math.min.apply(null, cards.map(function (card) { return card.offsetHeight; })),
+          scrolls: document.documentElement.scrollHeight > innerHeight
+        };
+      });
+      expect(seen.offScreen, 'games she would have to scroll to').toEqual([]);
+      expect(seen.spilling, 'pictures or names that do not fit their card').toEqual([]);
+      expect(seen.shortest, 'height of the smallest card').toBeGreaterThan(88);
+      expect(seen.scrolls).toBe(false);
+      await proof('all-games-' + season);
+    }
+  });
+
   test('the snow waits while the home page scrolls, and every card is drawn whole', async ({ page, proof }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
     await page.goto('/index.html?season=christmas');
     await page.clock.runFor(1500);
     await page.evaluate(function () {

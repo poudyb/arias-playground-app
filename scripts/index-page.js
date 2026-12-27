@@ -40,6 +40,7 @@ function renderTiles() {
     });
     (activity.below ? gameGridBelow : gameGrid).appendChild(link);
   });
+  [gameGrid, gameGridBelow].forEach(function(grid) { grid.style.setProperty('--games', grid.children.length); });
 }
 
 function syncCustomVisibility() {
