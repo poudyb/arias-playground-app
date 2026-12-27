@@ -81,6 +81,7 @@ atEverySize(function (test) {
   test('Free Play: what she builds gets a face and walks off', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('tangram.html');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(400);
     await expect(page.locator('#wake-btn')).toBeDisabled();
     const at = await page.evaluate(function () {

@@ -28,7 +28,7 @@ const FREE_ACTS = {
   tall: [['launch', 'space'], ['hop', 'meadow'], ['walk', 'meadow'], ['flutter', 'flowers']]
 };
 
-let mode = 'freeplay';
+let mode = 'puzzle';
 let pieces = [];
 let puzzle = null;
 let view = { u: 80, x: 0, y: 0 };
@@ -94,7 +94,9 @@ setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 const alive = createComeAlive(audio);
 
 const hint = createHintNudge({
-  idleMs: 9000,
+  idleMs: 60000,
+  flashEveryMs: 20000,
+  missThreshold: 5,
   onFlash: showHint,
   isActive: function() {
     return mode === 'puzzle' && puzzle != null && !puzzle.done && !held && !session.isSessionEnded();
@@ -559,9 +561,9 @@ function dealPuzzle() {
   const serial = roundSerial;
   introTimer = window.setTimeout(function() {
     introTimer = null;
-    if (serial === roundSerial && !session.isSessionEnded()) speakText('Can you make a ' + figure.name + '?', { rate: 0.9 });
+    if (serial === roundSerial && !session.isSessionEnded()) speakText('Make a ' + figure.name + '!', { rate: 0.9 });
   }, 650);
-  hint.reset(12000);
+  hint.reset();
   board.wake();
 }
 
@@ -689,7 +691,7 @@ function finishPuzzle() {
     if (serial !== roundSerial || session.isSessionEnded()) return;
     audio.playFanfare();
     celebrate();
-    speakText('You made a ' + figure.name + '!', { rate: 0.9 });
+    speakText(figure.name, { rate: 0.9 });
     nameEl.textContent = figure.name;
     nameEl.classList.add('is-shown');
     alive.start(wakingFigure(figure), { x: view.x, y: view.y, scale: view.u });
@@ -836,7 +838,6 @@ function wakeFree() {
   const pick = choices[Math.floor(Math.random() * choices.length)];
   session.mutateStats(function(stats) { stats.freeWoken += 1; });
   audio.playFanfare();
-  speakText('Wow! It woke up!', { rate: 0.95 });
   alive.start({
     name: 'friend', act: pick[0], place: pick[1], faces: at[0] >= middle[0] ? 1 : -1, sound: 'tweet', box: box, bones: bones,
     parts: shapes.map(function(shape, i) { return { points: shape, fill: pieces[i].color, coat: pieces[i].color, on: i }; }).concat([
@@ -1028,15 +1029,11 @@ function setMode(next) {
   layout(size.w, size.h);
   updateFreeButtons();
   board.wake();
-  introTimer = window.setTimeout(function() {
-    introTimer = null;
-    if (!session.isSessionEnded()) speakText('Build something, then wake it up!', { rate: 0.9 });
-  }, 420);
 }
 
 function startTangram() {
   if (session.isSessionEnded()) return;
-  setMode(readSessionMode(TANGRAM_SESSION_KEY, 'freeplay') === 'puzzle' ? 'puzzle' : 'freeplay');
+  setMode(readSessionMode(TANGRAM_SESSION_KEY, 'puzzle') === 'freeplay' ? 'freeplay' : 'puzzle');
 }
 
 canvasEl.addEventListener('pointerdown', onDown);

@@ -170,7 +170,7 @@ atEverySize(function (test) {
     }), 'each block says its name as it goes in').toBe(true);
     await page.clock.runFor(1500);
     await proof('sort-finished');
-    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('You put them all in!') >= 0; })).toBe(true);
+    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('Hooray! You did it!') >= 0; })).toBe(true);
     expect(await page.evaluate(function () { return played.indexOf('playBuzzer'); })).toBe(-1);
     expect(await page.evaluate(function () { return JSON.parse(sessionStorage.getItem('ariaShapesStats')).sortBoards; })).toBe(1);
     expect(await page.evaluate(function () { return JSON.parse(localStorage.getItem('ariaShapeSortLadder')).hits; }), 'one bump still counts as a smooth box').toBe(1);
@@ -292,7 +292,7 @@ atEverySize(function (test) {
       answers = await huntAnswers(page);
       const thing = answers.right[ask % answers.right.length];
       await tapThing(page, hasTouch, thing);
-      const line = await page.evaluate(function (key) { return huntFoundLine(huntThing(key)); }, thing);
+      const line = await page.evaluate(function (key) { return huntThing(key).name; }, thing);
       expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(line);
       expect(await page.evaluate(function () { return played[played.length - 1]; })).toBe('playChime');
       await expect(page.locator('.hunt-trace[data-trace="' + thing + '"]')).toHaveCount(1);
@@ -313,7 +313,7 @@ atEverySize(function (test) {
         await page.clock.runFor(2500);
       }
     }
-    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('What a great shape finder!') >= 0; })).toBe(true);
+    expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0 && heard.indexOf('Hooray! You did it!') >= 0; })).toBe(true);
     expect(await page.evaluate(function () { return huntRound.woke.length; })).toBe(asks);
     await playUntil(page, function () { return document.querySelectorAll('.hunt-thing--acting').length === huntRound.woke.length; }, 800);
     await tracedAndAwake(page);

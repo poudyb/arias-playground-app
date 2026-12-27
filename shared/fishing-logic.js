@@ -25,10 +25,10 @@ const MOST_IN_TANK = 16;
 // What changes from one level to the next. `picture` is whether the card shows
 // the fish as well as the words.
 const FISHING_LEVELS = [
-  { about: 'one color at a time ("a red fish")', asks: ['color'], counts: [1], fish: 5, picture: true },
-  { about: 'a color and how many ("3 blue fish")', asks: ['color'], counts: [2, 3], fish: 7, picture: true },
   { about: 'size and color ("a little green fish")', asks: ['size', 'color'], counts: [1], fish: 7, picture: true },
   { about: 'color and pattern ("a pink fish with stripes")', asks: ['color', 'pattern'], counts: [1], fish: 7, picture: true },
+  { about: 'size, color and how many ("2 little blue fish")', asks: ['size', 'color'], counts: [2, 3], fish: 8, picture: true },
+  { about: 'size, color and pattern ("a little pink fish with spots")', asks: ['size', 'color', 'pattern'], counts: [1], fish: 8, picture: true },
   { about: 'size, color and pattern, by listening, with no picture to match', asks: ['size', 'color', 'pattern'], counts: [1], fish: 8, picture: false }
 ];
 
@@ -97,9 +97,7 @@ function stockPond(wish, rung, rand) {
       size: wish.size || 'middle'
     };
     if (change === 'color') {
-      // While colors are all there is to go by, no red next to orange.
-      const not = [wish.color].concat(level.asks.length === 1 ? color.near : []);
-      look.color = otherThan(FISH_COLORS.map(function(c) { return c.key; }), not, rand);
+      look.color = otherThan(FISH_COLORS.map(function(c) { return c.key; }), [wish.color].concat(color.near), rand);
     }
     if (change === 'size') look.size = wish.size === 'big' ? 'little' : 'big';
     if (change === 'pattern') look.pattern = otherThan(FISH_PATTERNS, [wish.pattern], rand);
@@ -115,9 +113,9 @@ function wishWords(wish, spelled) {
   return (/^[aeiou]/.test(wishText(wish)) ? 'an ' : 'a ') + wishText(wish);
 }
 
-function fishWords(look) {
-  if (look.color === 'gold') return 'a golden fish';
-  return wishWords({ count: 1, color: look.color, pattern: look.pattern, size: look.size === 'middle' ? null : look.size });
+function fishName(look) {
+  if (look.color === 'gold') return 'golden fish';
+  return wishText({ color: look.color, pattern: look.pattern, size: look.size === 'middle' ? null : look.size });
 }
 
 function fishingRoundOutcome(misses, hinted) {
@@ -147,6 +145,6 @@ function readTank(raw) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     FISH_COLORS, FISH_PATTERNS, FISH_SIZES, FISH_KINDS, FISHING_LEVELS, MOST_IN_TANK,
-    fishFill, randomFish, makeWish, matchesWish, stockPond, wishWords, fishWords, fishingRoundOutcome, readTank
+    fishFill, randomFish, makeWish, matchesWish, stockPond, wishWords, fishName, fishingRoundOutcome, readTank
   };
 }

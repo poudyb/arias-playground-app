@@ -22,19 +22,22 @@ test('every other fish is wrong by just one of the things asked, and each of the
     const seen = {};
     fishing.stockPond(wish, rung).filter((look) => !fishing.matchesWish(look, wish)).forEach((look) => {
       const wrong = level.asks.filter((ask) => look[ask] !== wish[ask]);
-      assert.strictEqual(wrong.length, 1, fishing.fishWords(look) + ' for ' + fishing.wishWords(wish));
+      assert.strictEqual(wrong.length, 1, fishing.fishName(look) + ' for ' + fishing.wishWords(wish));
       seen[wrong[0]] = true;
     });
     assert.deepStrictEqual(Object.keys(seen).sort(), level.asks.slice().sort());
   });
 });
 
-test('while color is all there is to go by, no two colors are easily mixed up', () => {
-  for (let i = 0; i < 200; i++) {
-    const wish = fishing.makeWish(0, null);
+test('no fish is a color easily mixed up with the one asked for', () => {
+  eachWish((level, rung, wish) => {
     const near = fishing.FISH_COLORS.find((c) => c.key === wish.color).near;
-    fishing.stockPond(wish, 0).forEach((look) => assert.ok(!near.includes(look.color), look.color + ' beside ' + wish.color));
-  }
+    fishing.stockPond(wish, rung).forEach((look) => assert.ok(!near.includes(look.color), look.color + ' beside ' + wish.color));
+  });
+});
+
+test('every request takes more than a color to answer', () => {
+  fishing.FISHING_LEVELS.forEach((level) => assert.ok(level.asks.length >= 2, level.about));
 });
 
 test('a wish names everything its level asks for, and not the same color twice running', () => {
@@ -52,8 +55,8 @@ test('wishes read the way they are said', () => {
   assert.strictEqual(fishing.wishWords({ count: 3, color: 'blue' }), '3 blue fish');
   assert.strictEqual(fishing.wishWords({ count: 3, color: 'blue' }, true), 'three blue fish');
   assert.strictEqual(fishing.wishWords({ count: 1, size: 'big', color: 'orange', pattern: 'spots' }), 'a big orange fish with spots');
-  assert.strictEqual(fishing.fishWords({ kind: 'long', color: 'gold', pattern: 'plain', size: 'middle' }), 'a golden fish');
-  assert.strictEqual(fishing.fishWords({ kind: 'long', color: 'pink', pattern: 'plain', size: 'middle' }), 'a pink fish');
+  assert.strictEqual(fishing.fishName({ kind: 'long', color: 'gold', pattern: 'plain', size: 'middle' }), 'golden fish');
+  assert.strictEqual(fishing.fishName({ kind: 'long', color: 'pink', pattern: 'plain', size: 'middle' }), 'pink fish');
 });
 
 test('a golden fish turns up now and then, and never fits a wish', () => {

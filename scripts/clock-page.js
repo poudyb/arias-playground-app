@@ -1221,7 +1221,7 @@ document.querySelectorAll('.mode-btn').forEach(function(btn) {
 initGamePage({
   session: session,
   stop: stopClockGame,
-  start: function() { setMode(readSessionMode(CLOCK_SESSION_KEY, 'watch')); },
+  start: function() { setMode(readSessionMode(CLOCK_SESSION_KEY, 'quiz')); },
   onResume: function() {
     stopClockGame();
     setMode(currentMode || 'watch');

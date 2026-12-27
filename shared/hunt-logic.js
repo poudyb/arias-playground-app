@@ -153,10 +153,6 @@ function huntPrompt(shape, findAll) {
   return findAll ? 'Find all the ' + shape + 's!' : 'Find ' + huntArticle(shape) + shape + '!';
 }
 
-function huntFoundLine(thing) {
-  return 'The ' + thing.name + ' is ' + huntArticle(thing.shape) + thing.shape + '!';
-}
-
 function huntRoundOutcome(misses, hinted) {
   if (misses >= 2) return 'missed';
   return hinted ? 'assisted' : 'clean';
@@ -181,7 +177,6 @@ if (typeof module !== 'undefined' && module.exports) {
     restoreHuntRound,
     huntNeeded,
     huntPrompt,
-    huntFoundLine,
     huntRoundOutcome
   };
 }

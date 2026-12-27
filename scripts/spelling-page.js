@@ -31,7 +31,7 @@ const WORDS = SPELLING_WORDS.map(function(w) { return w.word.toUpperCase(); });
 const IMG_FOR = {};
 SPELLING_WORDS.forEach(function(w) { IMG_FOR[w.word.toUpperCase()] = 'assets/spelling/' + w.img; });
 
-let mode = 'freeplay';
+let mode = 'quiz';
 let typed = '';
 let locked = false;
 let resetTimer = null;
@@ -812,7 +812,7 @@ document.addEventListener('keydown', function(event) {
 initGamePage({
   session: session,
   stop: stopGame,
-  start: function() { setMode(readSessionMode(SPELLING_SESSION_KEY, 'freeplay')); },
+  start: function() { setMode(readSessionMode(SPELLING_SESSION_KEY, 'quiz')); },
   onResume: function() {
     stopGame();
     setMode(mode);

@@ -109,10 +109,6 @@ function toward(from, to, dt, pace) {
   return from + (to - from) * (1 - Math.exp(-dt * pace));
 }
 
-function aOr(word) {
-  return (/^[aeiou]/.test(word) ? 'an ' : 'a ') + word;
-}
-
 function babyWord(key) {
   return ANIMAL_FRIENDS[key].baby || 'baby ' + ANIMAL_FRIENDS[key].name;
 }
@@ -978,8 +974,8 @@ function ask() {
 
 function sayQuestion() {
   const name = ANIMAL_FRIENDS[subject.key].name;
-  if (mode === 'homes') say(round.level.shadow ? 'Who is this? Where does it live?' : 'Where does the ' + name + ' live?');
-  else if (mode === 'food') say('What does the ' + name + ' eat?' + (round.wants > 1 ? ' It wants ' + FRIEND_NUMBER_WORDS[round.wants] + '!' : ''));
+  if (mode === 'homes') say(round.level.shadow ? 'Where does this one live?' : 'Where does the ' + name + ' live?');
+  else if (mode === 'food') say(round.wants > 1 ? 'Feed the ' + name + ' ' + FRIEND_NUMBER_WORDS[round.wants] + '!' : 'What does the ' + name + ' eat?');
   else say('Where is the ' + name + '\'s baby?');
 }
 
@@ -1041,7 +1037,7 @@ function goHome(home, friend) {
       throwBits('heart', actor.x, actor.y - actor.size * 90, 4, home.u * 34);
       cheer(false);
       showName(about.word);
-      say(round.level.shadow ? 'It\'s the ' + friend.name + '! It lives ' + about.lives + '!' : 'Yes! The ' + friend.name + ' lives ' + about.lives + '!');
+      say(round.level.shadow ? friend.name : about.word);
       after(2.5, nextFriend);
     }
   });
@@ -1152,7 +1148,7 @@ function stillHungry() {
   sound('munch');
   subject.shake = 0.5;
   subject.mouthWanted = 1;
-  say('Still hungry! It wants ' + FRIEND_NUMBER_WORDS[round.wants] + ', and it had ' + FRIEND_NUMBER_WORDS[round.eaten] + '.');
+  sayQuestion();
 }
 
 function burpPitch(key) {
@@ -1183,7 +1179,6 @@ function tooMany() {
   stage = 'show';
   hint.stop();
   miscounted();
-  say('Too many!');
   actor.shake = TOO_MANY_HOLD;
   burp(actor, TOO_MANY_HOLD);
   for (let i = 0; i < extra; i++) {
@@ -1216,9 +1211,8 @@ function fed(actor, friend, about) {
   throwBits('heart', actor.x, actor.y - actor.size * 100, 5, actor.size * 40);
   cheer(false);
   showName(about.word);
-  const eats = friend.food.length > 5 ? 'anything' : about.eat;
-  const many = friend.many.charAt(0).toUpperCase() + friend.many.slice(1);
-  say((round.wants > 1 ? FRIEND_NUMBER_WORDS[round.wants] + '! ' : '') + 'Yum! ' + many + ' eat ' + eats + '!');
+  if (round.wants === 1) say(about.word);
+  else if (!round.level.decides) say(FRIEND_NUMBER_WORDS[round.wants]);
   after(0.3, function() { actor.lickLeft = LICK_SECONDS; });
   after(2.6, function() { settle([actor]); });
 }
@@ -1241,7 +1235,7 @@ function findBaby(baby, friend) {
       throwBits('heart', mother.x + mother.size * 26, mother.y - mother.size * 80, 9, mother.size * 44);
       cheer(false);
       showName(babyWord(baby.key));
-      say(friend.baby ? 'Yes! A baby ' + friend.name + ' is ' + aOr(friend.baby) + '!' : 'Yes! The baby ' + friend.name + ' found its mommy!');
+      say(babyWord(baby.key));
       after(2.9, function() { settle([mother, baby]); });
     }
   });
@@ -1269,23 +1263,19 @@ function wrong(choice) {
   round.slips += 1;
   thumbsDown.show();
   audio.playBuzzer();
-  // It says what she picked, then asks again.
   if (mode === 'homes') {
     subject.shake = 0.6;
     land.homes[choice].shake = 0.4;
     send(subject, frontSpot, { time: 0.6, wait: 0.35, arc: land.h * 0.05 });
-    say('That\'s ' + FRIEND_HOMES[choice].say + '.');
   } else if (mode === 'food') {
     const food = choices.filter(function(f) { return f.key === choice; })[0];
     feel(subject, 'yuck', 2.3);
     subject.shake = 0.7;
     sendFood(food, null, { time: 0.6 });
-    say('Yuck! That\'s ' + FRIEND_FOODS[choice].say + '.');
   } else {
     const baby = choices.filter(function(a) { return a.key === choice; })[0];
     baby.shake = 0.6;
     send(baby, baby.spot, { time: 0.6, wait: 0.35, arc: land.h * 0.05 });
-    say('That\'s ' + aOr(babyWord(choice)) + '.');
   }
   wrongPause.start(null, function() {
     if (stage !== 'ask') return;
@@ -1318,6 +1308,7 @@ function finishRound() {
   subject = null;
   ladders[mode].recordRound(friendsRoundOutcome(round.misses, round.hinted));
   cheer(true);
+  say('Hooray! You did it!');
   const everyone = settled.slice();
   Object.keys(land.homes).forEach(function(key) { land.homes[key].here.forEach(function(a) { everyone.push(a); }); });
   everyone.forEach(function(a, i) {
@@ -1327,10 +1318,8 @@ function finishRound() {
     });
   });
   if (mode === 'homes') {
-    say('Everybody is home!');
     // Night falls, the lamps come on and they go to sleep.
     after(2.6, function() { nightWanted = 1; });
-    after(3.4, function() { say('Good night, everybody!'); });
     [4.6, 6.8].forEach(function(at) {
       after(at, function() {
         sound('snore');
@@ -1350,13 +1339,11 @@ function finishRound() {
     return;
   }
   if (mode === 'food') {
-    say('Everybody is full!');
     everyone.forEach(function(a, i) {
       after(2 + i * PARTY_BURP_GAP, function() { burp(a, PARTY_BURP_HOLD); });
       after(2 + i * PARTY_BURP_GAP + PARTY_BURP_HOLD, function() { a.hops = 1; });
     });
   } else {
-    say('Every baby is with its mommy!');
     [0.4, 1.4, 2.4].forEach(function(at) {
       after(at, function() { everyone.forEach(function(a) { throwBits('heart', a.x, a.y - a.size * 95, 2, a.size * 50); }); });
     });

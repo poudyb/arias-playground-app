@@ -267,7 +267,7 @@ document.addEventListener('keydown', function(event) {
 initGamePage({
   session: session,
   stop: stopSymbolsGame,
-  start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
+  start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'quiz')); },
   onResume: function() {
     stopSymbolsGame();
     activity.resume();

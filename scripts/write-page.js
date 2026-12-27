@@ -204,10 +204,8 @@ function makeGlyph(key, step, x) {
 }
 
 function tracesAt(letter, x, step) {
-  const traces = letter.lines.map(function(points, i) {
-    const trace = makeTrace(points.map(function(p) { return [p[0] + x, p[1]]; }));
-    trace.say = letter.strokes[i].say;
-    return trace;
+  const traces = letter.lines.map(function(points) {
+    return makeTrace(points.map(function(p) { return [p[0] + x, p[1]]; }));
   });
   const room = WRITING_STEPS[step].road / 2 + STAR_UNITS * WAITING_STAR_SCALE;
   traces.forEach(function(trace) {
@@ -673,7 +671,7 @@ function drawInk(ctx, ink, away) {
 function startDemo(traces, isWhole) {
   let at = 0;
   const parts = traces.map(function(trace) {
-    const part = { trace: trace, from: at, long: 0.45 + trace.samples.length / 46, said: false };
+    const part = { trace: trace, from: at, long: 0.45 + trace.samples.length / 46 };
     at += part.long + 0.45;
     return part;
   });
@@ -684,11 +682,6 @@ function startDemo(traces, isWhole) {
 function stepDemo(dt) {
   const demo = sheet.demo;
   demo.clock += dt;
-  demo.parts.forEach(function(part) {
-    if (part.said || demo.clock < part.from) return;
-    part.said = true;
-    if (part.trace.say) speakText(part.trace.say + '.', { rate: 0.9, queue: true });
-  });
   if (demo.clock > demo.over + 0.7) {
     sheet.demo = null;
     if (demo.whole) {
@@ -936,7 +929,6 @@ function dealLetter() {
     speakText('Let\'s write', { rate: 0.9 });
     speakText(key.toLowerCase(), { rate: 0.9, queue: true });
     if (!sheet.glyphs[0].help.demo) {
-      sayStroke(true);
       hint.reset();
       return;
     }
@@ -974,13 +966,6 @@ function showSheet() {
   const size = board.size();
   layout(size.w, size.h);
   board.wake();
-}
-
-// What to do next. While she draws it takes the place of the last one, so the
-// words never fall behind her hand.
-function sayStroke(waits) {
-  const current = currentTrace();
-  if (current && sheet.kind === 'letter') speakText(current.trace.say + '!', { rate: 0.92, queue: waits === true });
 }
 
 function finishGlyph(glyph) {
@@ -1025,7 +1010,7 @@ function startParty() {
     keep(WORD_TURN_KEY, String((Math.floor(Number(recall(WORD_TURN_KEY)) || 0)) + 1));
     session.mutateStats(function(stats) { pushUniqueStruggle(stats.wordsWritten, word.hers ? 'Aria' : word.word); });
     const end = sheet.glyphs[sheet.glyphs.length - 1].key.toLowerCase();
-    speakSequence(word.hers ? [end, 'Aria!', 'That\'s you!'] : [end, word.word + '!', 'You wrote ' + word.word + '!'], { rates: [0.95, 0.85, 0.92] });
+    speakSequence(word.hers ? [end, 'Aria!', 'That\'s you!'] : [end, word.word + '!'], { rates: [0.95, 0.85, 0.92] });
   }
   if (big) audio.playFanfare();
   else audio.playChime();
@@ -1051,13 +1036,13 @@ function wipeInk() {
 
 // ---- Help ------------------------------------------------------------------------------------------------------------------
 
-function showHint(speak) {
+function showHint() {
   const current = currentTrace();
   if (!current) return;
   // The first step shows how anyway, so seeing it again there is no extra help.
   if (!current.glyph.help.demo) sheet.helped = true;
   sheet.nudged = 6;
-  startDemo([speak ? current.trace : Object.assign({}, current.trace, { say: '' })], false);
+  startDemo([current.trace], false);
 }
 
 function showHow() {
@@ -1145,7 +1130,6 @@ function addInk(line, x, y) {
     } else if (before && before.trace.done) {
       const at = toPx(px, py);
       sparkle(at[0], at[1], 10, view.u * 34);
-      sayStroke();
     }
   }
 }

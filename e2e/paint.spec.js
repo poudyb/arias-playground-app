@@ -44,6 +44,7 @@ async function stir(page) {
 atEverySize(function (test) {
   test('Free Play: yellow and blue swirl, turn green, and green joins the paint box', async ({ page, open, press, proof }) => {
     await openPaint(page, open);
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(300);
     const green = page.locator('.paint-well[data-paint="green"]');
     await expect(green).not.toHaveClass(/is-full/);

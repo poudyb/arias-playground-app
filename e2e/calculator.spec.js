@@ -17,6 +17,7 @@ atEverySize(function (test) {
   test('dark mode leaves no black circles behind moving dots', async ({ page, open, press, proof }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open('calculator.html');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const key of ['3', '+', '2', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
     }
@@ -36,6 +37,7 @@ atEverySize(function (test) {
 
   test('past 18 the answer leaves rows of dots for ten frames', async ({ page, open, press, proof }) => {
     await open('calculator.html');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     const result = page.locator('.tray--result');
     for (const key of ['9', '+', '9', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
@@ -60,6 +62,7 @@ atEverySize(function (test) {
 
   test('a number take away itself leaves an empty dish at zero', async ({ page, open, press, proof }) => {
     await open('calculator.html');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const key of ['5', '-', '5', '=']) {
       await press(page.locator('.calc-key[data-key="' + key + '"]'));
     }

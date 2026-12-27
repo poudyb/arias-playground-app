@@ -271,7 +271,7 @@ function drawFishFace(ctx, shape, at, pose, ink) {
 // or drifting about. `back` ones go back in the sea; nobody keeps a crab.
 const SEA_FINDS = [
   {
-    key: 'crab', say: 'A crab! Snip, snip!', lives: 'sand', sound: 'boing',
+    key: 'crab', say: 'crab', lives: 'sand', sound: 'boing',
     parts: [
       { d: 'M26 62 L10 70 L6 82 M30 70 L18 82 L16 92 M74 62 L90 70 L94 82 M70 70 L82 82 L84 92', line: '#c62828', w: 5 },
       { d: 'M24 52 C14 50 10 40 14 32 M76 52 C86 50 90 40 86 32', line: '#c62828', w: 6 },
@@ -285,7 +285,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'starfish', say: 'A starfish!', lives: 'sand', sound: 'twinkle',
+    key: 'starfish', say: 'starfish', lives: 'sand', sound: 'twinkle',
     parts: [
       { d: 'M50 6 C56 18 58 32 64 36 C72 38 84 36 95 38 C88 48 76 54 73 62 C73 72 78 84 78 94 C68 90 58 80 50 80 C42 80 32 90 22 94 C22 84 27 72 27 62 C24 54 12 48 5 38 C16 36 28 38 36 36 C42 32 44 18 50 6 Z', fill: '#ff9800', line: SEA_INK, w: 2.4 },
       { d: 'O50 20 2.6 2.6 O50 30 3 3 O80 43 2.6 2.6 O70 46 3 3 O20 43 2.6 2.6 O30 46 3 3 O68 80 2.6 2.6 O63 71 3 3 O32 80 2.6 2.6 O37 71 3 3', fill: '#ffe0b2' },
@@ -295,7 +295,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'boot', say: 'An old boot! Silly boot!', lives: 'sand', sound: 'horn',
+    key: 'boot', say: 'boot', lives: 'sand', sound: 'horn',
     parts: [
       { d: 'M28 10 L62 10 L61 52 C68 58 88 58 92 70 L92 84 L26 84 Z', fill: '#8d6e63', line: SEA_INK, w: 2.6 },
       { d: 'M25 8 L65 8 L65 20 L25 20 Z', fill: '#bcaaa4', line: SEA_INK, w: 2.2 },
@@ -305,7 +305,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'chest', say: 'Treasure! Wow!', lives: 'sand', sound: 'twinkle', opens: true,
+    key: 'chest', say: 'treasure', lives: 'sand', sound: 'twinkle', opens: true,
     parts: [
       { d: 'M12 48 L88 48 L88 88 L12 88 Z', fill: '#a1662f', line: SEA_INK, w: 2.6 },
       { d: 'M12 48 C12 22 88 22 88 48 Z', fill: '#bf7a3a', line: SEA_INK, w: 2.6, closed: true },
@@ -323,7 +323,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'clam', say: 'A shell with a pearl!', lives: 'sand', sound: 'twinkle', opens: true,
+    key: 'clam', say: 'pearl', lives: 'sand', sound: 'twinkle', opens: true,
     parts: [
       { d: 'M10 58 C10 84 90 84 90 58 Z', fill: '#f48fb1', line: SEA_INK, w: 2.4 },
       { d: 'M28 62 L36 76 M50 62 L50 78 M72 62 L64 76', line: '#c2185b', w: 2 },
@@ -337,7 +337,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'jellyfish', say: 'A wobbly jellyfish!', lives: 'drift', sound: 'boing', wobbles: true,
+    key: 'jellyfish', say: 'jellyfish', lives: 'drift', sound: 'boing', wobbles: true,
     parts: [
       { d: 'M28 50 C22 62 34 70 27 82 C24 88 28 92 28 96 M42 52 C36 66 48 74 41 88 M58 52 C64 66 52 74 59 88 M72 50 C78 62 66 70 73 82 C76 88 72 92 72 96', line: '#ce93d8', w: 5 },
       { d: 'M14 50 C10 18 34 6 50 6 C66 6 90 18 86 50 C80 58 74 46 68 53 C62 60 56 48 50 54 C44 48 38 60 32 53 C26 46 20 58 14 50 Z', fill: '#e1bee7', line: SEA_INK, w: 2.4 },
@@ -349,7 +349,7 @@ const SEA_FINDS = [
     ]
   },
   {
-    key: 'seahorse', say: 'A seahorse!', lives: 'drift', sound: 'boing',
+    key: 'seahorse', say: 'seahorse', lives: 'drift', sound: 'boing',
     parts: [
       { d: 'M38 40 C26 40 22 50 28 58 C34 58 38 54 40 50 Z', fill: '#ffb300', line: SEA_INK, w: 2 },
       { d: 'M46 10 C58 4 72 12 70 26 C78 26 88 30 92 35 C88 42 76 40 68 38 C64 42 66 50 66 58 C64 74 48 74 44 84 C42 92 52 96 56 90 C60 94 54 100 46 99 C34 97 32 86 38 76 C44 66 40 58 40 46 C40 34 38 18 46 10 Z', fill: '#ffd54f', line: SEA_INK, w: 2.4 },

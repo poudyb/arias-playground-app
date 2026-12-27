@@ -38,7 +38,7 @@ const SLOW_FRAME_MS = 26;
 // Where things are on the bowl's 1000 by 800 drawing.
 const BOWL_VIEW = { w: 1000, h: 800, x: 500, y: 314, rx: 436, ry: 260, sink: 44 };
 
-let mode = 'freeplay';
+let mode = 'make';
 let geo = null;
 let bowl = emptyBowl();
 let shownTotal = 0;
@@ -158,9 +158,7 @@ const hint = createHintNudge({
     const next = paintHint(bowl, goal);
     hinted = true;
     flashHintEl(next === 'wash' ? washBtn : jarFor(next));
-    if (speak) {
-      speakText(next === 'wash' ? 'Wash the bowl and try again!' : 'Pour some ' + next + '!', { rate: 0.9 });
-    }
+    if (speak) speakText(next === 'wash' ? 'Wash the bowl and try again!' : 'Pour some ' + next + '!', { rate: 0.9 });
   },
   isActive: function() {
     return mode === 'make' && goal != null && !locked && !pour && !waiting.length && !washing && unmixed === 0 && !session.isSessionEnded();
@@ -704,20 +702,13 @@ function onMixed() {
     checkGoal(true);
     return;
   }
-  const from = sources.map(function(key) { return paintByKey(key).name; });
-  speakText(from.length === 2 && from.indexOf(paint.name) < 0
-    ? capital(from[0]) + ' and ' + from[1] + ' make ' + paint.name + '!'
-    : (isNew ? 'You made ' + paint.name + '!' : capital(paint.name) + '!'), { rate: 0.9 });
+  speakText(paint.name, { rate: 0.9 });
   if (isNew) {
     audio.playFanfare();
     burst(bowlEl, paint);
   } else {
     audio.playChime();
   }
-}
-
-function capital(text) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function burst(el, paint) {
@@ -1021,7 +1012,7 @@ function wake() {
 // ---- Make It --------------------------------------------------------------------
 
 function sayWish() {
-  speakText('Can you make ' + goal.name + ' for the ' + thing.name + '?', { rate: 0.9 });
+  speakText('Make ' + goal.name + '!', { rate: 0.9 });
 }
 
 function dealWish() {
@@ -1078,7 +1069,7 @@ function checkGoal(justMixed) {
     return;
   }
   if (!justMixed) return;
-  speakText(capital(namePaint(bowl.parts).paint.name) + '! Now make ' + goal.name + '.', { rate: 0.9 });
+  speakText(namePaint(bowl.parts).paint.name, { rate: 0.9 });
   audio.playSoftTone();
   hint.registerMiss();
 }
@@ -1093,7 +1084,7 @@ function finishWish() {
     if (outcome === 'missed') pushUniqueStruggle(stats.makeStruggled, goal.name);
   });
   audio.playChime();
-  speakText('You made ' + goal.name + '!', { rate: 0.9 });
+  speakText(goal.name, { rate: 0.9 });
   wishThingEl.classList.add('is-painted');
   const serial = roundSerial;
   cheerTimer = window.setTimeout(function() {
@@ -1102,7 +1093,6 @@ function finishWish() {
     wishThingEl.classList.add('is-happy');
     audio.playFanfare();
     burst(wishThingEl, goal);
-    speakText('Look, the ' + thing.name + ' is ' + goal.name + '!', { rate: 0.9, queue: true });
   }, 1500);
   nextTimer = window.setTimeout(function() {
     nextTimer = null;
@@ -1221,15 +1211,11 @@ function setMode(next) {
   emptyNow();
   layout();
   wake();
-  introTimer = window.setTimeout(function() {
-    introTimer = null;
-    if (!session.isSessionEnded()) speakText('Pour some paint and stir!', { rate: 0.9 });
-  }, 420);
 }
 
 function startPaint() {
   if (session.isSessionEnded()) return;
-  setMode(readSessionMode(PAINT_SESSION_KEY, 'freeplay') === 'make' ? 'make' : 'freeplay');
+  setMode(readSessionMode(PAINT_SESSION_KEY, 'make') === 'freeplay' ? 'freeplay' : 'make');
 }
 
 shelfEl.addEventListener('pointerdown', onPotDown);

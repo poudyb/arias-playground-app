@@ -1,9 +1,8 @@
 const { atEverySize, drawLess, standInVoice, expect } = require('./play');
 
-const SLEEPY = 'Great playing today! The friends are getting sleepy.';
-const GOODNIGHT = 'Sweet dreams, everybody!';
-const HUSH = 'Shh, they\'re sleeping.';
-const HEADS_UP = 'Just a little more playing, then the friends need a nap.';
+const GOODNIGHT = 'Sweet dreams!';
+const HUSH = 'Shh!';
+const HEADS_UP = 'Almost nap time!';
 
 async function playFor(page, open, minutes) {
   await page.locator('#play-limit').selectOption('custom');
@@ -73,8 +72,7 @@ atEverySize(function (test) {
     expect(await tuckingIn(page)).toBe(false);
     await expect(page.locator('#grown-ups')).toBeVisible();
     const words = await said(page);
-    expect(words.indexOf(SLEEPY)).toBeGreaterThan(-1);
-    expect(words.indexOf(GOODNIGHT)).toBeGreaterThan(words.indexOf(SLEEPY));
+    expect(words).toContain(GOODNIGHT);
     await expect(page.locator('.session-end-card')).toHaveCSS('opacity', '1');
     await proof('asleep');
 
@@ -88,7 +86,7 @@ atEverySize(function (test) {
     expect(await tuckingIn(page)).toBe(false);
     await expect(page.locator('#grown-ups')).toBeVisible();
     await page.clock.runFor(6000);
-    expect(await said(page)).not.toContain(SLEEPY);
+    expect(await said(page)).not.toContain(GOODNIGHT);
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
     await proof('asleep-after-reload');
   });

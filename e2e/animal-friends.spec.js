@@ -149,7 +149,7 @@ atEverySize(function (test) {
     await page.clock.runFor(550);
     expect(await face(), 'the burp, and relief').toEqual({ mood: 'happy', cheeks: false, mouth: true });
     await proof('burp');
-    expect(await said()).toContain('Too many!');
+    expect((await said()).filter(function (line) { return /too many/i.test(line); }), 'the burp says it, not the voice').toEqual([]);
     expect((await said()).filter(function (line) { return /burp/i.test(line); }), 'the burp is heard, not said').toEqual([]);
     await playUntil(page, asked, 5000);
     expect(await eaten()).toBe(2);

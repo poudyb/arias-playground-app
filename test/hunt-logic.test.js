@@ -158,12 +158,10 @@ test('a saved round comes back as it was, and a broken one starts fresh', () => 
     .forEach((bad) => { assert.strictEqual(hunt.restoreHuntRound(bad, HUNT_SCENES), null); });
 });
 
-test('the voice asks plainly and names what she found', () => {
+test('the voice asks plainly', () => {
   assert.strictEqual(hunt.huntPrompt('circle', false), 'Find a circle!');
   assert.strictEqual(hunt.huntPrompt('oval', false), 'Find an oval!');
   assert.strictEqual(hunt.huntPrompt('triangle', true), 'Find all the triangles!');
-  assert.strictEqual(hunt.huntFoundLine({ name: 'clock', shape: 'circle' }), 'The clock is a circle!');
-  assert.strictEqual(hunt.huntFoundLine({ name: 'pond', shape: 'oval' }), 'The pond is an oval!');
   assert.strictEqual(hunt.huntNeeded(HUNT_SCENES[0], 0, 'circle'), 1);
   assert.strictEqual(hunt.huntNeeded(HUNT_SCENES[0], 2, 'circle'), hunt.huntCount(HUNT_SCENES[0], 2, 'circle'));
 });
@@ -219,5 +217,5 @@ test('at night a thing only changes how it looks and what it is called, and the 
     }
   }
   const sun = HUNT_SCENES.find((scene) => scene.key === 'garden').things.find((thing) => thing.key === 'sun');
-  assert.strictEqual(hunt.huntFoundLine(hunt.huntLook(sun, true)), 'The moon is a circle!');
+  assert.strictEqual(hunt.huntLook(sun, true).name, 'moon');
 });

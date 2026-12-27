@@ -46,6 +46,7 @@ atEverySize(function (test) {
   test('fifteen on a blue ball sets everything off, and on a green one it does not', async ({ page, press, proof }) => {
     await drawLess(page);
     await visit(page, 'calculator');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     for (const last of ['dot--a', 'dot--b']) {
       for (const key of '9+8=') await press(page.locator('.calc-key[data-key="' + key + '"]'));
       await page.clock.runFor(9000);
@@ -79,7 +80,6 @@ atEverySize(function (test) {
   test('each right answer adds a ball, and the fifteenth starts the pyramid again', async ({ page, press, proof }) => {
     await drawLess(page);
     await visit(page, 'numbers');
-    await press(page.locator('.mode-btn[data-mode="quiz"]'));
     const answer = async function () {
       await page.clock.runFor(400);
       await press(page.locator('.grid-btn[data-key="' + await page.locator('#letter').textContent() + '"]'));
@@ -93,7 +93,6 @@ atEverySize(function (test) {
     // It goes with her from game to game.
     await page.evaluate(function () { sessionStorage.setItem('ariaFifteenBalls', '14'); });
     await visit(page, 'alphabet');
-    await press(page.locator('.mode-btn[data-mode="quiz"]'));
     await answer();
     expect(await balls(page)).toBe('0');
     await page.clock.runFor(1000);
@@ -107,6 +106,7 @@ atEverySize(function (test) {
   test('the games are about fifteen and blue', async ({ page, press, proof }) => {
     await drawLess(page);
     await visit(page, 'numbers');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await press(page.locator('.grid-btn[data-key="15"]'));
     await expect(page.locator('#letter')).toHaveText('15');
     await expect(page.locator(PYRAMID)).toBeVisible();

@@ -14,6 +14,7 @@ atEverySize(function (test) {
   });
 
   test('Free Play: she builds a word from the on-screen keys', async ({ page, press, proof }) => {
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await expectWholeKeyboard(page);
     await proof('1-keyboard');
     for (let i = 0; i < 3; i++) {

@@ -24,9 +24,10 @@ async function tapSwimmer(page, isOne) {
 }
 
 atEverySize(function (test) {
-  test('Free Play: a fish bites, leaps out, is counted, and is at home in My Fish', async ({ page, open, press, proof }) => {
+  test('Free Play: a fish bites, leaps out, and is at home in My Fish', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('fishing.html');
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(1200);
     await proof('pond');
     const before = await page.evaluate(function () { return tank.length; });
@@ -36,7 +37,6 @@ atEverySize(function (test) {
     await playUntil(page, function () { return catchShow && catchShow.said; }, 9000);
     await page.clock.runFor(300);
     await proof('caught');
-    expect(await page.evaluate(function () { return caughtSoFar; })).toBe(1);
     await playUntil(page, function () { return !catchShow; }, 5000);
 
     await press(page.locator('.mode-btn[data-mode="tank"]'));
@@ -52,7 +52,7 @@ atEverySize(function (test) {
   });
 
   test('Catch It: the wrong fish gets the X, the right one is caught and a new wish comes', async ({ page, open, press, proof }) => {
-    await page.evaluate(function () { localStorage.setItem('ariaFishingLadder', JSON.stringify({ rung: 2, hits: 0, misses: 0 })); });
+    await page.evaluate(function () { localStorage.setItem('ariaFishingLadder', JSON.stringify({ rung: 0, hits: 0, misses: 0 })); });
     await drawLess(page);
     await open('fishing.html');
     await press(page.locator('.mode-btn[data-mode="catch"]'));

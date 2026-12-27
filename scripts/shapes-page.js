@@ -208,6 +208,6 @@ activity = createCollectionActivity({
 initGamePage({
   session: session,
   stop: stopShapesGame,
-  start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'freeplay')); },
+  start: function() { activity.setMode(readSessionMode(MODE_SESSION_KEY, 'quiz')); },
   onResume: function() { activity.resume(); }
 });

@@ -28,7 +28,6 @@ document.addEventListener('visibilitychange', function() {
   if (document.hidden) suspendAllAudio();
 });
 window.addEventListener('pagehide', suspendAllAudio);
-SOUND_SWITCH.onSilence(suspendAllAudio);
 
 // iOS puts a bare AudioContext in the "ambient" audio session, which the
 // iPad's silent mode mutes while the spoken prompts (system speech) carry on
@@ -71,7 +70,6 @@ function createAudioFeedback() {
   // frozen clock plays the sound late and clipped once the context wakes, so
   // notes are laid down only once it is actually running.
   function whenRunning(schedule) {
-    if (!SOUND_SWITCH.mayPlay()) return false;
     const ctx = ensureAudioCtx();
     const resumed = resumeAudioCtx(ctx);
     if (resumed) resumed.then(function() { schedule(ctx); }, function() {});
@@ -212,25 +210,6 @@ function createAudioFeedback() {
         gain.connect(ctx.destination);
         osc.start(ctx.currentTime + index * 0.12);
         osc.stop(ctx.currentTime + index * 0.12 + 0.2);
-      });
-    });
-  }
-
-  function playSoundOn() {
-    whenRunning(function(ctx) {
-      [523.25, 783.99].forEach(function(freq, index) {
-        const at = ctx.currentTime + index * 0.11;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.09, at + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(at);
-        osc.stop(at + 0.32);
       });
     });
   }
@@ -380,8 +359,6 @@ function createAudioFeedback() {
       });
     });
   }
-
-  SOUND_SWITCH.onSound(playSoundOn);
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
   return { getAudioCtx, whenRunning, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };

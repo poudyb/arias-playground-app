@@ -20,7 +20,7 @@ const LEAP_SECONDS = 0.75;
 const LOOK_SECONDS = 1.7;
 const AWAY_SECONDS = 0.6;
 
-let mode = 'freeplay';
+let mode = 'catch';
 let sea = { w: 0, h: 0, top: 0, floor: 0, unit: 100 };
 let clock = 0;
 let swimmers = [];
@@ -33,7 +33,6 @@ let catchShow = null;
 let bits = [];
 let flakes = [];
 let tank = loadTank();
-let caughtSoFar = 0;
 let wish = null;
 let lastWish = null;
 let roundSerial = 0;
@@ -358,8 +357,8 @@ function drawWishPicture() {
 function caughtRight(s) {
   wish.got.push(s.look);
   drawWishPicture();
+  if (wish.count > 1) speakText(COUNT_WORDS[wish.got.length], { rate: 0.9 });
   if (wish.got.length < wish.count) {
-    speakText(COUNT_WORDS[wish.got.length] + '!', { rate: 0.9 });
     hint.reset();
     return;
   }
@@ -374,7 +373,6 @@ function caughtRight(s) {
   });
   audio.playFanfare();
   spawnConfetti({ count: 70, originTop: '45vh', minDistance: 24, distanceJitter: 48 });
-  speakText('Yes! ' + (wish.count > 1 ? COUNT_WORDS[wish.count] : 'The') + ' ' + words + '!', { rate: 0.9 });
 }
 
 function wrongFish(s) {
@@ -387,8 +385,6 @@ function wrongFish(s) {
   thumbsDown.show();
   audio.playBuzzer();
   const serial = roundSerial;
-  // It says what she caught, then what to look for.
-  speakText('That\'s ' + fishWords(s.look) + '.', { rate: 0.92 });
   wrongPause.start(null, function() {
     if (serial !== roundSerial) return;
     sayWish();
@@ -497,7 +493,6 @@ function landFish() {
     said: false, away: false, awayAge: 0, open: false
   };
   if (mode === 'freeplay') {
-    caughtSoFar += 1;
     session.mutateStats(function(stats) { stats.freeCaught += 1; });
     if (isNew) keepFish(s.look);
     replaceCaught(s);
@@ -517,7 +512,6 @@ function sayCatch() {
     speakText(s.find.say, { rate: 0.92 });
     return;
   }
-  const words = fishWords(s.look);
   const gold = s.look.color === 'gold';
   if (gold) {
     audio.playFanfare();
@@ -525,8 +519,7 @@ function sayCatch() {
   } else {
     audio.playChime();
   }
-  // Counting along makes the catch add up.
-  speakText((gold ? 'Wow! ' : '') + words + '! That\'s ' + caughtSoFar + '!', { rate: 0.92 });
+  speakText(fishName(s.look), { rate: 0.92 });
 }
 
 function showSpot() {
@@ -728,7 +721,7 @@ function greetFish(s) {
   s.happy = 1.2;
   sound('boing');
   burst('heart', s.x, s.y - longOf(s.look) * 0.3, 3);
-  speakText(fishWords(s.look) + '!', { rate: 0.92 });
+  speakText(fishName(s.look), { rate: 0.92 });
 }
 
 // ---- Bits: bubbles, drops, hearts and sparkles -----------------------------------------------------------------------
@@ -1151,26 +1144,6 @@ function drawShow(ctx) {
     drawFish(ctx, s.look, { x: x, y: y, long: long, face: s.dir, tilt: turn, clock: clock * 1.3, wag: 0.9, happy: c.said && c.age < LEAP_SECONDS + 1 ? 1 : 0, blink: false, mouth: 0, hat: hatFor(s) });
     if (s.look.color === 'gold' && Math.random() < 0.3) burst('spark', x + between(-0.5, 0.5) * long, y, 1);
   }
-  if (mode === 'freeplay' && !s.find && glow > 0) drawTally(ctx, spot, alivePop(glow));
-}
-
-// How many she has caught, in a bubble beside the fish.
-function drawTally(ctx, spot, grow) {
-  const r = spot.long * 0.2 * grow;
-  const x = spot.x + spot.long * 0.52;
-  const y = spot.y - spot.long * 0.52;
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#0277bd';
-  ctx.lineWidth = r * 0.14;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#263238';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = '700 ' + r * (caughtSoFar > 9 ? 1 : 1.25) + 'px ' + letterFont;
-  ctx.fillText(String(caughtSoFar), x, y + r * 0.04);
 }
 
 function drawTankExtras(ctx) {
@@ -1342,11 +1315,6 @@ function stopFishing() {
   board.stop();
 }
 
-const FISHING_HELLOS = {
-  freeplay: 'Let\'s go fishing! Tap a fish!',
-  tank: 'These are your fish! Tap the water to feed them.'
-};
-
 function setMode(next) {
   stopFishing();
   mode = next;
@@ -1376,16 +1344,12 @@ function setMode(next) {
   } else {
     stockFree();
   }
-  introTimer = window.setTimeout(function() {
-    introTimer = null;
-    if (!session.isSessionEnded()) speakText(FISHING_HELLOS[mode], { rate: 0.9 });
-  }, 420);
 }
 
 function startFishing() {
   if (session.isSessionEnded()) return;
-  const was = readSessionMode(FISHING_SESSION_KEY, 'freeplay');
-  setMode(was === 'catch' || was === 'tank' ? was : 'freeplay');
+  const was = readSessionMode(FISHING_SESSION_KEY, 'catch');
+  setMode(was === 'freeplay' || was === 'tank' ? was : 'catch');
 }
 
 canvasEl.addEventListener('pointerdown', onDown);

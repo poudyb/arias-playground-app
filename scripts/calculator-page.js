@@ -1200,7 +1200,7 @@ document.addEventListener('keydown', function(ev) {
 initGamePage({
   session: session,
   stop: stopCalcGame,
-  start: function() { setMode(readSessionMode(CALC_SESSION_KEY, 'freeplay')); },
+  start: function() { setMode(readSessionMode(CALC_SESSION_KEY, 'quiz')); },
   onResume: function() {
     stopCalcGame();
     const mode = currentMode || 'freeplay';

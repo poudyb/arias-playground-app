@@ -71,7 +71,7 @@ async function playUntil(page, isTrue, most) {
 
 async function standInVoice(page, wordMs) {
   await page.addInitScript(function (wordMs) {
-    window.heard = { asked: 0, said: 0, played: 0, wiggles: 0, texts: [] };
+    window.heard = { asked: 0, said: 0, played: 0, texts: [] };
     const voice = new EventTarget();
     let waiting = [];
     let saying = null;
@@ -118,11 +118,6 @@ async function standInVoice(page, wordMs) {
         return start.apply(this, arguments);
       };
     });
-    const add = DOMTokenList.prototype.add;
-    DOMTokenList.prototype.add = function () {
-      if (Array.prototype.includes.call(arguments, 'is-wiggling')) window.heard.wiggles += 1;
-      return add.apply(this, arguments);
-    };
   }, wordMs);
 }
 

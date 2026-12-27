@@ -20,7 +20,6 @@ async function goHome(page, press) {
 async function locked(page) {
   await expect(page.locator('#session-end-overlay')).toBeVisible();
   await expect(page.locator('#link-home')).toBeHidden();
-  await expect(page.locator('#sound-switch')).toBeVisible();
 }
 
 async function runOutInMemory(page, open) {
@@ -51,12 +50,6 @@ atEverySize(function (test) {
 
     await page.reload();
     await locked(page);
-    const speaker = page.locator('#sound-switch');
-    expect((await speaker.boundingBox()).x).toBeLessThan(20);
-    await press(speaker);
-    await expect(speaker).toHaveAttribute('aria-pressed', 'false');
-    await press(speaker);
-    await expect(speaker).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/index.html');
     await locked(page);
     await proof('home-locked');

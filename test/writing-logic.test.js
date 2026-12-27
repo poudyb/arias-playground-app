@@ -26,7 +26,6 @@ test('there are 26 letters, all inside their box, each with a word that has it',
     letters[key].lines.forEach((line) => line.forEach((p) => {
       assert.ok(p[0] >= -1 && p[0] <= letter.w + 1 && p[1] >= -1 && p[1] <= 103, key + ' reaches ' + p);
     }));
-    letter.strokes.forEach((s) => assert.ok(s.say, key));
     assert.strictEqual(letter.atEnd ? letter.word.slice(-1) : letter.word[0], key.toLowerCase());
     assert.ok(letter.emoji || fs.existsSync(path.join(__dirname, '../assets/spelling', letter.img)), key + ' has no picture');
   });

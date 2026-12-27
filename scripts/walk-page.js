@@ -264,7 +264,7 @@ function enterFreeGarden(greet) {
   state = walkStartState(board);
   locked = false;
   renderBoard();
-  sayIntro('Walk and jump!', greet);
+  if (greet) playPieceAnimation(youEl, 'is-hopping');
 }
 
 function spawnFriendConfetti() {
@@ -528,6 +528,6 @@ syncWhoButton();
 initGamePage({
   session: session,
   stop: stopWalkGame,
-  start: function() { setMode(readSessionMode(WALK_SESSION_KEY, 'freeplay')); },
+  start: function() { setMode(readSessionMode(WALK_SESSION_KEY, 'walk')); },
   onResume: function() { setMode(mode); }
 });

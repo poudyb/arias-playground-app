@@ -3,10 +3,9 @@ const BEDTIME_FRIENDS = ['pig', 'rabbit', 'cat', 'dog', 'sheep', 'bear', 'fox', 
 const BEDTIME_CAPS = [['#7986cb', '#ffffff'], ['#4db6ac', '#fff59d'], ['#f06292', '#ffffff']];
 const BEDTIME_QUILT = ['#f48fb1', '#90caf9', '#ffe082', '#a5d6a7'];
 const BEDTIME_HEADS_UP_MS = 60 * 1000;
-const BEDTIME_SLEEPY_LINE = 'Great playing today! The friends are getting sleepy.';
-const BEDTIME_GOODNIGHT_LINE = 'Sweet dreams, everybody!';
-const BEDTIME_HUSH_LINE = 'Shh, they\'re sleeping.';
-const BEDTIME_HEADS_UP_LINE = 'Just a little more playing, then the friends need a nap.';
+const BEDTIME_GOODNIGHT_LINE = 'Sweet dreams!';
+const BEDTIME_HUSH_LINE = 'Shh!';
+const BEDTIME_HEADS_UP_LINE = 'Almost nap time!';
 const BEDTIME_CARD_AT = 5;
 const BEDTIME_HUSH_REST_S = 30;
 const BEDTIME_STIR_S = 1.1;
@@ -553,7 +552,6 @@ function createBedtime() {
     layout(s);
     if (show) setTimeout(function () { overlay.classList.remove('is-tucking-in'); }, BEDTIME_CARD_AT * 1000);
     if (firstTime && speechUnlocked) {
-      setTimeout(function () { speakText(BEDTIME_SLEEPY_LINE); }, 500);
       setTimeout(function () { speakText(BEDTIME_GOODNIGHT_LINE, { queue: true }); }, 3600);
     }
     s.resizer = new ResizeObserver(relayout);

@@ -335,7 +335,7 @@ function finishHuntRound() {
   huntLater(HUNT_CHEER_MS, function() {
     audio.playFanfare();
     spawnConfetti({ count: 90, colors: RAINBOW_PALETTE, minDistance: 120, distanceJitter: 160 });
-    speakText('What a great shape finder!', { rate: 0.9 });
+    speakText('Hooray! You did it!', { rate: 0.95 });
     huntRound.woke.forEach(function(key, i) {
       huntLater(i * HUNT_PARTY_STEP_MS, function() { actHuntThing(key, false); });
     });
@@ -382,7 +382,7 @@ function findHuntThing(thing, el) {
   huntConfettiAt(el);
   wakeHuntThing(thing);
   renderHuntRings();
-  speakText(huntFoundLine(thing), { rate: 0.9 });
+  speakText(thing.name, { rate: 0.9 });
   audio.playChime();
   session.mutateStats(function(stats) { stats.huntFinds += 1; });
   if (huntRound.found.length < huntNeeded(huntScene(), huntRound.rung, huntShape())) {
@@ -421,7 +421,7 @@ function onHuntTap(event) {
     return;
   }
   if (huntRound.found.indexOf(thing.key) >= 0) {
-    speakText(huntFoundLine(thing), { rate: 0.9 });
+    speakText(thing.name, { rate: 0.9 });
     actHuntThing(thing.key, true);
     huntHint.poke();
     return;

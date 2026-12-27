@@ -111,11 +111,11 @@ let spokenAloud = [];
 
 function voiceNow() {
   const synth = window.speechSynthesis;
-  return synth && !document.hidden && SOUND_SWITCH.isOn() ? synth : QUIET_VOICE;
+  return synth && !document.hidden ? synth : QUIET_VOICE;
 }
 
 function askToBeHeard() {
-  return Boolean(window.speechSynthesis) && !document.hidden && SOUND_SWITCH.mayPlay();
+  return Boolean(window.speechSynthesis) && !document.hidden;
 }
 
 function forgetSpoken(utterance) {
@@ -363,4 +363,3 @@ document.addEventListener('visibilitychange', function() {
   if (document.hidden) quietenSpeech();
 });
 window.addEventListener('pagehide', quietenSpeech);
-SOUND_SWITCH.onSilence(quietenSpeech);

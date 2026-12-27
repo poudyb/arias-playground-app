@@ -461,7 +461,7 @@ function dealPicture() {
   introTimer = window.setTimeout(function() {
     introTimer = null;
     if (serial !== roundSerial || session.isSessionEnded()) return;
-    speakText('What could it be? Start at ' + spoken(0) + '!', { rate: 0.9 });
+    speakText('Connect the dots!', { rate: 0.9 });
   }, 650);
   hint.reset(12000);
   board.wake();
@@ -526,7 +526,7 @@ function wakePicture() {
   picture.stage = 'wake';
   audio.playFanfare();
   celebrate();
-  speakText('It\'s a ' + figure.name + '!', { rate: 0.9 });
+  speakText(figure.name, { rate: 0.9 });
   nameEl.textContent = figure.name;
   nameEl.classList.add('is-shown');
   alive.start(dotFigure(figure, picture.box), { x: view.x, y: view.y, scale: view.u });
@@ -557,7 +557,7 @@ function wrongDot(i) {
   session.mutateStats(function(stats) {
     pushUniqueStruggle(mode === 'letters' ? stats.lettersMixedUp : stats.numbersMixedUp, label);
   });
-  speakText('That\'s ' + spoken(i) + '. Find ' + spoken(picture.at) + '!', { rate: 0.95 });
+  speakText(spoken(i), { rate: 0.95 });
   hint.registerMiss();
 }
 
@@ -565,7 +565,7 @@ function showHint(speak) {
   // The first dot is always lit, so waiting there is no sign she's stuck.
   if (picture.at > 0) picture.hinted = true;
   picture.nudged = true;
-  if (speak) speakText((picture.at === 0 ? 'Start at ' : 'Find ') + spoken(picture.at) + '!', { rate: 0.9 });
+  if (speak) speakText('Find ' + spoken(picture.at) + '!', { rate: 0.9 });
   board.wake();
 }
 
