@@ -43,6 +43,12 @@ no X, only the circles showing the gap and a glow on the key that carries on. Re
 `assets/spelling/` when it fits, and verify the image rather than trusting its
 filename.
 
+The holiday pictures in `assets/*.webp` are paintings. To change one, have the
+image generator that painted it repaint that part, and blend only that part back
+into the original. Never draw over a painting with code. Compare the new picture
+with the original in the page at full size, and keep the original if the new one
+breaks its mood.
+
 Type comes from `styles/fonts.css`, which every page links before its own
 stylesheet: `var(--font-letters)` for anything the child reads as letters, and
 `var(--font-ui)` for small parent-facing chrome. Don't hard-code a family. The

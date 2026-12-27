@@ -62,7 +62,7 @@ const SEASON_LOOKS = (function() {
     if (spot.bare) return { glows: glows, smoke: smoke };
     const treeAt = w * spot.tree;
     const treeTall = Math.min(s * 0.4, h * 0.36);
-    const bulbs = A.pine(c, treeAt, ground(treeAt), treeTall, { green: A.mix('#1f7a4d', k.hills[0], spot.mood === 'day' ? 0.06 : 0.2), lights: CHRISTMAS_BULBS, star: '#ffd54f', snowColor: k.snow });
+    const bulbs = A.pine(c, treeAt, ground(treeAt), treeTall, { green: A.mix('#1f7a4d', k.hills[0], spot.mood === 'day' ? 0.06 : 0.2), lights: CHRISTMAS_BULBS, angel: true, snowColor: k.snow });
     bulbs.forEach(function(b) { glows.push({ x: b.x, y: b.y, r: b.r * 1.5, color: b.color, blink: true }); });
     glows.push({ x: treeAt, y: ground(treeAt) - treeTall, r: treeTall * 0.08, color: '#ffe082' });
     [[-0.3, 0.13, '#e0404d', '#ffffff'], [0.27, 0.16, '#3f7fd1', '#ffd54f'], [-0.09, 0.11, '#ffc542', '#d9263a'], [0.1, 0.1, '#8e5bc0', '#ffffff']].forEach(function(p) {
@@ -126,8 +126,8 @@ const SEASON_LOOKS = (function() {
       }
       c.lineTo(end * step, points[end]);
     };
-    const base = night ? '#91afd4' : '#accfea';
-    const ice = night ? '#d2e6fc' : '#f3faff';
+    const base = night ? '#b9cfe8' : '#d3e2ee';
+    const ice = night ? '#dfecfb' : '#f4f8fb';
     c.beginPath();
     c.moveTo(0, tops[0]);
     curve(tops, false);
@@ -208,7 +208,7 @@ const SEASON_LOOKS = (function() {
   function winterSeabed(c, w, y, u, t, night) {
     A.candyCane(c, w * 0.245, y + u * 0.1, u * 0.85, -0.16);
     A.candyCane(c, w * 0.275, y + u * 0.13, u * 0.6, 0.2);
-    A.pine(c, w * 0.62, y + u * 0.12, u * 1.15, { green: night ? '#1a6148' : '#17855a', snow: false, star: '#ffd54f', lights: CHRISTMAS_BULBS });
+    A.pine(c, w * 0.62, y + u * 0.12, u * 1.15, { green: night ? '#1a6148' : '#17855a', snow: false, angel: true, lights: CHRISTMAS_BULBS });
     A.present(c, w * 0.665, y + u * 0.16, u * 0.3, '#e0404d', '#ffffff');
     A.present(c, w * 0.585, y + u * 0.15, u * 0.24, '#ffc542', '#d9263a');
   }
@@ -224,7 +224,7 @@ const SEASON_LOOKS = (function() {
           [0.891, 0.59, 0.02], [0.942, 0.47, 0.019], [0.868, 0.73, 0.021], [0.956, 0.57, 0.018], [0.969, 0.76, 0.02]]
       },
       lights: {
-        colors: ['#ffce71', '#ffedb4', '#ffc569', '#ffe4a4'],
+        colors: ['#ff6b5e', '#ffd36b', '#6fd98a', '#6db8ff'],
         wire: '#24463f',
         gap: 48,
         bulb: function(c, color, on, i, t) {
@@ -234,14 +234,14 @@ const SEASON_LOOKS = (function() {
           const glow = 0.72 + 0.22 * Math.cos(t * 1.7 + i * 0.86);
           const light = c.createRadialGradient(0, 9, 1, 0, 9, 22);
           light.addColorStop(0, color);
-          light.addColorStop(0.3, '#ffb44155');
-          light.addColorStop(1, '#ffbf3f00');
+          light.addColorStop(0.3, color + '66');
+          light.addColorStop(1, color + '00');
           c.globalAlpha = glow;
           c.fillStyle = light;
           c.fillRect(-22, -13, 44, 44);
           c.globalAlpha = 1;
           A.dot(c, 0, 9, 3.2, color, 5.8);
-          A.dot(c, -0.45, 8, 2, '#fffbe2', 3.9);
+          A.dot(c, -0.45, 8, 1.7, '#ffffffb3', 3.3);
         },
         dull: true
       },

@@ -145,9 +145,46 @@ const SEASON_ART = (function() {
         }
       }
     }
-    if (o.star) star(c, x, y - h * 1.0, h * 0.085, o.star);
+    if (o.angel) angel(c, x, y - h * 0.915, h * 0.2);
     bulbs.forEach(function(b) { dot(c, b.x, b.y, b.r, b.color); dot(c, b.x - b.r * 0.3, b.y - b.r * 0.35, b.r * 0.3, 'rgba(255, 255, 255, 0.75)'); });
     return bulbs;
+  }
+
+  function angel(c, x, y, h) {
+    at(c, x, y, h / 100, 0, function() {
+      const wing = function(side, reach, color) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(side * 2, -40);
+        c.bezierCurveTo(side * 6, -66, side * reach * 0.75, -84, side * reach, -80);
+        c.bezierCurveTo(side * reach * 1.12, -58, side * reach * 0.8, -36, side * 2, -36);
+        c.fill();
+      };
+      [-1, 1].forEach(function(side) {
+        wing(side, 34, '#ffc93c');
+        wing(side, 24, '#ffdf7e');
+      });
+      const gown = function(left, color) {
+        c.fillStyle = color;
+        c.beginPath();
+        c.moveTo(left ? -7 : 2, -62);
+        c.quadraticCurveTo(left ? -10 : 6, -30, left ? -22 : 8, 0);
+        c.quadraticCurveTo(left ? 0 : 15, 7, 22, 0);
+        c.quadraticCurveTo(10, -30, 7, -62);
+        c.fill();
+      };
+      gown(true, '#fff1cf');
+      gown(false, '#f3d391');
+      dot(c, 0, -72, 13, '#7a4a26');
+      dot(c, 0, -69.5, 10.5, '#fbd3ad');
+      dot(c, -3.8, -69, 1.5, '#5a3418');
+      dot(c, 3.8, -69, 1.5, '#5a3418');
+      c.strokeStyle = '#ffc93c';
+      c.lineWidth = 3.4;
+      c.beginPath();
+      c.ellipse(0, -92, 11, 3.6, 0, 0, TAU);
+      c.stroke();
+    });
   }
 
   function star(c, x, y, r, color, points) {
@@ -610,7 +647,7 @@ const SEASON_ART = (function() {
   }
 
   return {
-    TAU: TAU, mix: mix, dice: dice, ball: ball, count: count, fifteen: fifteen, dot: dot, line: line, shape: shape, box: box, at: at, star: star, snowflake: snowflake, pine: pine, snowman: snowman,
+    TAU: TAU, mix: mix, dice: dice, ball: ball, count: count, fifteen: fifteen, dot: dot, line: line, shape: shape, box: box, at: at, star: star, angel: angel, snowflake: snowflake, pine: pine, snowman: snowman,
     present: present, candyCane: candyCane, holly: holly, wreath: wreath, cabin: cabin, lampPost: lampPost, reindeer: reindeer, sleigh: sleigh, santaHat: santaHat,
     penguin: penguin, hillAt: hillAt, hill: hill, mountains: mountains, frost: frost, sky: sky, stars: stars, moon: moon
   };

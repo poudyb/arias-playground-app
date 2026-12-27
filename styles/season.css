@@ -89,7 +89,7 @@
 .season-on .game-tile:active {
   box-shadow: 0 2px 0 #19406b;
 }
-.season-on .season-pile {
+.season-on:not([data-season="christmas"]) .season-pile {
   filter: drop-shadow(0 1.5px 1.25px #33567f47);
 }
 [data-season="christmas"] .writing {
@@ -121,25 +121,26 @@
     radial-gradient(ellipse 26% 22% at 55% 18%, rgba(255, 255, 255, 0.9), transparent 70%),
     radial-gradient(ellipse 24% 30% at 35% 82%, rgba(255, 255, 255, 0.9), transparent 70%);
 }
-/* Snow lies on the back of each hedge, and red berries show on the front. */
+
 [data-season="christmas"] .maze-hedge {
   background:
     radial-gradient(circle at 50% 50%, #e02b3c 0 13%, transparent 17%) calc(var(--leaf) * 0.3) calc(var(--leaf) * 0.2) / calc(var(--leaf) * 1.9) calc(var(--leaf) * 1.3),
     radial-gradient(circle at 50% 30%, #2e7d32 0 32%, transparent 36%) 0 0 / var(--leaf) calc(var(--leaf) * 0.8),
     #275f25;
 }
-[data-season="christmas"] .maze-hedge__top::before {
+[data-season="christmas"] .maze-hedge:not(.joins-up) .maze-hedge__top::after {
   content: "";
   position: absolute;
-  inset: calc(var(--tile) * 0.07);
-  border-radius: calc(var(--tile) * 0.16);
-  background: #ffffff;
-  box-shadow: 0 0 0 calc(var(--tile) * 0.02) #ffffff, 0 calc(var(--tile) * 0.045) 0 #a9c9e2;
+  inset: 0 0 auto;
+  height: calc(var(--tile) * 0.24);
+  border-radius: calc(var(--round) - 3px) calc(var(--round) - 3px) 0 0;
+  background:
+    linear-gradient(#ffffff 0 52%, transparent 52%),
+    radial-gradient(ellipse 54% 46% at 50% 50%, #ffffff 0 86%, #c3d8e8 90% 97%, transparent) 0 0 / calc(var(--leaf) * 1.5) 100%,
+    radial-gradient(ellipse 40% 26% at 50% 50%, #ffffff 0 82%, #c3d8e8 88% 97%, transparent) calc(var(--leaf) * 0.75) 0 / calc(var(--leaf) * 1.5) 100%;
 }
-[data-season="christmas"] .joins-up .maze-hedge__top::before { top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
-[data-season="christmas"] .joins-down .maze-hedge__top::before { bottom: -2px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: 0 0 0 calc(var(--tile) * 0.02) #ffffff; }
-[data-season="christmas"] .joins-left .maze-hedge__top::before { left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-[data-season="christmas"] .joins-right .maze-hedge__top::before { right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+[data-season="christmas"] .joins-left .maze-hedge__top::after { border-top-left-radius: 0; }
+[data-season="christmas"] .joins-right .maze-hedge__top::after { border-top-right-radius: 0; }
 [data-season="christmas"] .maze-pond {
   border-color: #7db6da;
   background:
