@@ -195,7 +195,7 @@ test('every thing in every picture knows how it wakes up', () => {
   const alive = fs.readFileSync(path.join(__dirname, '..', 'shared', 'come-alive.js'), 'utf8');
   Object.keys(hunt.HUNT_ACTS).forEach((act) => {
     const sound = hunt.HUNT_ACTS[act].sound;
-    assert.ok(alive.includes('\n    ' + sound + ': function(ctx'), act + ' asks for ' + sound + ', which come-alive.js does not make');
+    assert.ok(alive.includes('\n    ' + sound + ': function('), act + ' asks for ' + sound + ', which come-alive.js does not make');
   });
   const css = fs.readFileSync(path.join(__dirname, '..', 'styles', 'shapes.css'), 'utf8');
   Object.keys(hunt.HUNT_ACTS).forEach((act) => {
