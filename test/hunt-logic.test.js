@@ -106,6 +106,11 @@ test('every rung can fill its round in every scene, and find-all shapes come two
   });
 });
 
+test('the garden behind the shapes has no tree or house, which look like the homes she can touch', () => {
+  const painter = fs.readFileSync(path.join(__dirname, '../scripts/shapes-garden.js'), 'utf8');
+  assert.doesNotMatch(painter, /drawFriendHome/);
+});
+
 test('look-alikes share a scene once ovals, hearts and diamonds arrive', () => {
   HUNT_SCENES.forEach((scene) => {
     [3, 4].forEach((rung) => {

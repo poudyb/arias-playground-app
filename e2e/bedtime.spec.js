@@ -42,11 +42,16 @@ atEverySize(function (test) {
     await page.clock.runFor(60000);
     const peek = page.locator('.bedtime-peek');
     await expect(peek).toBeVisible();
-    expect(await peek.evaluate(function (el) { return getComputedStyle(el).pointerEvents; })).toBe('none');
     await page.clock.runFor(1500);
     expect(await said(page)).toContain(HEADS_UP);
     await proof('heads-up');
-    await page.clock.runFor(3000);
+    const flipped = await page.locator('.memory-card.is-flipped').count();
+    await press(peek);
+    await page.clock.runFor(400);
+    expect((await said(page)).filter(function (line) { return line === HEADS_UP; }), 'it answers her').toHaveLength(2);
+    expect(await page.locator('.memory-card.is-flipped').count(), 'and no card behind it turns over').toBe(flipped);
+    await proof('heads-up-touched');
+    await page.clock.runFor(2600);
     await expect(peek).toHaveCount(0);
 
     await page.clock.runFor(56000);

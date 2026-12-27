@@ -15,7 +15,6 @@ const SORT_WALL = 0.13;
 const SORT_DROP_DEPTH = 0.48;
 const SORT_BLOCK_DEPTH = 0.13;
 const SORT_DEEP = '#2b190d';
-const SORT_HOME_ROOM = 64;
 const SORT_TRAY_PITCH = 1.5;
 const SORT_TRAY_APART = 0.6;
 const SORT_GAP = 0.35;
@@ -42,6 +41,8 @@ const SORT_BACK_GAP = 0.16;
 const SORT_ARC_CEILING = 1.05;
 const SORT_DEAL_AFTER_CLOSE_MS = 450;
 const SORT_NIGHT_SHADE = '#1a1440';
+const SORT_TOUCHED_GLOW = 0.6;
+const SORT_KNOCKED_WIGGLE = 0.4;
 
 let sortBoard = null;
 let sortBlocks = [];
@@ -71,7 +72,8 @@ const sortStage = createPlayCanvas(sortCanvasEl, {
 });
 
 const sortHint = createHintNudge({
-  idleMs: 9000,
+  idleMs: 20000,
+  flashEveryMs: 8000,
   onFlash: showSortHint,
   isActive: function() {
     return sortBoard != null && !sortBoard.done && !sortHeld && !session.isSessionEnded();
@@ -351,15 +353,12 @@ function paintSortBackdrop(w, h) {
   const bottom = b.bottom;
   const horizon = b.y + Math.min(b.h - b.tall, b.tall) * 0.5;
   const side = b.x;
-  const homeScale = Math.max(0.8, Math.min(1.6, side / 110));
   const besideBox = [-1, 1].map(function(way) { return w / 2 + way * (b.w / 2 + side * 0.5); });
   const besideMat = [-1, 1].map(function(way) { return w / 2 + way * (sortTray.w / 2 + u * 0.75); });
   paintGarden(ctx, { left: 0, top: 0, right: w, bottom: h }, sortNight.matches ? 1 : 0, {
     horizon: horizon,
     front: bottom - u * 0.3,
     clouds: [[w * 0.1, horizon * 0.45, u * 0.34], [w * 0.88, horizon * 0.3, u * 0.28]],
-    tree: side >= SORT_HOME_ROOM ? [besideBox[0], horizon + u * 0.15, homeScale] : null,
-    house: side >= SORT_HOME_ROOM ? [besideBox[1], horizon + u * 0.25, homeScale * 0.9] : null,
     path: null,
     tufts: [[besideBox[0] + u * 0.3, bottom + u * 0.2], [besideBox[1] - u * 0.4, bottom + u * 0.1], [besideMat[0], h - u * 0.6], [besideMat[1], sortTray.y + u * 0.6]],
     flowers: [[besideBox[0] - u * 0.2, bottom + u * 0.35], [besideBox[1] + u * 0.25, bottom + u * 0.3], [besideMat[0] + u * 0.15, sortTray.y + u * 0.5], [besideMat[1] - u * 0.1, h - u * 0.4]],
@@ -1013,8 +1012,24 @@ function sortBlockAt(x, y) {
   return best?.block;
 }
 
+function sortHoleAt(x, y) {
+  return sortBoard.holes.find(function(hole) { return distanceToOutline(sortHoleOutline(hole), x, y) < SORT_GRAB_PX; });
+}
+
+function touchSortBox(x, y) {
+  const hole = sortHoleAt(x, y);
+  if (hole) {
+    if (!hole.filled) hole.glow = SORT_TOUCHED_GLOW;
+    speakText(sortBlocks.find(function(block) { return sortBoard.holes[block.hole] === hole; }).item.say, { rate: 0.95 });
+  } else if (x > sortBox.x && x < sortBox.x + sortBox.w && y > sortBox.y && y < sortBox.bottom) {
+    audio.playKnock();
+    sortWiggle = SORT_KNOCKED_WIGGLE;
+  }
+  sortStage.wake();
+}
+
 function onSortDown(event) {
-  if (session.isSessionEnded() || sortHeld || !sortBoard) return;
+  if (session.isSessionEnded() || !sortBoard) return;
   if (sortBoard.done) {
     if (!sortAlive || sortAlive.leaving) return;
     event.preventDefault();
@@ -1024,9 +1039,14 @@ function onSortDown(event) {
     return;
   }
   event.preventDefault();
+  if (sortHeld) {
+    sortHeld.block.pace = 9;
+    sortHeld = null;
+  }
   const at = sortStage.at(event);
   const block = sortBlockAt(at.x, at.y);
   if (!block) {
+    touchSortBox(at.x, at.y);
     sortHint.poke();
     return;
   }

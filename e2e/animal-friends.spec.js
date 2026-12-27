@@ -46,7 +46,70 @@ async function listen(page) {
   return function () { return page.evaluate(function () { return window.saidLines; }); };
 }
 
+async function touchPastThumb(page, thumb, at) {
+  const fingers = await page.context().newCDPSession(page);
+  const resting = { id: 1, x: thumb[0], y: thumb[1] };
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting] });
+  await page.clock.runFor(100);
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting, { id: 2, x: at[0], y: at[1] }] });
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.clock.runFor(100);
+}
+
 atEverySize(function (test) {
+  test('Homes: a home she touches while nobody is asking says its name, and an animal that has arrived can go home at once', async ({ page, open }) => {
+    await drawLess(page);
+    await open('animal-friends.html');
+    const said = await listen(page);
+    await page.clock.runFor(200);
+    expect(await page.evaluate(function () { return stage; })).toBe('arrive');
+    const barn = await page.evaluate(function () {
+      const box = canvasEl.getBoundingClientRect();
+      return [box.left + land.homes.barn.x, box.top + land.homes.barn.y - land.homes.barn.u * 34];
+    });
+    await page.mouse.click(barn[0], barn[1]);
+    await page.clock.runFor(200);
+    expect(await said()).toEqual(['barn']);
+    expect(await page.evaluate(function () { return land.homes.barn.open; }), 'the barn opens to her touch').toBeGreaterThan(0.3);
+    await playUntil(page, function () { return subject && !subject.trip; }, 3000);
+    const spot = await place(page, 'answer', true);
+    await page.mouse.click(spot[0], spot[1]);
+    expect(await page.evaluate(function () { return stage; })).toBe('show');
+    await page.clock.runFor(1200);
+    const next = await page.evaluate(function () { return Date.now(); });
+    await playUntil(page, asked, 5000);
+    expect(await page.evaluate(function () { return Date.now(); }) - next, 'the next animal is there soon').toBeLessThan(3700);
+  });
+
+  test('Homes: a thumb resting on the animal does not stop her other hand', async ({ page, open, hasTouch }) => {
+    if (!hasTouch) return;
+    await drawLess(page);
+    await open('animal-friends.html');
+    await playUntil(page, asked, 5000);
+    await touchPastThumb(page, await place(page, 'animal'), await place(page, 'answer', true));
+    expect(await page.evaluate(function () { return stage; })).toBe('show');
+  });
+
+  test('Food: quick taps all count, and the hint gives her time', async ({ page, open, press }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaFriends_food', JSON.stringify({ rung: 3, hits: 0, misses: 0 })); });
+    await drawLess(page);
+    await open('animal-friends.html');
+    await press(page.locator('.mode-btn[data-mode="food"]'));
+    await playUntil(page, asked, 5000);
+    const wants = await page.evaluate(function () { return round.wants; });
+    await page.clock.runFor(11000);
+    expect(await page.evaluate(function () { return round.hinted; })).toBe(false);
+    await page.clock.runFor(1500);
+    expect(await page.evaluate(function () { return round.hinted; })).toBe(true);
+    const spot = await place(page, 'answer', true);
+    for (let i = 0; i < wants + 2; i++) {
+      await page.mouse.click(spot[0], spot[1]);
+      await page.clock.runFor(250);
+    }
+    await playUntil(page, function () { return round.at === 1; }, 9000);
+    expect(await page.evaluate(function () { return [round.misses, settled[0].bellyWanted]; }), 'it ate what it asked for and no more').toEqual([0, 1]);
+  });
+
   test('Homes: the same 8 homes stay, the wrong one gets the X, and at the end they all sleep', async ({ page, open, proof }) => {
     await drawLess(page);
     await open('animal-friends.html');

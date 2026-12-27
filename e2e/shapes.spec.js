@@ -81,6 +81,16 @@ async function tapAt(page, hasTouch, at) {
   await page.clock.runFor(50);
 }
 
+async function touchPastThumb(page, thumb, at) {
+  const fingers = await page.context().newCDPSession(page);
+  const resting = { id: 1, x: thumb.x, y: thumb.y };
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting] });
+  await page.clock.runFor(100);
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [resting, { id: 2, x: at.x, y: at.y }] });
+  await fingers.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.clock.runFor(100);
+}
+
 function huntAnswers(page) {
   return page.evaluate(function () {
     const shape = huntShape();
@@ -222,6 +232,28 @@ atEverySize(function (test) {
     expect(misfits).toEqual([]);
   });
 
+  test('Sort: a hole she touches says its shape, the wood knocks, and a resting thumb stops nothing', async ({ page, open, press, hasTouch }) => {
+    await openSort(page, open, press, 1);
+    const canvas = await page.locator('#sort-canvas').boundingBox();
+    const spots = await page.evaluate(function () {
+      const hole = sortBoard.holes[0];
+      return {
+        hole: { x: hole.x, y: hole.y }, say: sortBlocks.find(function (b) { return b.hole === 0; }).item.say,
+        wood: { x: sortBox.x + sortBox.w / 2, y: sortBox.bottom - 12 },
+        blocks: sortBlocks.slice(0, 2).map(function (b) { return { x: canvasLeft() + b.x, y: canvasTop() + b.y, say: b.item.say }; })
+      };
+      function canvasLeft() { return sortCanvasEl.getBoundingClientRect().left; }
+      function canvasTop() { return sortCanvasEl.getBoundingClientRect().top; }
+    });
+    await page.mouse.click(canvas.x + spots.hole.x, canvas.y + spots.hole.y);
+    expect(await page.evaluate(function () { return [heard, played, sortBoard.misses]; })).toEqual([[spots.say], [], 0]);
+    await page.mouse.click(canvas.x + spots.wood.x, canvas.y + spots.wood.y);
+    expect(await page.evaluate(function () { return [heard.length, played, sortBoard.misses]; })).toEqual([1, ['playKnock'], 0]);
+    if (!hasTouch) return;
+    await touchPastThumb(page, spots.blocks[0], spots.blocks[1]);
+    expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(spots.blocks[1].say);
+  });
+
   test('Sort: tapping a block says its name, and a quiet spell lights the right hole', async ({ page, open, press, proof }) => {
     await openSort(page, open, press, 0);
     const box = await page.locator('#sort-canvas').boundingBox();
@@ -229,7 +261,9 @@ atEverySize(function (test) {
     await page.mouse.click(box.x + block.x, box.y + block.y);
     await page.clock.runFor(100);
     expect(await page.evaluate(function () { return heard; })).toEqual([block.say]);
-    await page.clock.runFor(9500);
+    await page.clock.runFor(18000);
+    expect(await page.evaluate(function () { return sortBoard.hinted; }), 'she has time to think').toBe(false);
+    await page.clock.runFor(2300);
     expect(await page.evaluate(function () {
       return sortBoard.hinted && sortBoard.holes.some(function (hole) { return hole.glow > 0; });
     })).toBe(true);
@@ -326,6 +360,53 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return huntRound.scene; })).not.toBe(scene);
   });
 
+  test('Hunt: what she woke is hers to play with, the rings and the bunny answer her, and the next visit is somewhere new', async ({ page, open, press, proof, hasTouch }) => {
+    await openHunt(page, open, press, 2);
+    expect(await page.evaluate(function () { return huntRound.scene; })).toBe('playroom');
+    const ask = await page.evaluate(function () { return heard[0]; });
+    const middle = function (selector) {
+      return page.evaluate(function (selector) {
+        const box = document.querySelector(selector).getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height * 0.6 };
+      }, selector);
+    };
+    await tapAt(page, hasTouch, await middle('.hunt-ring'));
+    expect(await page.evaluate(function () { return heard; }), 'a ring asks again').toEqual([ask, ask]);
+    await tapAt(page, hasTouch, await middle('.hunt-bunny'));
+    await expect(page.locator('.hunt-bunny--hopping')).toHaveCount(1);
+    expect(await page.evaluate(function () { return [acted, huntRound.misses]; })).toEqual([['squeak'], 0]);
+
+    const first = await huntAnswers(page);
+    for (const thing of first.right) await tapThing(page, hasTouch, thing);
+    const word = await page.evaluate(function (key) { return huntThing(key).name; }, first.right[0]);
+    await tapThing(page, hasTouch, first.right[0]);
+    expect(await page.evaluate(function () { return heard[heard.length - 1]; }), 'before the next question').toBe(word);
+    await page.clock.runFor(3500);
+    expect(await page.evaluate(function () { return huntShape(); })).not.toBe(first.shape);
+    await tapThing(page, hasTouch, first.right[0]);
+    expect(await page.evaluate(function () { return heard[heard.length - 1]; })).toBe(word);
+    expect(await page.evaluate(function () { return [huntRound.misses, played.indexOf('playBuzzer')]; }), 'a friend she woke is never a wrong answer').toEqual([0, -1]);
+    await proof('hunt-woken-friend');
+
+    await page.evaluate(function () { sessionStorage.clear(); });
+    await page.goto('/shapes.html');
+    await press(page.locator('.mode-btn[data-mode="hunt"]'));
+    await page.clock.runFor(500);
+    expect(await page.evaluate(function () { return huntRound.scene; })).toBe('kitchen');
+  });
+
+  test('Hunt: a thumb resting on the picture does not stop her other hand', async ({ page, open, press, hasTouch }) => {
+    if (!hasTouch) return;
+    await openHunt(page, open, press, 0);
+    const answers = await huntAnswers(page);
+    const at = await page.evaluate(function (key) {
+      const box = document.querySelector('.hunt-thing[data-thing="' + key + '"] .hunt-thing__shape').getBoundingClientRect();
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }, answers.right[0]);
+    await touchPastThumb(page, await emptySpot(page), at);
+    expect(await page.evaluate(function () { return huntRound.found; })).toEqual([answers.right[0]]);
+  });
+
   test('Hunt: finding all of a shape fills a ring for each, and a half-found round comes back after a reload', async ({ page, open, press, proof, hasTouch }) => {
     await openHunt(page, open, press, 2);
     let answers = await huntAnswers(page);
@@ -398,7 +479,9 @@ atEverySize(function (test) {
     await openHunt(page, open, press, 3);
     const shapes = await page.evaluate(function () { return huntThingsOn(huntScene(), huntRound.rung).map(function (t) { return t.shape; }); });
     ['circle', 'oval', 'square', 'rectangle'].forEach(function (shape) { expect(shapes).toContain(shape); });
-    await page.clock.runFor(11300);
+    await page.clock.runFor(18000);
+    expect(await page.evaluate(function () { return huntRound.hinted; }), 'she has time to look').toBe(false);
+    await page.clock.runFor(1400);
     expect(await page.evaluate(function () { return huntRound.hinted; })).toBe(true);
     await expect(page.locator('.hunt-glow')).toHaveCount(1);
     expect(await page.evaluate(function () {

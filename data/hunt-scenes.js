@@ -58,7 +58,7 @@ function huntSofa(color, shade, ink) {
 }
 
 function huntBunny(ink) {
-  return '<g stroke="' + ink + '" stroke-width="3.5">' +
+  return '<g class="hunt-bunny" stroke="' + ink + '" stroke-width="3.5">' +
     '<path d="M-14 -96 Q-26 -150 -14 -160 Q-2 -150 -4 -98 Z M14 -96 Q26 -150 14 -160 Q2 -150 4 -98 Z" fill="#fafafa"/>' +
     '<path d="M-13 -104 Q-19 -138 -14 -148 Q-8 -138 -9 -104 Z M13 -104 Q19 -138 14 -148 Q8 -138 9 -104 Z" fill="#f8bbd0" stroke="none"/>' +
     '<path d="M-34 0 Q-44 -46 -22 -62 Q0 -72 22 -62 Q44 -46 34 0 Z" fill="#fafafa"/>' +
@@ -169,20 +169,20 @@ function huntTentRug(w) {
 
 function huntCounter(left, top, floorY) {
   const ink = '#5f8f86';
-  let seams = '';
-  let handles = '';
-  for (let x = left + 150; x < 4200; x += 150) {
-    seams += 'M' + x + ' ' + (top + 26) + ' V' + (floorY - 22) + ' ';
-    handles += 'M' + (x - 22) + ' ' + (top + 44) + ' h-14 M' + (x + 22) + ' ' + (top + 44) + ' h14 ';
+  const hem = floorY - 30;
+  let scallops = '';
+  let folds = '';
+  for (let x = left; x < 4200; x += 46) {
+    scallops += ' q23 20 46 0';
+    folds += 'M' + (x + 46) + ' ' + hem + ' Q' + (x + 40) + ' ' + (top + 70) + ' ' + (x + 46) + ' ' + (top + 30) + ' ';
   }
   return '<rect x="' + left + '" y="' + (top - 92) + '" width="' + (4200 - left) + '" height="92" fill="#dff0e8"/>' +
     '<path d="M' + left + ' ' + (top - 92) + ' H4200" stroke="#b9d9cb" stroke-width="5"/>' +
     '<path d="M' + left + ' ' + (top - 60) + ' Q' + (left + 40) + ' ' + (top - 66) + ' ' + (left + 80) + ' ' + (top - 60) + ' T' + (left + 160) + ' ' + (top - 60) + ' T' + (left + 240) + ' ' + (top - 60) + ' T' + (left + 320) + ' ' + (top - 60) + ' T' + (left + 400) + ' ' + (top - 60) + ' T' + (left + 480) + ' ' + (top - 60) + ' T' + (left + 560) + ' ' + (top - 60) + ' T' + (left + 640) + ' ' + (top - 60) + ' T' + (left + 720) + ' ' + (top - 60) + ' T' + (left + 800) + ' ' + (top - 60) + ' T' + (left + 880) + ' ' + (top - 60) + ' T' + (left + 960) + ' ' + (top - 60) + ' T' + (left + 1040) + ' ' + (top - 60) + '" stroke="#c6e3d6" stroke-width="3"/>' +
-    '<rect x="' + left + '" y="' + (floorY - 18) + '" width="' + (4200 - left) + '" height="22" fill="#4f7b74" stroke="none"/>' +
+    '<rect x="' + left + '" y="' + (hem - 4) + '" width="' + (4200 - left) + '" height="' + (floorY + 8 - hem) + '" fill="#4f7b74" stroke="none"/>' +
     '<g stroke="' + ink + '" stroke-width="3.5">' +
-    '<rect x="' + left + '" y="' + (top + 14) + '" width="' + (4200 - left) + '" height="' + (floorY - top - 32) + '" fill="#a9d6cd"/>' +
-    '<path d="' + seams + '" stroke-width="3"/>' +
-    '<path d="' + handles + '" stroke="#e0e0e0" stroke-width="7"/>' +
+    '<path d="M' + left + ' ' + (top + 14) + ' V' + hem + scallops + ' V' + (top + 14) + ' Z" fill="#a9d6cd"/>' +
+    '<path d="' + folds + '" stroke-width="3" opacity="0.55"/>' +
     '<rect x="' + (left - 12) + '" y="' + top + '" width="' + (4212 - left) + '" height="20" rx="5" fill="#f1dcc0" stroke="#b48a63"/>' +
     '<path d="M' + (left - 4) + ' ' + (top + 5) + ' H4200" stroke="#ffffff" stroke-width="3" opacity="0.6"/>' +
     '</g>';
@@ -531,7 +531,6 @@ const HUNT_SCENES = [
       garden: {
         horizon: 300, front: 400,
         clouds: [[180, 80, 30], [520, 60, 24], [980, 230, 20]],
-        tree: [110, 300, 1.25], house: [930, 318, 1.15],
         path: [[930, 318], [900, 400], [720, 470], [700, 720]],
         tufts: [[40, 470], [360, 450], [660, 520], [1150, 470], [20, 690], [560, 690]],
         flowers: [[60, 520], [120, 690], [390, 690], [585, 440], [1000, 455], [1175, 520], [1080, 510]],
@@ -543,7 +542,6 @@ const HUNT_SCENES = [
       garden: {
         horizon: 400, front: 500,
         clouds: [[200, 90, 30], [560, 300, 20], [420, 60, 22]],
-        tree: [80, 400, 1.3], house: [680, 420, 1.15],
         path: [[680, 420], [640, 500], [380, 560], [420, 1020]],
         tufts: [[30, 560], [320, 520], [760, 520], [40, 780], [330, 980], [770, 800]],
         flowers: [[40, 610], [320, 680], [760, 650], [30, 990], [250, 990], [770, 770], [440, 640]],

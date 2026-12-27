@@ -4,6 +4,7 @@ const huntReplayBtn = document.getElementById('hunt-replay-btn');
 const huntRingsEl = document.getElementById('hunt-rings');
 
 const HUNT_LADDER_KEY = 'ariaShapeHuntLadder';
+const HUNT_LAST_SCENE_KEY = 'ariaShapeHuntLastScene';
 const HUNT_SVG = 'http://www.w3.org/2000/svg';
 const HUNT_FIRST_ASK_MS = 600;
 const HUNT_NEXT_ASK_MS = 2400;
@@ -19,10 +20,10 @@ const HUNT_FAR_LAND = '#c5e1a5';
 const HUNT_WINDOW_MOON = [0.36, -0.37, 0.075];
 const HUNT_WINDOW_STARS = [[-0.4, -0.4], [-0.1, -0.42], [-0.36, -0.1], [0.1, -0.12], [0.42, -0.12], [0.14, -0.4]];
 const HUNT_PARTY_STEP_MS = 140;
+const HUNT_BUNNY_MS = 700;
 
 let huntRound = null;
 let huntLayout = null;
-let huntLastScene = null;
 let huntSerial = 0;
 let huntTimers = [];
 let huntLocked = false;
@@ -40,7 +41,8 @@ const huntLadder = createLadderProgression({
 const huntWrongPause = createWrongPause();
 
 const huntHint = createHintNudge({
-  idleMs: 12000,
+  idleMs: 20000,
+  flashEveryMs: 8000,
   onFlash: showHuntHint,
   isActive: function() {
     return huntRound != null && !huntRound.done && !huntLocked && !session.isSessionEnded();
@@ -75,6 +77,14 @@ function huntLater(ms, fn) {
     if (serial === huntSerial && !session.isSessionEnded()) fn();
   }, ms);
   huntTimers.push(id);
+}
+
+function huntLastScene() {
+  try { return localStorage.getItem(HUNT_LAST_SCENE_KEY); } catch (_) { return null; }
+}
+
+function rememberHuntScene(key) {
+  try { localStorage.setItem(HUNT_LAST_SCENE_KEY, key); } catch (_) {}
 }
 
 function huntScene() {
@@ -281,7 +291,7 @@ function beginHuntRound(round) {
   huntSerial += 1;
   huntRound = round;
   huntRound.done = false;
-  huntLastScene = round.scene;
+  rememberHuntScene(round.scene);
   huntLocked = false;
   huntLayout = huntLayoutFor(huntStageEl.clientWidth || 1, huntStageEl.clientHeight || 1);
   renderHunt();
@@ -291,7 +301,7 @@ function beginHuntRound(round) {
 }
 
 function dealHunt() {
-  beginHuntRound(dealHuntRound(huntLadder.getRung(), HUNT_SCENES, huntLastScene));
+  beginHuntRound(dealHuntRound(huntLadder.getRung(), HUNT_SCENES, huntLastScene()));
 }
 
 function enterHunt() {
@@ -411,19 +421,37 @@ function missHuntThing() {
   huntWrongPause.start(huntStageEl);
 }
 
+function pokeHuntThing(thing) {
+  speakText(thing.name, { rate: 0.9 });
+  actHuntThing(thing.key, true);
+  huntHint.poke();
+}
+
+function pokeHuntBunny(el) {
+  huntActSound('squeak');
+  el.classList.remove('hunt-bunny--hopping');
+  el.getBoundingClientRect();
+  el.classList.add('hunt-bunny--hopping');
+  huntLater(HUNT_BUNNY_MS, function() { el.classList.remove('hunt-bunny--hopping'); });
+  huntHint.poke();
+}
+
 function onHuntTap(event) {
-  if (!huntRound || huntRound.done || huntLocked || huntWrongPause.isResting() || session.isSessionEnded()) return;
+  if (!huntRound || huntWrongPause.isResting() || session.isSessionEnded()) return;
+  const bunny = event.target.closest('.hunt-bunny');
+  if (bunny) {
+    pokeHuntBunny(bunny);
+    return;
+  }
   const el = event.target.closest('.hunt-thing');
   if (!el) return;
   const thing = huntThing(el.dataset.thing);
-  if (thing.shape !== huntShape()) {
-    missHuntThing();
+  if (huntLocked || huntRound.woke.indexOf(thing.key) >= 0) {
+    pokeHuntThing(thing);
     return;
   }
-  if (huntRound.found.indexOf(thing.key) >= 0) {
-    speakText(thing.name, { rate: 0.9 });
-    actHuntThing(thing.key, true);
-    huntHint.poke();
+  if (thing.shape !== huntShape()) {
+    missHuntThing();
     return;
   }
   findHuntThing(thing, el);
@@ -446,13 +474,17 @@ function showHuntHint(speak) {
   if (speak) askHunt();
 }
 
-huntStageEl.addEventListener('click', onHuntTap);
-
-huntReplayBtn.addEventListener('click', function() {
-  huntReplayBtn.blur();
+function repeatHuntAsk() {
   if (session.isSessionEnded() || !huntRound || huntRound.done) return;
   askHunt();
   huntHint.poke();
+}
+
+huntStageEl.addEventListener('pointerdown', onHuntTap);
+huntRingsEl.addEventListener('pointerdown', repeatHuntAsk);
+huntReplayBtn.addEventListener('click', function() {
+  huntReplayBtn.blur();
+  repeatHuntAsk();
 });
 
 new ResizeObserver(fitHuntLayout).observe(huntStageEl);

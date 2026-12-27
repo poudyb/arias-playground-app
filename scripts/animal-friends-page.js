@@ -9,6 +9,9 @@ const LAST_KEY = 'ariaFriendsLast';
 // A finger that moved less than this was a tap.
 const TAP_PX = 14;
 const HOP_SECONDS = 0.4;
+const HOME_CHEER_SECONDS = 1.5;
+const FED_CHEER_SECONDS = 1.7;
+const HUG_SECONDS = 2;
 const NIGHT = '#16224f';
 const GAMES = ['homes', 'food', 'babies'];
 // They come in a bubble, having no legs to walk on.
@@ -86,7 +89,8 @@ const thumbsDown = createThumbsDownController();
 const wrongPause = createWrongPause();
 
 const hint = createHintNudge({
-  idleMs: 9000,
+  idleMs: 12000,
+  flashEveryMs: 6000,
   onFlash: showHint,
   isActive: function() { return stage === 'ask' && !drag && !wrongPause.isResting() && !session.isSessionEnded(); }
 });
@@ -540,16 +544,6 @@ function drawMeadow(ctx, dark) {
   if (SEASON.woods) SEASON.woods(ctx, w, top + h * 0.005, h * 0.12, dark > 0.4);
   drawHill(ctx, w, h, top, h * 0.03, 0.6, atNight(FIELD[0], dark));
   drawHill(ctx, w, h, top + h * 0.12, h * 0.022, 2.7, atNight(FIELD[1], dark));
-  // Some of the homes, far off.
-  (mode === 'babies' ? [['barn', 0.17, 0.115], ['tree', 0.86, 0.1]] : [['tree', 0.12, 0.1], ['house', 0.87, 0.115]]).forEach(function(far) {
-    const u = Math.min(h * (land.wide ? 0.0027 : 0.0017), w * 0.0026);
-    ctx.save();
-    ctx.translate(w * far[1], top + h * far[2]);
-    ctx.scale(u, u);
-    drawFriendHome(ctx, far[0], { t: clock, open: 0, night: dark }, function() {});
-    drawFrost(ctx, far[0], dark);
-    ctx.restore();
-  });
   drawHill(ctx, w, h, h - land.front - h * 0.09, h * 0.014, 4.4, atNight(FIELD[2], dark));
   if (mode === 'babies') {
     drawDimFlowers(ctx, 1 - (land.front + h * 0.03) / h, dark);
@@ -946,6 +940,8 @@ function nextFriend(wait) {
   round.slips = 0;
   round.eaten = 0;
   round.ate = [];
+  round.waiting = [];
+  round.eating = false;
   round.counted = null;
   round.wants = round.level.counts ? round.level.counts[Math.floor(Math.random() * round.level.counts.length)] : 1;
   const key = round.queue[round.at];
@@ -960,16 +956,12 @@ function nextFriend(wait) {
     then: function() {
       actor.hops = 1;
       voiceOf(actor);
-      after(0.75, ask);
+      if (session.isSessionEnded()) return;
+      stage = 'ask';
+      hint.reset();
+      after(0.6, function() { if (stage === 'ask' && subject === actor && !wrongPause.isResting()) sayQuestion(); });
     }
   });
-}
-
-function ask() {
-  if (session.isSessionEnded()) return;
-  stage = 'ask';
-  sayQuestion();
-  hint.reset();
 }
 
 function sayQuestion() {
@@ -1038,7 +1030,7 @@ function goHome(home, friend) {
       cheer(false);
       showName(about.word);
       say(round.level.shadow ? friend.name : about.word);
-      after(2.5, nextFriend);
+      after(HOME_CHEER_SECONDS, nextFriend);
     }
   });
   countRight('homesFound', 'homesHard');
@@ -1055,7 +1047,8 @@ const PARTY_BURP_GAP = 0.45;
 function eat(food, friend) {
   const actor = subject;
   const about = FRIEND_FOODS[food.key];
-  const bite = round.wants > FRIEND_DOTS_MOST ? GULP : BITE;
+  const bite = round.wants > FRIEND_DOTS_MOST || round.waiting.length ? GULP : BITE;
+  round.eating = true;
   actor.mouthWanted = 1;
   sendFood(food, function() {
     const m = mouthOf(actor);
@@ -1079,10 +1072,11 @@ function eat(food, friend) {
         food.trip = null;
         food.bites = 0;
         food.pop = 0;
+        round.eating = false;
         round.eaten += 1;
         round.ate.push(food);
         actor.bellyWanted = round.eaten / round.wants;
-        if (round.level.decides && round.eaten >= round.wants + FRIEND_TOO_MANY) {
+        if (round.level.decides && round.eaten >= mostBites()) {
           tooMany();
           return;
         }
@@ -1092,12 +1086,28 @@ function eat(food, friend) {
           say(FRIEND_NUMBER_WORDS[round.eaten] + '!');
           feel(actor, 'happy', 0.6);
           hint.reset();
+          eatWaiting();
           return;
         }
         fed(actor, friend, about);
       });
     }
   });
+}
+
+function mostBites() {
+  return round.level.decides ? round.wants + FRIEND_TOO_MANY : round.wants;
+}
+
+function eatWaiting() {
+  const food = round.waiting.shift();
+  if (!food) return;
+  const at = food.spot();
+  food.x = at.x;
+  food.y = at.y;
+  food.size = at.size;
+  food.pop = 1;
+  right(food.key);
 }
 
 // Where she decides: the tick next to the animal says it has had enough.
@@ -1214,7 +1224,7 @@ function fed(actor, friend, about) {
   if (round.wants === 1) say(about.word);
   else if (!round.level.decides) say(FRIEND_NUMBER_WORDS[round.wants]);
   after(0.3, function() { actor.lickLeft = LICK_SECONDS; });
-  after(2.6, function() { settle([actor]); });
+  after(FED_CHEER_SECONDS, function() { settle([actor]); });
 }
 
 function findBaby(baby, friend) {
@@ -1236,7 +1246,7 @@ function findBaby(baby, friend) {
       cheer(false);
       showName(babyWord(baby.key));
       say(babyWord(baby.key));
-      after(2.9, function() { settle([mother, baby]); });
+      after(HUG_SECONDS, function() { settle([mother, baby]); });
     }
   });
   countRight('babiesFound', 'babiesHard');
@@ -1319,23 +1329,21 @@ function finishRound() {
   });
   if (mode === 'homes') {
     // Night falls, the lamps come on and they go to sleep.
-    after(2.6, function() { nightWanted = 1; });
-    [4.6, 6.8].forEach(function(at) {
-      after(at, function() {
-        sound('snore');
-        everyone.forEach(function(a, i) {
-          const home = land.homes[Object.keys(land.homes).filter(function(key) { return land.homes[key].here.indexOf(a) >= 0; })[0]];
-          if (!home) return;
-          const spot = slotSpot(home, a.slot);
-          bits.push({ kind: 'zzz', x: spot.x + spot.size * 34, y: spot.y - spot.size * 92, vx: home.u * 5, vy: -home.u * 9, g: 0, r: home.u * 10, age: -i * 0.12, life: 2, spin: 0 });
-        });
+    after(1.8, function() { nightWanted = 1; });
+    after(3.4, function() {
+      sound('snore');
+      everyone.forEach(function(a, i) {
+        const home = land.homes[Object.keys(land.homes).filter(function(key) { return land.homes[key].here.indexOf(a) >= 0; })[0]];
+        if (!home) return;
+        const spot = slotSpot(home, a.slot);
+        bits.push({ kind: 'zzz', x: spot.x + spot.size * 34, y: spot.y - spot.size * 92, vx: home.u * 5, vy: -home.u * 9, g: 0, r: home.u * 10, age: -i * 0.12, life: 2, spin: 0 });
       });
     });
-    after(9, function() {
+    after(5.6, function() {
       nightWanted = 0;
       sound('rooster');
     });
-    after(10.6, newRound);
+    after(6.8, newRound);
     return;
   }
   if (mode === 'food') {
@@ -1379,6 +1387,13 @@ function choiceAt(x, y) {
   })[0];
 }
 
+function foodOnPlateAt(x, y) {
+  return choices.find(function(food) {
+    const plate = food.spot();
+    return Math.abs(x - plate.x) < plate.size * 62 && Math.abs(y - plate.y) < plate.size * 62;
+  });
+}
+
 // What is under the thing she is dragging right now.
 function dropTarget() {
   if (!drag || !drag.moved) return null;
@@ -1409,11 +1424,18 @@ function poke(a) {
   voiceOf(a);
 }
 
+function letGo(was) {
+  if (was.food) sendFood(was.food, null, { time: 0.4 });
+  else if (was.actor) send(was.actor, was.actor.spot, { time: 0.45, arc: 10 });
+}
+
 function onDown(event) {
-  if (drag || session.isSessionEnded()) return;
+  if (session.isSessionEnded()) return;
+  if (drag) letGo(drag);
   const p = board.at(event);
-  const ready = stage === 'ask' && !wrongPause.isResting();
-  drag = { id: event.pointerId, x: p.x, y: p.y, fromX: p.x, fromY: p.y, moved: false, actor: null, food: null, home: null, ready: ready };
+  const resting = wrongPause.isResting();
+  const ready = stage === 'ask' && !resting;
+  drag = { id: event.pointerId, x: p.x, y: p.y, fromX: p.x, fromY: p.y, moved: false, actor: null, food: null, ready: ready, resting: resting };
   if (ready) {
     const choice = mode === 'homes' ? null : choiceAt(p.x, p.y);
     if (choice) {
@@ -1459,25 +1481,57 @@ function onUp(event) {
     return;
   }
   // Let go of: back it goes, unless this turns out to be the answer.
-  if (was.food) sendFood(was.food, null, { time: 0.4 });
-  else send(was.actor, was.actor.spot, { time: 0.45, arc: 10 });
+  letGo(was);
   if (target) answer(target === subject ? carried.key : target.key);
 }
 
-// A tap on something that can't be picked up.
+function mayNameIt() {
+  return stage === 'arrive' || (stage === 'show' && !round.level.decides);
+}
+
+function touchHome(home) {
+  sound('pop');
+  home.want = 1;
+  after(0.5, function() { home.want = 0; });
+  if (mayNameIt()) say(FRIEND_HOMES[home.key].word);
+}
+
+function touchFood(food) {
+  if (round.eating && isFriendsAnswer(ANIMAL_FRIENDS, 'food', subject.key, food.key)) {
+    sound('pop');
+    if (round.eaten + 1 + round.waiting.length < mostBites()) round.waiting.push(food);
+    return;
+  }
+  if (food.trip) return;
+  sound('pop');
+  sendFood(food, null, { time: 0.35, arc: food.size * 30 });
+  if (mayNameIt()) say(FRIEND_FOODS[food.key].word);
+}
+
 function tapped(was) {
+  if (was.resting) return;
   if (mode === 'homes') {
     const home = homeAt(was.x, was.y);
-    if (!home) return;
-    const lives = home.here.filter(function(a) { return touches(Object.assign({}, a, slotSpot(home, a.slot)), was.x, was.y); })[0];
+    if (!home) {
+      if (subject && touches(subject, was.x, was.y)) poke(subject);
+      return;
+    }
     if (was.ready && subject) {
       answer(home.key);
       return;
     }
+    const lives = home.here.filter(function(a) { return touches(Object.assign({}, a, slotSpot(home, a.slot)), was.x, was.y); })[0];
     if (lives) poke(lives);
+    else touchHome(home);
     return;
   }
-  const friend = settled.concat(subject ? [subject] : []).filter(function(a) { return touches(a, was.x, was.y); })[0];
+  const food = mode === 'food' && foodOnPlateAt(was.fromX, was.fromY);
+  if (food) {
+    touchFood(food);
+    return;
+  }
+  const choice = mode === 'babies' && choiceAt(was.fromX, was.fromY);
+  const friend = choice || settled.concat(subject ? [subject] : []).filter(function(a) { return touches(a, was.x, was.y); })[0];
   if (friend) poke(friend);
 }
 

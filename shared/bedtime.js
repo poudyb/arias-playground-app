@@ -11,6 +11,7 @@ const BEDTIME_HUSH_REST_S = 30;
 const BEDTIME_STIR_S = 1.1;
 const BEDTIME_IDLE_FREEZE_S = 90;
 const BEDTIME_PEEK_S = 4;
+const BEDTIME_GRIN_S = 0.9;
 
 function bedtimeFriends(seed) {
   let s = Math.abs(Math.floor(seed)) % 2147483646 + 1;
@@ -584,7 +585,13 @@ function createBedtime() {
     document.body.appendChild(canvas);
     const c = canvas.getContext('2d');
     const start = performance.now();
+    let grinAt = -Infinity;
     peeking = canvas;
+    canvas.addEventListener('pointerdown', function(event) {
+      event.preventDefault();
+      grinAt = (performance.now() - start) / 1000;
+      speakText(BEDTIME_HEADS_UP_LINE);
+    });
     setTimeout(function () { speakText(BEDTIME_HEADS_UP_LINE, { queue: true }); }, 700);
     function draw(now) {
       const t = (now - start) / 1000;
@@ -594,15 +601,17 @@ function createBedtime() {
         return;
       }
       const rise = bedtimeBetween(t, 0, 0.6) - bedtimeBetween(t, BEDTIME_PEEK_S - 0.6, BEDTIME_PEEK_S);
-      const yawn = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 1) / 1.3)));
+      const grin = t - grinAt < BEDTIME_GRIN_S ? Math.sin(Math.PI * (t - grinAt) / BEDTIME_GRIN_S) : 0;
+      const yawn = grin ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 1) / 1.3)));
+      const eyes = grin ? 'happy' : yawn > 0.35 ? 'sleep' : 'open';
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, canvas.width, canvas.height);
       c.scale(sharp, sharp);
       c.translate(size / 2, size + 150 - rise * 135);
       c.scale(1.5, 1.5);
       drawCritter(c, friend.key, {
-        t: t, step: 0, walk: 0, look: [-0.4, -0.2], mouth: yawn, eyes: yawn > 0.35 ? 'sleep' : 'open', blink: t > 2.5 && t % 0.8 < 0.25,
-        arms: yawn * 0.9, tilt: -0.15 - yawn * 0.1, belly: 0.2, held: 0, hat: friend.hat
+        t: t, step: 0, walk: 0, look: [-0.4, -0.2], mouth: Math.max(yawn, grin * 0.3), eyes: eyes, blink: !grin && t > 2.5 && t % 0.8 < 0.25,
+        arms: Math.max(yawn * 0.9, grin * 0.6), tilt: -0.15 - yawn * 0.1 + grin * 0.15, belly: 0.2, held: 0, hat: friend.hat
       }, friend.baby);
       requestAnimationFrame(draw);
     }

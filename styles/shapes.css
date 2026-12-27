@@ -561,6 +561,18 @@ body.chase-active {
 .hunt-burst {
     opacity: 0;
   }
+.hunt-bunny {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+.hunt-bunny--hopping {
+    animation: hunt-bunny 0.7s ease-in-out;
+  }
+@keyframes hunt-bunny {
+    0%, 100% { transform: none; }
+    20%, 70% { transform: scale(1.06, 0.92); }
+    45% { transform: scale(0.96, 1.05) rotate(-3deg); }
+  }
 .hunt-thing--acting[data-act="unwrap"] .hunt-lid {
     animation: hunt-lid 1.8s ease-out;
   }
@@ -655,6 +667,7 @@ body.chase-active {
     .hunt-thing--acting .hunt-peeker,
     .hunt-thing--acting .hunt-lid,
     .hunt-thing--acting .hunt-burst,
+    .hunt-bunny--hopping,
     .hunt-stars circle,
     .hunt-eye {
       animation: none;

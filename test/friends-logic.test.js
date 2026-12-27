@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
   dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
@@ -135,6 +137,13 @@ test('more than five shows in ten frames, filled from the top left a row of five
     return slot.frame * 100 + slot.row * 10 + slot.col;
   });
   order.forEach(function(place, i) { if (i) assert.ok(place > order[i - 1], 'slot ' + i + ' comes after slot ' + (i - 1)); });
+});
+
+test('the meadow behind Food and Babies has no homes, which would look like ones she can touch', function() {
+  const page = fs.readFileSync(path.join(__dirname, '../scripts/animal-friends-page.js'), 'utf8');
+  const meadow = page.slice(page.indexOf('function drawMeadow('), page.indexOf('\n}\n', page.indexOf('function drawMeadow(')));
+  assert.match(meadow, /drawHill\(/);
+  assert.doesNotMatch(meadow, /drawFriendHome/);
 });
 
 test('counting over up to five keeps its beat', function() {

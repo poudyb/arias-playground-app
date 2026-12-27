@@ -144,13 +144,6 @@ function paintGarden(ctx, view, night, look) {
     drawHill(ctx, span, view.bottom, y, bump, shift, color);
     ctx.restore();
   };
-  const home = function(key, at) {
-    ctx.save();
-    ctx.translate(at[0], at[1]);
-    ctx.scale(at[2], at[2]);
-    drawFriendHome(ctx, key, { t: 0, open: 0, night: night }, function() {});
-    ctx.restore();
-  };
   ctx.save();
   ctx.translate(view.left, view.top);
   ctx.fillStyle = sceneGradient(ctx, look.horizon + 60 - view.top, [mixHexColors(heaven[0], '#0d1440', night), mixHexColors(heaven[1], '#3c4a8c', night)]);
@@ -164,8 +157,6 @@ function paintGarden(ctx, view, night, look) {
   }
   look.clouds.forEach(function(cloud) { drawCloud(ctx, cloud[0], cloud[1], cloud[2], 'rgba(255, 255, 255, ' + (0.92 - night * 0.7) + ')'); });
   hill(look.horizon - 30, 14, 0.6, dim(land[0]));
-  if (look.tree) home('tree', look.tree);
-  if (look.house) home('house', look.house);
   hill(look.horizon + 24, 12, 2.4, dim(land[1]));
   if (look.path) {
     ctx.fillStyle = dim(path);

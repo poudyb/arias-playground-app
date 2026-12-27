@@ -135,7 +135,7 @@ body.session-ended #session-end-overlay {
   z-index: 250;
   width: 180px;
   height: 180px;
-  pointer-events: none;
+  touch-action: none;
 }
 
 .session-end-card .session-end-sub {
