@@ -212,11 +212,6 @@
     border-color: var(--night-rim);
   }
 
-  /* ---- Mix Paint ------------------------------------------------------------------
-     The table and the bowl go dim, as if a lamp had been turned down. The paint
-     dims with them (the page tells its shader), so the bowl's painted rim in
-     Make It still matches the paint it asks for. */
-
   :root .paint-stage {
     background:
       repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 2px, transparent 2px 148px),
