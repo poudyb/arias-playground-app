@@ -19,9 +19,9 @@ let sizes = 0;
 atEverySize(function (test) {
   const size = sizes++;
 
-  test('the blue day is on every page, and nothing of it takes a tap', { tag: '@after-push' }, async ({ page, proof }) => {
-    await drawLess(page);
-    for (const name of PAGES.filter(function (_, i) { return i % 3 === size; })) {
+  for (const name of PAGES.filter(function (_, i) { return i % 3 === size; })) {
+    test('the blue day is on the page, and nothing of it takes a tap, ' + name, { tag: '@after-push' }, async ({ page, proof }) => {
+      await drawLess(page);
       await visit(page, name);
       await expect(page.locator('html')).toHaveAttribute('data-holiday', 'blue-fifteen-day');
       // With everything going off at once, too.
@@ -40,8 +40,8 @@ atEverySize(function (test) {
       });
       expect(inTheWay, name).toEqual([]);
       await proof(name);
-    }
-  });
+    });
+  }
 
   test('fifteen on a blue ball sets everything off, and on a green one it does not', async ({ page, press, proof }) => {
     await drawLess(page);

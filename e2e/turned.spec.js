@@ -1,26 +1,22 @@
 const { atEverySize, expect } = require('./play');
 const { PAGES, sayItTurnedTooSoon, turn, outOfShape } = require('./shape');
 
-const PARTS = 3;
-
 atEverySize(function (test) {
-  for (let part = 0; part < PARTS; part++) {
-    test('turning the screen over and back leaves every page in shape, part ' + (part + 1), { tag: '@after-push' }, async ({ page, press, hasTouch }) => {
+  for (const name of PAGES) {
+    test('turning the screen over and back leaves it in shape, ' + name, { tag: '@after-push' }, async ({ page, press, hasTouch }) => {
       if (!hasTouch) return;
       await page.addInitScript(sayItTurnedTooSoon);
-      for (const name of PAGES.filter(function (_, i) { return i % PARTS === part; })) {
-        await page.goto('/' + name + '?season=christmas');
-        const who = page.locator('.who-card').first();
-        if (await who.isVisible()) await press(who);
-        await page.clock.runFor(800);
-        expect(await outOfShape(page), name + ' before').toEqual([]);
-        for (const turned of [' turned', ' turned back']) {
-          await turn(page);
-          await expect.poll(async function () {
-            await page.clock.runFor(200);
-            return outOfShape(page);
-          }, { message: name + turned }).toEqual([]);
-        }
+      await page.goto('/' + name + '?season=christmas');
+      const who = page.locator('.who-card').first();
+      if (await who.isVisible()) await press(who);
+      await page.clock.runFor(800);
+      expect(await outOfShape(page), name + ' before').toEqual([]);
+      for (const turned of [' turned', ' turned back']) {
+        await turn(page);
+        await expect.poll(async function () {
+          await page.clock.runFor(200);
+          return outOfShape(page);
+        }, { message: name + turned }).toEqual([]);
       }
     });
   }

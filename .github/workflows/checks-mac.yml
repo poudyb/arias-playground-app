@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: npm run setup
-      - run: npx playwright test --project=every-safari
+      - run: npx playwright test --project=every-safari --workers=2
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

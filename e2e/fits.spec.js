@@ -1,8 +1,6 @@
 const { SIZES, test, expect } = require('./play');
 const { PAGES, SCREENS, hardestLevels, spillsOn } = require('./shape');
 
-const PARTS = 6;
-
 const TROUBLE = {
   ariaAlphabetStats: ['A', 'B', 'C', 'D', 'E', 'F'],
   ariaNumbersStats: ['11', '12', '13', '14', '16', '17'],
@@ -18,25 +16,21 @@ const TROUBLE = {
 test.describe('on every screen', { tag: '@after-push' }, function () {
   test.use(SIZES['ipad-landscape']);
 
-  for (let part = 0; part < PARTS; part++) {
-    const mine = PAGES.filter(function (_, i) { return i % PARTS === part; });
-
+  for (const file of PAGES) {
     for (const level of ['first', 'hardest']) {
-      test('nothing scrolls, pinches or is cut off at the ' + level + ' level, part ' + (part + 1), async ({ page }) => {
+      test('nothing scrolls, pinches or is cut off at the ' + level + ' level, ' + file, async ({ page }) => {
         if (level === 'hardest') await page.addInitScript(hardestLevels);
         const found = [];
-        for (const file of mine) {
-          await page.goto('/' + file);
+        await page.goto('/' + file);
+        await page.clock.runFor(300);
+        found.push(...await spillsOn(SCREENS, page, file));
+        const who = page.locator('.who-card').first();
+        if (await who.isVisible()) await who.evaluate(function (card) { card.click(); });
+        for (const mode of await page.locator('.mode-btn, .cat-btn').all()) {
+          const name = await mode.textContent();
+          await mode.evaluate(function (button) { button.click(); });
           await page.clock.runFor(300);
-          found.push(...await spillsOn(SCREENS, page, file));
-          const who = page.locator('.who-card').first();
-          if (await who.isVisible()) await who.evaluate(function (card) { card.click(); });
-          for (const mode of await page.locator('.mode-btn, .cat-btn').all()) {
-            const name = await mode.textContent();
-            await mode.evaluate(function (button) { button.click(); });
-            await page.clock.runFor(300);
-            found.push(...await spillsOn(SCREENS, page, file + ' ' + name));
-          }
+          found.push(...await spillsOn(SCREENS, page, file + ' ' + name));
         }
         expect(found).toEqual([]);
       });

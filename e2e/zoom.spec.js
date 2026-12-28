@@ -1,8 +1,6 @@
-const { readdirSync } = require('node:fs');
 const { atEverySize, expect } = require('./play');
+const { PAGES } = require('./shape');
 
-const PAGES = readdirSync('.').filter(function (file) { return file.endsWith('.html'); });
-const PARTS = 4;
 const STEPS = 12;
 
 async function letItZoomLikeSafari(page) {
@@ -26,25 +24,21 @@ async function pinchTogether(wire, { width, height }) {
 }
 
 atEverySize(function (test) {
-  for (let part = 0; part < PARTS; part++) {
-    test('a page left zoomed in can always be pinched back out, part ' + (part + 1), { tag: ['@two-fingers', '@after-push'] }, async ({ page }) => {
+  for (const name of PAGES) {
+    test('a page left zoomed in can always be pinched back out, ' + name, { tag: ['@two-fingers', '@after-push'] }, async ({ page }) => {
       await letItZoomLikeSafari(page);
       const wire = await page.context().newCDPSession(page);
       const zoom = function () { return page.evaluate(function () { return window.visualViewport.scale; }); };
-      for (const name of PAGES.filter(function (_, i) { return i % PARTS === part; })) {
-        await page.goto('/' + name);
-        await wire.send('Emulation.setPageScaleFactor', { pageScaleFactor: 3 });
-        await expect.poll(zoom, { message: name + ' zoomed in' }).toBeGreaterThan(2.5);
-        await pinchTogether(wire, page.viewportSize());
-        await expect.poll(zoom, { message: name + ' pinched back out' }).toBeLessThan(1.05);
-      }
+      await page.goto('/' + name);
+      await wire.send('Emulation.setPageScaleFactor', { pageScaleFactor: 3 });
+      await expect.poll(zoom, { message: name + ' zoomed in' }).toBeGreaterThan(2.5);
+      await pinchTogether(wire, page.viewportSize());
+      await expect.poll(zoom, { message: name + ' pinched back out' }).toBeLessThan(1.05);
     });
-  }
 
-  test('two quick taps are never left to the browser, which would zoom in on them', { tag: '@after-push' }, async ({ page, hasTouch }) => {
-    if (!hasTouch) return;
-    const { width, height } = page.viewportSize();
-    for (const name of PAGES) {
+    test('two quick taps are never left to the browser, which would zoom in on them, ' + name, { tag: '@after-push' }, async ({ page, hasTouch }) => {
+      if (!hasTouch) return;
+      const { width, height } = page.viewportSize();
       await page.goto('/' + name + '?season=none');
       await page.evaluate(function () {
         window.taps = { lifted: 0, left: 0 };
@@ -60,8 +54,8 @@ atEverySize(function (test) {
       await page.touchscreen.tap(width / 2, height * 0.6);
       await page.touchscreen.tap(width / 2, height * 0.6);
       expect(await page.evaluate(function () { return window.taps; }), name).toEqual({ lifted: 2, left: 0 });
-    }
-  });
+    });
+  }
 
   test('a grown-up can still pick how long to play', { tag: '@core' }, async ({ page, hasTouch }) => {
     if (!hasTouch) return;

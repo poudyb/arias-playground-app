@@ -51,49 +51,45 @@ atEverySize(function (test) {
   const size = sizes++;
 
   const isSideways = size === 2;
-  (isSideways ? [0, 1, 2] : []).forEach(function (part) {
-    test('turning the screen never leaves anything wider than it, part ' + (part + 1), { tag: '@after-push' }, async ({ page }) => {
+  (isSideways ? PAGES : []).forEach(function (name) {
+    test('turning the screen never leaves anything wider than it, ' + name, { tag: '@after-push' }, async ({ page }) => {
       const sideways = page.viewportSize();
       await drawLess(page);
       await page.addInitScript(function () {
         window.addEventListener('resize', function () { window.widthOnTurning = document.documentElement.scrollWidth; }, true);
       });
-      for (const name of PAGES.filter(function (_, i) { return i % 3 === part; })) {
-        await page.setViewportSize(sideways);
-        await wear(page, name, 'christmas');
-        await page.setViewportSize({ width: sideways.height, height: sideways.width });
-        await expect.poll(function () { return page.evaluate(function () { return window.widthOnTurning; }); }, name).toBe(sideways.height);
-      }
+      await page.setViewportSize(sideways);
+      await wear(page, name, 'christmas');
+      await page.setViewportSize({ width: sideways.height, height: sideways.width });
+      await expect.poll(function () { return page.evaluate(function () { return window.widthOnTurning; }); }, name).toBe(sideways.height);
     });
   });
 
-  [0, 1, 2, 3].forEach(function (part) {
-    test('the holidays are on every page and in the way of nothing, part ' + (part + 1), { tag: '@after-push' }, async ({ page, proof }) => {
+  PAGES.forEach(function (name) {
+    test('the holidays are on the page and in the way of nothing, ' + name, { tag: '@after-push' }, async ({ page, proof }) => {
       await drawLess(page);
-      for (const name of PAGES.filter(function (_, i) { return i % 4 === part; })) {
-        await wear(page, name, 'none');
-        await expect(page.locator('.season-layer, .season-ledges')).toHaveCount(0);
-        const before = await places(page);
-        for (const season of seasonsFor(size, PAGES.indexOf(name))) {
-          const where = season + ' on ' + name;
-          await wear(page, name, season);
-          await expect(page.locator('html')).toHaveAttribute('data-holiday', season);
-          await expect(page.locator('.season-front')).toHaveCount(1);
-          expect(await page.locator('.season-pile.is-there').count(), 'things with something along them, ' + where).toBeGreaterThan(0);
-          if (name !== 'index') expect(await places(page), where).toEqual(before);
-          const inTheWay = await page.evaluate(function () {
-            const found = [];
-            for (let x = 8; x < innerWidth; x += 23) {
-              for (let y = 8; y < innerHeight; y += 23) {
-                const el = document.elementFromPoint(x, y);
-                if (el && /season-/.test(el.className)) found.push(el.className + ' at ' + x + ',' + y);
-              }
+      await wear(page, name, 'none');
+      await expect(page.locator('.season-layer, .season-ledges')).toHaveCount(0);
+      const before = await places(page);
+      for (const season of seasonsFor(size, PAGES.indexOf(name))) {
+        const where = season + ' on ' + name;
+        await wear(page, name, season);
+        await expect(page.locator('html')).toHaveAttribute('data-holiday', season);
+        await expect(page.locator('.season-front')).toHaveCount(1);
+        expect(await page.locator('.season-pile.is-there').count(), 'things with something along them, ' + where).toBeGreaterThan(0);
+        if (name !== 'index') expect(await places(page), where).toEqual(before);
+        const inTheWay = await page.evaluate(function () {
+          const found = [];
+          for (let x = 8; x < innerWidth; x += 23) {
+            for (let y = 8; y < innerHeight; y += 23) {
+              const el = document.elementFromPoint(x, y);
+              if (el && /season-/.test(el.className)) found.push(el.className + ' at ' + x + ',' + y);
             }
-            return found;
-          });
-          expect(inTheWay, where).toEqual([]);
-          await proof(season + '-' + name);
-        }
+          }
+          return found;
+        });
+        expect(inTheWay, where).toEqual([]);
+        await proof(season + '-' + name);
       }
     });
   });
