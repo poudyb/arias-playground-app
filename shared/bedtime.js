@@ -12,6 +12,8 @@ const BEDTIME_STIR_S = 1.1;
 const BEDTIME_IDLE_FREEZE_S = 90;
 const BEDTIME_PEEK_S = 4;
 const BEDTIME_GRIN_S = 0.9;
+const BEDTIME_ROOM = { width: 1000, height: 760 };
+const BEDTIME_SMALLEST_SCALE = 0.15;
 
 function bedtimeFriends(seed) {
   let s = Math.abs(Math.floor(seed)) % 2147483646 + 1;
@@ -43,6 +45,19 @@ function noteBedtime(storage, endsAt, what) {
 
 function bedtimeNeedsHeadsUp(notes, deadline, left) {
   return deadline.limitMinutes > 1 && left > 0 && left <= BEDTIME_HEADS_UP_MS && !notes.warned;
+}
+
+function bedtimeStage(width, height, card) {
+  const whole = { x: 0, y: 0, w: width, h: height };
+  if (!card) return whole;
+  const beside = { x: 0, y: 0, w: card.left - 12, h: height };
+  const above = { x: 0, y: 0, w: width, h: card.top - 12 };
+  const stage = card.left * height > card.top * width ? beside : above;
+  return bedtimeScale(stage) < BEDTIME_SMALLEST_SCALE ? whole : stage;
+}
+
+function bedtimeScale(stage) {
+  return Math.min(stage.w / BEDTIME_ROOM.width, stage.h / BEDTIME_ROOM.height) * 0.94;
 }
 
 function bedtimeEase(t) {
@@ -116,8 +131,8 @@ function createBedtime() {
   const nightQueryForBed = window.matchMedia('(prefers-color-scheme: dark)');
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const letters = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
-  const W = 1000;
-  const H = 760;
+  const W = BEDTIME_ROOM.width;
+  const H = BEDTIME_ROOM.height;
   const FLOOR = 640;
   const BASE = 610;
   const SPOTS = [355, 500, 645];
@@ -152,19 +167,14 @@ function createBedtime() {
   function layout(s) {
     const box = s.overlay.getBoundingClientRect();
     const card = s.card ? s.card.getBoundingClientRect() : null;
-    let stage = { x: 0, y: 0, w: box.width, h: box.height };
-    if (card && card.width > 0) {
-      const leftArea = (card.left - box.left) * box.height;
-      const topArea = (card.top - box.top) * box.width;
-      stage = leftArea > topArea ? { x: 0, y: 0, w: card.left - box.left - 12, h: box.height } : { x: 0, y: 0, w: box.width, h: card.top - box.top - 12 };
-    }
+    const stage = bedtimeStage(box.width, box.height, card && card.width > 0 ? { left: card.left - box.left, top: card.top - box.top } : null);
     const sharp = Math.min(2, window.devicePixelRatio || 1);
     s.canvas.width = Math.round(box.width * sharp);
     s.canvas.height = Math.round(box.height * sharp);
     s.width = box.width;
     s.height = box.height;
     s.sharp = sharp;
-    const scale = Math.min(stage.w / W, stage.h / H) * 0.94;
+    const scale = bedtimeScale(stage);
     s.scale = scale;
     s.ox = stage.x + (stage.w - W * scale) / 2;
     s.oy = stage.y + (stage.h - H * scale) / 2;
@@ -624,5 +634,5 @@ function createBedtime() {
 const BEDTIME = typeof document === 'undefined' ? null : createBedtime();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS };
+  module.exports = { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS };
 }

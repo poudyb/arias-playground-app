@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS } = require('../shared/bedtime.js');
+const { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS } = require('../shared/bedtime.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -24,6 +24,19 @@ test('the same deadline always puts the same three friends to bed, with the litt
     friends.forEach(function (friend) { seen.add(friend.key); });
   }
   assert.strictEqual(seen.size, BEDTIME_FRIENDS.length);
+});
+
+test('the bedroom stays big enough to see, however little room the summary leaves', () => {
+  for (const [width, height] of [[1180, 715], [744, 1030], [390, 664], [375, 547], [667, 320]]) {
+    for (let left = -40; left < width; left += 4) {
+      for (let top = -40; top < height; top += 4) {
+        const scale = bedtimeScale(bedtimeStage(width, height, { left, top }));
+        assert.ok(scale >= 0.15, width + 'x' + height + ' with the summary at ' + left + ',' + top + ' draws it at ' + scale);
+      }
+    }
+  }
+  assert.deepStrictEqual(bedtimeStage(1180, 715, { left: 700, top: 40 }), { x: 0, y: 0, w: 688, h: 715 });
+  assert.deepStrictEqual(bedtimeStage(744, 1030, { left: 150, top: 500 }), { x: 0, y: 0, w: 744, h: 488 });
 });
 
 test('every friend who can go to bed is one of the animals the app can draw', () => {

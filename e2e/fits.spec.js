@@ -140,36 +140,32 @@ test.describe('on every screen', function () {
     expect(await spillsOnEveryScreen(page, 'how to add it to the home screen')).toEqual([]);
   });
 
-  for (let part = 0; part < PARTS; part++) {
-    test('a long session has a summary that fits, with the way out in reach, part ' + (part + 1), async ({ page, proof }) => {
+  for (const file of PAGES.filter(function (page) { return page !== 'index.html'; })) {
+    test('a long session has a summary that fits, with the way out in reach, ' + file, async ({ page, proof }) => {
       await page.goto('/index.html');
-      const games = await page.evaluate(function () {
-        return ACTIVITIES.map(function (game) {
-          return { file: document.getElementById('tile-' + game.id).getAttribute('href'), key: game.statsKey, stats: game.defaultStats() };
-        });
+      const { key, stats } = await page.evaluate(function (file) {
+        const game = ACTIVITIES.find(function (game) { return document.getElementById('tile-' + game.id).getAttribute('href') === file; });
+        return { key: game.statsKey, stats: game.defaultStats() };
+      }, file);
+      const long = JSON.stringify(stats, function (_, value) {
+        if (value === false) return true;
+        if (value === 0) return 14;
+        return Array.isArray(value) ? TROUBLE[key] || [] : value;
       });
-      const found = [];
-      for (const { file, key, stats } of games.filter(function (_, i) { return i % PARTS === part; })) {
-        const long = JSON.stringify(stats, function (_, value) {
-          if (value === false) return true;
-          if (value === 0) return 14;
-          return Array.isArray(value) ? TROUBLE[key] || [] : value;
-        });
-        await page.setViewportSize({ width: 1133, height: 640 });
-        await page.evaluate(function ({ key, long }) {
-          const endsAt = Date.now() - 1000;
-          sessionStorage.setItem(key, long);
-          localStorage.setItem(PORTAL_TIMER_KEY, JSON.stringify({ endsAt, limitMinutes: 5 }));
-          noteBedtime(localStorage, endsAt, 'tucked');
-        }, { key, long });
-        await page.goto('/' + file);
-        await page.clock.runFor(300);
-        await expect(page.locator('#grown-ups')).toBeVisible();
-        await proof('summary-' + file.replace('.html', ''));
-        found.push(...await spillsOnEveryScreen(page, file + ' summary'));
-      }
+      await page.setViewportSize({ width: 1133, height: 640 });
+      await page.evaluate(function ({ key, long }) {
+        const endsAt = Date.now() - 1000;
+        sessionStorage.setItem(key, long);
+        localStorage.setItem(PORTAL_TIMER_KEY, JSON.stringify({ endsAt, limitMinutes: 5 }));
+        noteBedtime(localStorage, endsAt, 'tucked');
+      }, { key, long });
+      await page.goto('/' + file);
+      await page.clock.runFor(300);
+      await expect(page.locator('#grown-ups')).toBeVisible();
+      await proof('summary');
+      const found = await spillsOnEveryScreen(page, file + ' summary');
       await page.locator('#grown-ups').click();
-      found.push(...await spillsOnEveryScreen(page, 'the way out'));
+      found.push(...await spillsOnEveryScreen(page, file + ' way out'));
       expect(found).toEqual([]);
     });
   }
