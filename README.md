@@ -30,13 +30,16 @@ These functions live in `shared/*.js` and end with a small
 `if (typeof module !== 'undefined') module.exports = …` guard so they can be
 `require`d under Node while remaining plain globals in the browser.
 
-One command runs those and plays the app in headless Chrome at desktop and iPad
-sizes, and on a Mac in WebKit, Safari's engine, at iPad sizes. It needs Node and Python 3,
-and installs Playwright and its browsers the first time.
+One command runs those and plays the main thing in each game, and everything in a
+game you changed, in headless Chrome at iPad size. It takes seconds. It needs Node and
+Python 3, and installs Playwright and its browsers the first time.
 
 ```bash
 npm run check
 ```
+
+`npm run check:every` plays everything at desktop and iPad sizes, and on a Mac in
+WebKit, Safari's engine, too. It takes minutes, and GitHub does the same after every push.
 
 On a Mac with Xcode, `npm run check:ipad` tries what only Safari on an iPad can
 show, such as pinching and the home screen app, on a simulated iPad.
