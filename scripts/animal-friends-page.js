@@ -1048,8 +1048,9 @@ function cheer(big) {
 
 function answer(choice, food) {
   if (stage !== 'ask' || wrongPause.isResting()) return;
-  if (isFriendsAnswer(ANIMAL_FRIENDS, mode, subject.key, choice)) right(choice, food);
-  else wrong(choice);
+  if (!isFriendsAnswer(ANIMAL_FRIENDS, mode, subject.key, choice)) wrong(choice);
+  else if (mode === 'food' && round.eaten >= mostBites()) tooFull(food);
+  else right(choice, food);
 }
 
 function right(choice, food) {
@@ -1147,21 +1148,24 @@ function eat(food) {
         round.eaten += 1;
         round.ate.push(food);
         fill(actor);
-        if (round.eaten >= mostBites()) {
-          tooMany();
-          return;
-        }
         stage = 'ask';
         audio.playMatchTone();
         say(round.wants === 1 && round.eaten === 1 ? about.word : FRIEND_NUMBER_WORDS[round.eaten] + '!');
         if (round.eaten > round.wants) feel(actor, 'stuffed', STUFFED_SECONDS);
         else feel(actor, 'happy', 0.6);
         hint.reset();
-        if (!round.level.number && round.eaten === round.wants) after(0.4, flashEnough);
+        if (round.eaten === mostBites() || !round.level.number && round.eaten === round.wants) after(0.4, flashEnough);
         eatWaiting();
       });
     }
   });
+}
+
+function tooFull(food) {
+  sound('pop');
+  sendFood(food, null, { time: 0.35, arc: food.size * 30 });
+  subject.shake = 0.5;
+  flashEnough();
 }
 
 function mostBites() {
@@ -1607,7 +1611,7 @@ function touchFood(food) {
   if ((round.eating || stage === 'burp') && isFriendsAnswer(ANIMAL_FRIENDS, 'food', subject.key, food.key)) {
     sound('pop');
     const piece = isOnPlate(food) ? food : choices.find(isOnPlate);
-    if (piece && round.eaten + 1 + round.waiting.length < mostBites()) round.waiting.push(piece);
+    if (piece && round.eaten + (round.eating ? 1 : 0) + round.waiting.length < mostBites()) round.waiting.push(piece);
     return;
   }
   if (food.trip || food.gone) return;

@@ -269,9 +269,14 @@ atEverySize(function (test) {
     await proof('all-back-out');
     expect(await page.evaluate(function () { return round.eaten; })).toBe(1);
 
-    await feed(5);
-    await playUntil(page, asked, 12000);
-    expect(await page.evaluate(function () { return window.cries; }), 'cried out as often as she likes, and it bursts by itself when it can hold no more').toEqual(['Too! Many!', 'Too! Many!']);
+    await feed(7);
+    await page.clock.runFor(2000);
+    expect(await page.evaluate(function () { return [round.eaten, stage, window.cries.length]; }), 'full to the top, it waits for her to say so').toEqual([6, 'ask', 1]);
+    await proof('full-to-the-top');
+    await press(allDone);
+    await playUntil(page, function () { return round.eaten === 1 && stage === 'ask'; }, 5000);
+    await page.clock.runFor(2000);
+    expect(await page.evaluate(function () { return window.cries; }), 'cried out as often as she likes').toEqual(['Too! Many!', 'Too! Many!']);
     expect(await page.evaluate(function () { return [round.misses, round.slips, friendsRoundOutcome(round.misses, round.hinted || round.overfed)]; }), 'a joke is not a mistake').toEqual([0, 0, 'assisted']);
     await expect(page.locator('.celebration-emoji')).toHaveCount(0);
 
