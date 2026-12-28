@@ -25,12 +25,18 @@ touch first and what she will expect it to do, then play the whole round that wa
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
   "Too many!" and "Hooray! You did it!" stay, because she loves them.
-- A game opens on its goal, with Free Play last. Calculator and Spelling open on Free
-  Play, where only the keys that lead to a sum or a word light up. A supply runs out, a
-  puzzle leaves her something to work out and time to do it, and pictures don't repeat
-  until she has seen the others.
+- Open on a goal she can see. Put Free Play last. Calculator and Spelling
+  open on Free Play because the lit keys already guide her to a sum or a
+  word. Light only keys that can get her there.
+- A supply runs out. She can keep tapping it without filling the screen
+  with pieces.
+- Leave her something to solve and time to solve it. If the pieces start
+  in the shape she's making, all she has to do is slide them over.
+- Show her the other pictures before repeating one.
 - Every page fits the screen, either way up, without scrolling or zooming.
-- Fifteen is her favorite number: a count that gets near it reaches it, in blue.
+- Fifteen is her favorite number. When you design a count that would
+  stop just short of 15, give her enough to count to 15 and show 15
+  in blue. In Connect the Dots that means giving her a fifteenth dot.
 
 Keep feedback warm. A correct answer uses sound and confetti. A wrong answer to
 a question (picking a picture, a word, a clock) gets the big red X and the
@@ -104,11 +110,12 @@ it needs Xcode and isn't part of `npm run check`. It keeps one simulated iPad
 between runs, starts it only when no other simulator is running, and shuts it
 down when it finishes.
 
-Finished work goes straight to `master`: no feature branch, no pull request, and
-no need to ask first. One person works on this, so a PR has nobody to review it.
-Push once the check passes and the change has been tried in a browser. If a
-session starts you on a branch anyway, land it on `master` before you finish
-rather than leaving it open.
+Finished work goes straight to `master`. One person works on this, so
+a pull request has nobody to review it. Don't open a feature branch or
+a pull request, and don't wait for permission. Try the change in a
+browser before pushing. Follow the `npm run check` timing above,
+including the exception for an immediate change during play.
+If you started on a branch, land it on `master` before you finish.
 
 The app opens from a copy saved on the iPad (`sw.js`), so it's instant and works
 with no connection. Opening any page fetches the new version if there is one, and
