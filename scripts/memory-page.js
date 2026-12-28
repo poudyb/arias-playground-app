@@ -493,7 +493,7 @@ function celebrateBoard(dealNext) {
   cancelSpeech();
   memoryCheerTimer = window.setTimeout(function() {
     memoryCheerTimer = null;
-    if (!session.isSessionEnded()) cryOut(['Hooray!', 'You did it!']);
+    if (!session.isSessionEnded()) speakText('Hooray! You did it!', { rate: 0.95 });
   }, 240);
 
   memoryTimer = window.setTimeout(function() {

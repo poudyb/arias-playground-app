@@ -711,6 +711,7 @@ function drawPlate(ctx, f, dark) {
 }
 
 function drawFood(ctx, f) {
+  if (f.gone) return;
   if (f.glow > 0) drawGlow(ctx, f.x, f.y, f.size * 56, f.glow);
   ctx.save();
   ctx.translate(f.x, f.y);
@@ -955,7 +956,7 @@ function newRound() {
     choices = foods.map(function(key, i) {
       const spot = function() { return choiceSpot(i, foods.length); };
       const at = spot();
-      return { key: key, spot: spot, x: at.x, y: at.y, size: at.size, bites: 0, glow: 0, pop: 0, clock: i, trip: null };
+      return { key: key, first: key, gone: false, spot: spot, x: at.x, y: at.y, size: at.size, bites: 0, glow: 0, pop: 0, clock: i, trip: null };
     });
   } else if (mode === 'babies') {
     // Not in the order their mothers come.
@@ -989,6 +990,7 @@ function nextFriend(wait) {
   round.eating = false;
   round.saidEnough = false;
   round.counted = null;
+  if (mode === 'food') layFoods(function(f) { return f.first; });
   round.allDone = false;
   round.wants = round.level.counts ? round.level.counts[Math.floor(Math.random() * round.level.counts.length)] : 1;
   const key = round.queue[round.at];
@@ -1011,6 +1013,20 @@ function nextFriend(wait) {
   });
 }
 
+function layFoods(keyOf) {
+  choices.forEach(function(f) {
+    const key = keyOf(f);
+    if (f.key === key && !f.gone) return;
+    f.key = key;
+    f.gone = false;
+    f.pop = 0;
+  });
+}
+
+function isOnPlate(f) {
+  return !f.gone && !f.trip && round.waiting.indexOf(f) < 0;
+}
+
 function sayQuestion() {
   const name = ANIMAL_FRIENDS[subject.key].name;
   if (mode === 'homes') say(round.level.shadow ? 'Where does this one live?' : 'Where does the ' + name + ' live?');
@@ -1030,18 +1046,18 @@ function cheer(big) {
   spawnConfetti({ count: big ? 80 : 26, originTop: '45vh', minDistance: big ? 24 : 14, distanceJitter: big ? 48 : 26 });
 }
 
-function answer(choice) {
+function answer(choice, food) {
   if (stage !== 'ask' || wrongPause.isResting()) return;
-  if (isFriendsAnswer(ANIMAL_FRIENDS, mode, subject.key, choice)) right(choice);
+  if (isFriendsAnswer(ANIMAL_FRIENDS, mode, subject.key, choice)) right(choice, food);
   else wrong(choice);
 }
 
-function right(choice) {
+function right(choice, food) {
   stage = 'show';
   hint.stop();
   const friend = ANIMAL_FRIENDS[subject.key];
   if (mode === 'homes') goHome(land.homes[choice], friend);
-  else if (mode === 'food') eat(choices.filter(function(f) { return f.key === choice; })[0]);
+  else if (mode === 'food') eat(food);
   else findBaby(choices.filter(function(a) { return a.key === choice; })[0], friend);
 }
 
@@ -1103,6 +1119,7 @@ function eat(food) {
   const about = FRIEND_FOODS[food.key];
   const bite = round.wants > FRIEND_DOTS_MOST || round.eaten >= round.wants || round.waiting.length ? GULP : BITE;
   round.eating = true;
+  if (round.eaten === 0) layFoods(function() { return food.key; });
   actor.mouthWanted = 1;
   sendFood(food, function() {
     const m = mouthOf(actor);
@@ -1122,10 +1139,10 @@ function eat(food) {
         });
       }
       after(bite.swallowed, function() {
-        // There is always another one on the plate.
         food.trip = null;
         food.bites = 0;
-        food.pop = 0;
+        food.gone = true;
+        if (choices.every(function(f) { return f.gone; })) layFoods(function(f) { return f.key; });
         round.eating = false;
         round.eaten += 1;
         round.ate.push(food);
@@ -1168,7 +1185,7 @@ function eatWaiting() {
   food.y = at.y;
   food.size = at.size;
   food.pop = 1;
-  right(food.key);
+  right(food.key, food);
 }
 
 function placeEnough() {
@@ -1287,12 +1304,16 @@ function spitOut(actor, i) {
   const m = mouthOf(actor);
   round.eaten -= 1;
   fill(actor);
-  const out = Object.assign({}, food, { x: m.x, y: m.y, size: actor.size * 0.42, bites: 0, glow: 0, pop: 1 });
+  const out = Object.assign({}, food, { x: m.x, y: m.y, size: actor.size * 0.42, bites: 0, glow: 0, pop: 1, gone: false });
   flung.push(out);
   sendFood(out, null, {
     time: 0.75, arc: land.h * (0.16 + i % 3 * 0.07), tumble: Math.PI * 4,
     then: function() {
       flung = flung.filter(function(f) { return f !== out; });
+      if (food.key === out.key && food.gone) {
+        food.gone = false;
+        food.pop = 1;
+      }
       sound('pop');
     }
   });
@@ -1405,7 +1426,7 @@ function finishRound() {
   subject = null;
   ladders[mode].recordRound(friendsRoundOutcome(round.misses, round.hinted || round.overfed));
   cheer(true);
-  cryOut(['Hooray!', 'You did it!']);
+  speakText('Hooray! You did it!', { rate: 0.95 });
   const everyone = settled.slice();
   Object.keys(land.homes).forEach(function(key) { land.homes[key].here.forEach(function(a) { everyone.push(a); }); });
   everyone.forEach(function(a, i) {
@@ -1468,10 +1489,9 @@ function homeAt(x, y) {
 }
 
 function choiceAt(x, y) {
-  return choices.filter(function(c) {
-    if (mode === 'babies') return touches(c, x, y);
-    return Math.abs(x - c.x) < c.size * 62 && Math.abs(y - c.y) < c.size * 62;
-  })[0];
+  if (mode === 'babies') return choices.filter(function(c) { return touches(c, x, y); })[0];
+  const food = choices.filter(function(c) { return Math.abs(x - c.x) < c.size * 62 && Math.abs(y - c.y) < c.size * 62; })[0];
+  return food && food.gone ? choices.find(isOnPlate) : food;
 }
 
 function foodOnPlateAt(x, y) {
@@ -1563,13 +1583,13 @@ function onUp(event) {
       poke(subject);
       after(0.8, function() { if (stage === 'ask' && !wrongPause.isResting()) sayQuestion(); });
     } else {
-      answer(carried.key);
+      answer(carried.key, carried);
     }
     return;
   }
   // Let go of: back it goes, unless this turns out to be the answer.
   letGo(was);
-  if (target) answer(target === subject ? carried.key : target.key);
+  if (target) answer(target === subject ? carried.key : target.key, target === subject ? carried : target);
 }
 
 function mayNameIt() {
@@ -1586,10 +1606,11 @@ function touchHome(home) {
 function touchFood(food) {
   if ((round.eating || stage === 'burp') && isFriendsAnswer(ANIMAL_FRIENDS, 'food', subject.key, food.key)) {
     sound('pop');
-    if (round.eaten + 1 + round.waiting.length < mostBites()) round.waiting.push(food);
+    const piece = isOnPlate(food) ? food : choices.find(isOnPlate);
+    if (piece && round.eaten + 1 + round.waiting.length < mostBites()) round.waiting.push(piece);
     return;
   }
-  if (food.trip) return;
+  if (food.trip || food.gone) return;
   sound('pop');
   sendFood(food, null, { time: 0.35, arc: food.size * 30 });
   if (mayNameIt()) say(FRIEND_FOODS[food.key].word);
@@ -1666,7 +1687,7 @@ function setMode(next) {
 
 function startFriends() {
   if (session.isSessionEnded()) return;
-  const was = readSessionMode(FRIENDS_SESSION_KEY, 'homes');
+  const was = readSessionMode(FRIENDS_SESSION_KEY, 'food');
   setMode(GAMES.indexOf(was) >= 0 ? was : 'homes');
 }
 

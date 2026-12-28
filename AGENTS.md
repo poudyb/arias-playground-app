@@ -13,48 +13,24 @@ match its round, difficulty, feedback, and cleanup patterns. Difficulty changes
 at a round or board boundary. Never show a numeric level to the child; progress
 belongs in a parent-facing summary.
 
-She is two and can't read. Before building a game or changing one, picture what
-she will touch first and what she will expect it to do, then play it that way:
+She is two and can't read. Before building or changing a game, picture what she will
+touch first and what she will expect it to do, then play the whole round that way:
 
-- Whatever looks touchable answers a touch, and nothing that isn't touchable
-  looks as if it is. A label is part of the thing it names, so a number sits
-  inside its dot rather than beside it. Touch areas are big, the nearest thing
-  wins, and a thumb resting on the screen never blocks another finger.
-- Everything on a page fits the screen, on an iPad or a phone, either way up. No page
-  scrolls or zooms: a game below the edge is one she never finds, and she can't undo a
-  zoom she made by accident. `e2e/fits.spec.js` opens every page and every mode at each
-  size and fails when something is cut off, scrolls or could be pinched.
-- A game opens on its goal, with Free Play as the last tab. Calculator and Spelling
-  open on Free Play instead, because only the keys that lead to a finished sum or
-  word light up, so playing freely still gets her somewhere. A supply runs out, so
-  tapping it can't fill the screen.
-- A puzzle leaves her something to work out. Its pieces don't lie in their
-  answer's order or turned the right way, and no picture comes back until she
-  has seen the others.
-- Find out what she enjoys, which may be getting it wrong. In Food her favorite part
-  is an animal given too much: "All done!", a burp, and everything extra comes back
-  out. So that can happen from the first animal on and never counts as a mistake.
-  When a wrong move makes her laugh, don't correct it or move her back a level for it.
-- A joke is quick. The burp comes the moment she presses "All done!", and she can feed
-  the animal again in under a second. Built up into a long show that she had to sit
-  through, the same joke loses her.
-- Give her time to think. A hint after a few seconds suits a question with one
-  answer, not a puzzle.
-- The voice says what to do ("Walk to the cow!", "Can you catch a little pink
-  fish with spots?") or names the thing she touched. It never tells her what
-  just happened ("Yes! The purple fish!", "You made a tree!"), and a right
-  answer gets its sound and confetti with no sentence. Food's "Too many!" is the one
-  exception, because it's the punch line of a joke she loves.
-- The device's voice reads "!" the same as a full stop and runs a celebration together
-  into one flat line. A cry, such as "Hooray!" or "Too many!", goes through `cryOut` in
-  `shared/speech.js`, which shouts each part by itself, each higher than the last, and
-  it waits for a sound like the burp to finish.
-- There is no sound button. The device has its own volume.
-- When she finishes a group of things, every one of them celebrates: each digit of
-  the clock gets its star, and each fish she was asked for gets its confetti. She
-  notices the one left out.
-- Animation and art come after all of this. Fifteen is her favorite number, so a
-  count that gets near it reaches it, in blue.
+- Easy to play comes before nice to look at. Plain numbers in big circles
+  held her longer than a prettier game did. Whatever looks touchable answers a touch at once,
+  its label included, and nothing else looks touchable. She never waits through a show.
+- Find out what she enjoys and clear the way to it. In Food that is a grown-up giving an
+  animal too much and saying "All done!": it burps, and the extras fly back out. That is
+  never a mistake, even though it's the wrong answer.
+- The voice says what to do ("Walk to the cow!") or names what she touched. It never
+  tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
+  "Too many!" and "Hooray! You did it!" stay, because she loves them.
+- A game opens on its goal, with Free Play last. Calculator and Spelling open on Free
+  Play, where only the keys that lead to a sum or a word light up. A supply runs out, a
+  puzzle leaves her something to work out and time to do it, and pictures don't repeat
+  until she has seen the others.
+- Every page fits the screen, either way up, without scrolling or zooming.
+- Fifteen is her favorite number: a count that gets near it reaches it, in blue.
 
 Keep feedback warm. A correct answer uses sound and confetti. A wrong answer to
 a question (picking a picture, a word, a clock) gets the big red X and the

@@ -345,7 +345,7 @@ function finishHuntRound() {
   huntLater(HUNT_CHEER_MS, function() {
     audio.playFanfare();
     spawnConfetti({ count: 90, colors: RAINBOW_PALETTE, minDistance: 120, distanceJitter: 160 });
-    cryOut(['Hooray!', 'You did it!']);
+    speakText('Hooray! You did it!', { rate: 0.95 });
     huntRound.woke.forEach(function(key, i) {
       huntLater(i * HUNT_PARTY_STEP_MS, function() { actHuntThing(key, false); });
     });

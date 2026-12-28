@@ -319,7 +319,7 @@ function finishMazeBoard() {
   cancelSpeech();
   cheerTimer = window.setTimeout(function() {
     cheerTimer = null;
-    if (!session.isSessionEnded()) cryOut(['Hooray!', 'You did it!']);
+    if (!session.isSessionEnded()) speakText('Hooray! You did it!', { rate: 0.95 });
   }, 240);
   const serial = boardSerial;
   nextTimer = window.setTimeout(function() {

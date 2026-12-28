@@ -32,11 +32,11 @@ test('no page or script chooses a speech voice, so the device speaks with its ow
   assert.deepStrictEqual(found, []);
 });
 
-test('a cry is shouted, not read out: the voice runs "Hooray! You did it!" together, so cryOut says each part by itself', () => {
+test('the cheer she lights up at sounds the same in every game that says it', () => {
   const said = pagesAndScripts().flatMap(function (file) {
     const source = fs.readFileSync(path.join(ROOT, file), 'utf8');
-    return Array.from(source.matchAll(/(\w+)\(\s*\[?\s*(['"`])(?:Hooray|Yay|Wow|Whoa|Oh no|Uh-oh|Oops|Yum|Yuck|Too|Ta-da)\b/gi), function (match) { return match[1]; });
+    return Array.from(source.matchAll(/.*Hooray!.*/g), function (match) { return match[0]; });
   });
-  assert.ok(said.length >= 7);
-  assert.deepStrictEqual(said.filter(function (how) { return how !== 'cryOut'; }), []);
+  assert.ok(said.length >= 6);
+  said.forEach(function (line) { assert.ok(line.includes("speakText('Hooray! You did it!', { rate: 0.95 })"), line.trim()); });
 });
