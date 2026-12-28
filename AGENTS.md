@@ -70,7 +70,7 @@ separate attempts to choose a voice each made the app sound worse, so
 added it says what each attempt broke.
 
 Run `npm run check` before every push (`heavy npm run check` on Tyler's Macs, the
-only place `heavy` exists). It takes 5 to 10 seconds: the unit tests, every page opened,
+only place `heavy` exists). It takes 5 to 12 seconds: the unit tests, every page opened,
 turned and fitted to small screens, and the main thing she does in each game, in Chrome at
 iPad landscape size. It plays all the checks of a game you changed, and skips the pages your
 change can't reach; `e2e/changed.js` decides from the files that differ from
