@@ -9,18 +9,21 @@ async function drawLetter(page, glyph, which) {
       return trace.samples.map(function (p, k) {
         const at = toPx(p[0] + Math.sin(k * 0.4 + i) * 2.5, p[1] + Math.cos(k * 0.33 + i * 2) * 2.5);
         return [box.left + at[0], box.top + at[1]];
-      });
+      }).filter(function (_, k) { return k % 4 === 0 || k === trace.samples.length - 1; });
     });
   }, glyph);
-  for (let i = 0; i < strokes.length; i++) {
-    if (which && !which.includes(i)) continue;
-    const points = strokes[i];
-    await page.mouse.move(points[0][0], points[0][1]);
-    await page.mouse.down();
-    for (let k = 4; k < points.length; k += 4) await page.mouse.move(points[k][0], points[k][1]);
-    await page.mouse.move(points[points.length - 1][0], points[points.length - 1][1]);
-    await page.mouse.up();
-  }
+  for (let i = 0; i < strokes.length; i++) if (!which || which.includes(i)) await stroke(page, strokes[i]);
+}
+
+function stroke(page, points) {
+  return page.evaluate(function (points) {
+    const finger = function (kind, at) {
+      document.elementFromPoint(at[0], at[1]).dispatchEvent(new PointerEvent(kind, { pointerId: 31, pointerType: 'touch', clientX: at[0], clientY: at[1], bubbles: true, cancelable: true }));
+    };
+    finger('pointerdown', points[0]);
+    for (const at of points.slice(1)) finger('pointermove', at);
+    finger('pointerup', points[points.length - 1]);
+  }, points);
 }
 
 async function scribble(page) {
@@ -28,10 +31,8 @@ async function scribble(page) {
   const tray = await page.locator('#marker-bar').boundingBox();
   const top = box.y + 46;
   const height = tray.y - top - 20;
-  await page.mouse.move(box.x + 20, top);
-  await page.mouse.down();
-  for (let i = 1; i <= 16; i++) await page.mouse.move(box.x + (i % 2 ? box.width - 20 : 20), top + i * height / 16);
-  await page.mouse.up();
+  const across = Array.from({ length: 17 }, function (_, i) { return [box.x + (i % 2 ? box.width - 20 : 20), top + i * height / 16]; });
+  await stroke(page, across);
   await page.clock.runFor(1300);
   expect(await page.evaluate(function () { return [sheet.stage, sheet.taken]; })).toEqual(['write', 0]);
 }
@@ -58,7 +59,7 @@ function letterSeen() {
 }
 
 atEverySize(function (test) {
-  test('Letters: she traces the F, it wakes up and needs less help next time', async ({ page, open, press, proof }) => {
+  test('Letters: she traces the F, it wakes up and needs less help next time', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('write.html');
     await page.clock.runFor(1200);

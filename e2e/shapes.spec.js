@@ -113,7 +113,7 @@ function tracedAndAwake(page) {
     return Promise.all(document.getAnimations().filter(function (animation) {
       return animation.effect && animation.effect.target && animation.effect.getTiming().iterations !== Infinity &&
         animation.effect.target.closest('.hunt-trace, .hunt-ring, .hunt-eye-pop');
-    }).map(function (animation) { return animation.finished; }));
+    }).map(function (animation) { animation.finish(); return animation.finished; }));
   });
 }
 
@@ -280,7 +280,7 @@ atEverySize(function (test) {
     await proof('sort-hint');
   });
 
-  test('Sort: a turned hole turns its block as it sinks, and a half-filled box comes back after a reload', async ({ page, open, press, proof }) => {
+  test('Sort: a turned hole turns its block as it sinks, and a half-filled box comes back after a reload', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await openSort(page, open, press, 4);
     const turned = await page.evaluate(function () {
       return sortBlocks.findIndex(function (b) { return sortBoard.holes[b.hole].turn !== 0; });
@@ -370,7 +370,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return huntRound.scene; })).not.toBe(scene);
   });
 
-  test('Hunt: what she woke is hers to play with, the rings and the bunny answer her, and the next visit is somewhere new', async ({ page, open, press, proof, hasTouch }) => {
+  test('Hunt: what she woke is hers to play with, the rings and the bunny answer her, and the next visit is somewhere new', { tag: '@core' }, async ({ page, open, press, proof, hasTouch }) => {
     await openHunt(page, open, press, 2);
     expect(await page.evaluate(function () { return huntRound.scene; })).toBe('playroom');
     const ask = await page.evaluate(function () { return heard[0]; });
@@ -457,7 +457,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return played.indexOf('playFanfare') >= 0; })).toBe(true);
   });
 
-  test('Hunt: a found tent opens its flap and a friend peeks out, and a found present pops its lid', async ({ page, open, press, proof, hasTouch }) => {
+  test('Hunt: a found tent opens its flap and a friend peeks out, and a found present pops its lid', async ({ page, openFromHome, press, proof, hasTouch }) => {
     const visits = [
       { scene: 'playroom', shape: 'triangle', thing: 'tent', part: '.hunt-peeker', at: 1100 },
       { scene: 'garden', shape: 'square', thing: 'present', part: '.hunt-lid', at: 400 }
@@ -467,7 +467,7 @@ atEverySize(function (test) {
       await page.evaluate(function (visit) {
         sessionStorage.setItem('ariaShapesSession:hunt', JSON.stringify({ rung: 0, scene: visit.scene, asks: [visit.shape], at: 0, found: [], woke: [] }));
       }, visit);
-      await openHunt(page, open, press, 0);
+      await openHunt(page, openFromHome, press, 0);
       expect(await page.evaluate(function () { return [huntRound.scene, huntShape()]; })).toEqual([visit.scene, visit.shape]);
       await tapThing(page, hasTouch, visit.thing);
       await tracedAndAwake(page);

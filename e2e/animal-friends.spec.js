@@ -94,7 +94,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return Date.now(); }) - next, 'the next animal is there soon').toBeLessThan(3700);
   });
 
-  test('Homes: a thumb resting on the animal does not stop her other hand', { tag: '@two-fingers' }, async ({ page, open, press, hasTouch }) => {
+  test('Homes: a thumb resting on the animal does not stop her other hand', { tag: ['@two-fingers', '@core'] }, async ({ page, open, press, hasTouch }) => {
     if (!hasTouch) return;
     await drawLess(page);
     await open('animal-friends.html');
@@ -201,7 +201,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return settled.length; })).toBe(1);
   });
 
-  test('Food: once she finds what it eats, every plate has some, and the extras come back to the plates', async ({ page, open, proof }) => {
+  test('Food: once she finds what it eats, every plate has some, and the extras come back to the plates', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('animal-friends.html');
     expect(await page.evaluate(function () { return mode; }), 'it opens on Food').toBe('food');
@@ -218,11 +218,11 @@ atEverySize(function (test) {
     expect(left.filter(function (key) { return key === '-'; }).length, 'four taps on one spot feed it four').toBe(4);
     expect(new Set(left).size, 'and all that is left is what it eats').toBe(2);
     await proof('stuffed-from-one-spot');
-    await page.getByRole('button', { name: 'All done' }).click();
+    await press(page.getByRole('button', { name: 'All done' }));
     await page.clock.runFor(2000);
     expect((await plates()).filter(function (key) { return key === '-'; }).length, 'three too many are back').toBe(1);
     await proof('back-on-the-plates');
-    await page.getByRole('button', { name: 'All done' }).click();
+    await press(page.getByRole('button', { name: 'All done' }));
     await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
     expect(new Set(await plates()).size, 'the next one has to be asked again').toBe(8);
   });
@@ -423,6 +423,7 @@ atEverySize(function (test) {
   });
 
   test('The home page keeps two groups of games with a line between', async ({ page, proof }) => {
+    await page.goto('/index.html');
     await expect(page.locator('#games .game-tile')).toHaveCount(13);
     await expect(page.locator('#games-below .game-tile')).toHaveCount(5);
     await page.locator('.game-divider').scrollIntoViewIfNeeded();

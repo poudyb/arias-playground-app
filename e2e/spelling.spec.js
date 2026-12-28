@@ -26,7 +26,7 @@ atEverySize(function (test) {
     await proof('2-word-and-picture');
   });
 
-  test('Spell It: the next letter glows and she finishes the word', async ({ page, press, proof }) => {
+  test('Spell It: the next letter glows and she finishes the word', { tag: '@core' }, async ({ page, press, proof }) => {
     await press(page.getByRole('button', { name: 'Spell It' }));
     await expectWholeKeyboard(page);
     await proof('1-keyboard');

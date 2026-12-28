@@ -19,7 +19,7 @@ let sizes = 0;
 atEverySize(function (test) {
   const size = sizes++;
 
-  test('the blue day is on every page, and nothing of it takes a tap', async ({ page, proof }) => {
+  test('the blue day is on every page, and nothing of it takes a tap', { tag: '@after-push' }, async ({ page, proof }) => {
     await drawLess(page);
     for (const name of PAGES.filter(function (_, i) { return i % 3 === size; })) {
       await visit(page, name);
@@ -52,7 +52,7 @@ atEverySize(function (test) {
       const dots = page.locator('.tray--result .dot');
       await expect(dots).toHaveCount(17);
       await dots.evaluateAll(function (all) {
-        return Promise.all(all.flatMap(function (dot) { return dot.getAnimations(); }).map(function (glide) { return glide.finished; })).then(function () {});
+        return Promise.all(all.flatMap(function (dot) { return dot.getAnimations(); }).map(function (glide) { glide.finish(); return glide.finished; })).then(function () {});
       });
       // Any fourteen, with one of the wanted color kept for the fifteenth.
       const order = await dots.evaluateAll(function (all, last) {

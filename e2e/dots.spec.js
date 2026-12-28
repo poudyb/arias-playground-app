@@ -69,7 +69,7 @@ atEverySize(function (test) {
     await proof('letters-awake');
   });
 
-  test('Numbers: the number is in the dot, so touching the number is touching the dot, and the first dot comes back as a blue fifteen', async ({ page, open, proof }) => {
+  test('Numbers: the number is in the dot, so touching the number is touching the dot, and the first dot comes back as a blue fifteen', { tag: '@core' }, async ({ page, open, proof }) => {
     await openDots(page, open, 'numbers', 2);
     await page.clock.runFor(2400);
     const spots = await spotsInOrder(page);
@@ -116,7 +116,7 @@ atEverySize(function (test) {
       .toEqual(await page.evaluate(function () { return [spoken(5), 'Find ' + spoken(1) + '!'].map(function (line) { return line.toLowerCase(); }); }));
   });
 
-  test('Numbers: a thumb resting on the screen stops nothing', async ({ page, open }) => {
+  test('Numbers: a thumb resting on the screen stops nothing', { tag: '@core' }, async ({ page, open }) => {
     await openDots(page, open, 'numbers', 0);
     await page.clock.runFor(1500);
     const spots = await spotsInOrder(page);

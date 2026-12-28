@@ -15,7 +15,7 @@ atEverySize(function (test) {
     await proof('letter-pairs');
   });
 
-  test('the big letter never covers a tile she can touch', async ({ page, open, press, hasTouch }) => {
+  test('the big letter never covers a tile she can touch', { tag: '@core' }, async ({ page, open, press, hasTouch }) => {
     if (!hasTouch) return;
     for (const game of ['alphabet.html', 'numbers.html']) {
       await open(game);

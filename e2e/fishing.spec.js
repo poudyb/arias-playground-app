@@ -64,7 +64,7 @@ atEverySize(function (test) {
     await proof('let-go');
   });
 
-  test('Catch It: the wrong fish gets the X, the right one is caught and a new wish comes', async ({ page, open, proof }) => {
+  test('Catch It: the wrong fish gets the X, the right one is caught and a new wish comes', { tag: '@core' }, async ({ page, open, proof }) => {
     await startLevel(page, 0);
     await drawLess(page);
     await open('fishing.html');

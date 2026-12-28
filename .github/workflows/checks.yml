@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: npm run check
+      - run: npm run check:every
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

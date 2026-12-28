@@ -25,7 +25,7 @@ function speakOnlyAsSafariDoes() {
 
 atEverySize(function (test) {
   [0, 1, 2].forEach(function (part) {
-    test('the first tap in a game turns the voice on, part ' + (part + 1), async ({ page, hasTouch }) => {
+    test('the first tap in a game turns the voice on, part ' + (part + 1), { tag: '@after-push' }, async ({ page, hasTouch }) => {
       await page.addInitScript(speakOnlyAsSafariDoes);
       for (const game of GAMES.filter(function (_, i) { return i % 3 === part; })) {
         await page.goto('/' + game + '.html?season=none');
@@ -38,7 +38,7 @@ atEverySize(function (test) {
     });
   });
 
-  test('Fishing asks for its fish after one tap on the water', async ({ page, hasTouch }) => {
+  test('Fishing asks for its fish after one tap on the water', { tag: '@core' }, async ({ page, hasTouch }) => {
     await page.addInitScript(speakOnlyAsSafariDoes);
     await page.goto('/fishing.html?season=none');
     await page.clock.runFor(2500);

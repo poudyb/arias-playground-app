@@ -129,7 +129,7 @@ atEverySize(function (test) {
     await proof('turned-round');
   });
 
-  test('a thumb resting on one piece stops nothing, and both hands can carry', async ({ page, open }) => {
+  test('a thumb resting on one piece stops nothing, and both hands can carry', { tag: '@core' }, async ({ page, open }) => {
     await openPuzzle(page, open, 0);
     const spots = [await whereIs(page, 0), await whereIs(page, 1), await whereIs(page, 2)];
     await touch(page, 'pointerdown', 7, spots[0].from);

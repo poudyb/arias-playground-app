@@ -4,11 +4,12 @@ const GOODNIGHT = 'Sweet dreams!';
 const HUSH = 'Shh!';
 const HEADS_UP = 'Almost nap time!';
 
-async function playFor(page, open, minutes) {
+async function playFor(page, openFromHome, minutes) {
+  await page.goto('/index.html');
   await page.locator('#play-limit').selectOption('custom');
   await page.locator('#custom-minutes').fill(String(minutes));
   await page.locator('#custom-minutes').dispatchEvent('change');
-  await open('memory.html');
+  await openFromHome('memory.html');
 }
 
 async function matchAPair(page, press) {
@@ -34,8 +35,8 @@ atEverySize(function (test) {
     await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 0 })));
   });
 
-  test('time running out lets her finish her round, then the friends yawn, get tucked in and fall asleep', async ({ page, open, press, proof }) => {
-    await playFor(page, open, 2);
+  test('time running out lets her finish her round, then the friends yawn, get tucked in and fall asleep', async ({ page, openFromHome, press, proof }) => {
+    await playFor(page, openFromHome, 2);
     await page.clock.runFor(1000);
     await matchAPair(page, press);
 
@@ -95,8 +96,8 @@ atEverySize(function (test) {
     await proof('asleep-after-reload');
   });
 
-  test('a last round without a right answer still ends a minute after time is up, and a one-minute limit gets no heads-up', async ({ page, open }) => {
-    await playFor(page, open, 1);
+  test('a last round without a right answer still ends a minute after time is up, and a one-minute limit gets no heads-up', { tag: '@core' }, async ({ page, openFromHome }) => {
+    await playFor(page, openFromHome, 1);
     await page.clock.runFor(30000);
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
     await page.clock.runFor(31000);

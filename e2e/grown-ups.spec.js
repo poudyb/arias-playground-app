@@ -22,12 +22,12 @@ async function locked(page) {
   await expect(page.locator('#link-home')).toBeHidden();
 }
 
-async function runOutInMemory(page, open) {
+async function runOutInMemory(page, openFromHome) {
   await drawLess(page);
   await page.locator('#play-limit').selectOption('custom');
   await page.locator('#custom-minutes').fill('1');
   await page.locator('#custom-minutes').dispatchEvent('change');
-  await open('memory.html');
+  await openFromHome('memory.html');
   await expect(page.locator('#play-timer')).toHaveText(/left$/);
 
   await page.clock.runFor(61000);
@@ -41,12 +41,14 @@ async function runOutInMemory(page, open) {
 }
 
 atEverySize(function (test) {
-  test('when time runs out every page stays locked', async ({ page, open, press, proof }) => {
+  test.beforeEach(async ({ page }) => { await page.goto('/index.html'); });
+
+  test('when time runs out every page stays locked', async ({ page, openFromHome, press, proof }) => {
     const games = await page.locator('.game-tile').evaluateAll(function (links) {
       return links.map(function (link) { return link.getAttribute('href'); });
     });
     expect(games.length).toBeGreaterThan(10);
-    await runOutInMemory(page, open);
+    await runOutInMemory(page, openFromHome);
     await proof('lock');
 
     await page.reload();
@@ -64,8 +66,8 @@ atEverySize(function (test) {
     await tab.close();
   });
 
-  test('each wrong answer rests longer', async ({ page, open, press, proof }) => {
-    await runOutInMemory(page, open);
+  test('each wrong answer rests longer', async ({ page, openFromHome, press, proof }) => {
+    await runOutInMemory(page, openFromHome);
     await press(page.locator('#grown-ups'));
     await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeVisible();
     await proof('grown-ups-question');
@@ -98,8 +100,8 @@ atEverySize(function (test) {
     await expect(key).toBeEnabled();
   });
 
-  test('a reload does not cut the rest short', async ({ page, open, press, proof }) => {
-    await runOutInMemory(page, open);
+  test('a reload does not cut the rest short', async ({ page, openFromHome, press, proof }) => {
+    await runOutInMemory(page, openFromHome);
     await press(page.locator('#grown-ups'));
     await answer(page, press, false);
     const key = page.locator('.grown-ups__key').first();
@@ -114,25 +116,25 @@ atEverySize(function (test) {
     await expect(key).toBeEnabled();
   });
 
-  test('a grown-up unlocks it, and it stays unlocked', async ({ page, open, press, proof }) => {
-    await runOutInMemory(page, open);
+  test('a grown-up unlocks it, and it stays unlocked', { tag: '@core' }, async ({ page, openFromHome, press, proof }) => {
+    await runOutInMemory(page, openFromHome);
     await press(page.locator('#grown-ups'));
     await answer(page, press, true);
     await page.waitForURL('/index.html');
     await expect(page.locator('#session-end-overlay')).toBeHidden();
     await expect(page.locator('#play-limit')).toHaveValue('unlimited');
     await proof('home-unlocked');
-    await open('memory.html');
+    await openFromHome('memory.html');
     await page.clock.runFor(2000);
     await expect(page.locator('#play-timer')).toBeHidden();
     await expect(page.locator('#session-end-overlay')).toBeHidden();
   });
 
-  test('the home page locks itself when time runs out there', async ({ page, open, press }) => {
+  test('the home page locks itself when time runs out there', async ({ page, openFromHome, press }) => {
     await page.locator('#play-limit').selectOption('custom');
     await page.locator('#custom-minutes').fill('1');
     await page.locator('#custom-minutes').dispatchEvent('change');
-    await open('memory.html');
+    await openFromHome('memory.html');
     await goHome(page, press);
     await expect(page.locator('#session-end-overlay')).toBeHidden();
     await page.clock.runFor(61000);
@@ -144,10 +146,10 @@ atEverySize(function (test) {
     await expect(page.locator('#play-limit')).toHaveValue('unlimited');
   });
 
-  test('a running limit can be shortened freely, but lifting or lengthening it asks a grown-up', async ({ page, open, press, proof }) => {
+  test('a running limit can be shortened freely, but lifting or lengthening it asks a grown-up', async ({ page, openFromHome, press, proof }) => {
     const limit = page.locator('#play-limit');
     await limit.selectOption('10');
-    await open('memory.html');
+    await openFromHome('memory.html');
     await goHome(page, press);
 
     await limit.selectOption('15');
@@ -156,13 +158,13 @@ atEverySize(function (test) {
     await proof('limit-asks');
     await press(page.getByRole('dialog').locator('.grown-ups__close'));
     await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
-    await open('memory.html');
+    await openFromHome('memory.html');
     await expect(page.locator('#play-timer')).toHaveText(/^(10:00|9:\d\d) left$/);
     await goHome(page, press);
 
     await limit.selectOption('5');
     await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
-    await open('memory.html');
+    await openFromHome('memory.html');
     await expect(page.locator('#play-timer')).toHaveText(/^(5:00|4:\d\d) left$/);
     await goHome(page, press);
 
@@ -181,7 +183,7 @@ atEverySize(function (test) {
     await answer(page, press, true);
     await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
     await expect(limit).toHaveValue('unlimited');
-    await open('memory.html');
+    await openFromHome('memory.html');
     await page.clock.runFor(2000);
     await expect(page.locator('#play-timer')).toBeHidden();
   });

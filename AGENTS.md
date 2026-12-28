@@ -70,48 +70,45 @@ separate attempts to choose a voice each made the app sound worse, so
 added it says what each attempt broke.
 
 Run `npm run check` before every push (`heavy npm run check` on Tyler's Macs, the
-only place `heavy` exists). It plays the app in headless Chrome at desktop, iPad
-portrait and iPad landscape sizes and, on a Mac, in WebKit, Safari's engine, at the
-two iPad sizes, runs the unit tests beside that, and installs what it needs the
-first time. It takes about five minutes on a busy Mac and ends with `CHECK PASSED`,
-or with `CHECK FAILED` under a list of what broke and where its screenshots are.
-The one exception is when Tyler is playing with her and wants a change right
-away: push first, then run it straight after and fix whatever it finds.
+only place `heavy` exists). It takes 5 to 10 seconds: the unit tests, every page opened,
+turned and fitted to small screens, and the main thing she does in each game, in Chrome at
+iPad landscape size. It plays all the checks of a game you changed, and skips the pages your
+change can't reach; `e2e/changed.js` decides from the files that differ from
+`origin/master`. The one exception is when Tyler is playing with her and wants a change
+right away: push first, then run it straight after and fix whatever it finds.
 
-Each run replaces the screenshots in `e2e-proof/`. A failed check is retried once
-with `video.webm` and `trace.zip` (`npx playwright show-trace <trace.zip>`), and a
-check that passes only on the retry still fails the run. When you change
-something she can see or touch, add to `e2e/` a check that plays it, using
-`open`, `press` and `proof` from `e2e/play.js`, and look at its screenshots. The
-page's time stands still until the check moves it with `page.clock.runFor(ms)`, so
-a check meets the same moment on a slow machine as on a fast one.
+GitHub plays every check at every size after the push, in Chrome and, on a Mac, in WebKit,
+Safari's engine. It holds nothing back: a push is live in under a minute. Leave
+`ci-wait --mac <commit>` running in the background after you push; it tells you when both
+have finished, and if one failed, fix master right away. `npm run check:every` plays them
+all here, and takes minutes.
 
-Three browsers cover three things:
+A run ends with `CHECK PASSED`, or `CHECK FAILED` under a list of what broke and where its
+screenshots are, in `e2e-proof/`. A check that passes only on its one retry, which also
+saves `video.webm` and `trace.zip`, still fails the run.
 
-- Chrome plays every check at every size. WebKit's test driver has only one finger,
-  so a check that needs two is tagged `@two-fingers` and runs in Chrome alone.
-- WebKit plays the same checks at the iPad sizes, for what Safari draws or runs
-  differently. A check that fails only there is a bug in the game until shown
-  otherwise. It runs only on a Mac, whose WebKit is close to the iPad's; on Linux it
-  has other fonts, no voice and no graphics chip. So GitHub and cloud sessions play
-  Chrome alone, and what they push meets WebKit at the next check on a Mac.
-- Safari on a simulated iPad has what WebKit on a Mac doesn't: pinching and a page
-  stuck zoomed in, a thumb resting on the glass, when sound may start, and the app
-  opened from the home screen. `heavy npm run check:ipad` plays those, in `ipad/`,
-  with screenshots in `ipad-proof/`. Run it when a change touches one of them;
-  it needs Xcode and isn't part of `npm run check`. It keeps one simulated iPad
-  between runs, starts it only when no other simulator is running, and shuts it
-  down when it finishes.
+When you change something she can see or touch, add to `e2e/` a check that plays it, using
+`open`, `press` and `proof` from `e2e/play.js`, and look at its screenshots. Name the page's
+file in it (`maze.html`), so that a change to the page plays it. Tag it `@core` if it is the
+one quick check of a thing she does, to play it whenever that page could break; `@after-push`
+if it sweeps many pages or runs long; and `@two-fingers` if it needs two, which WebKit's test
+driver doesn't have. The page's time stands still until the check moves it with
+`page.clock.runFor(ms)`: never wait in real time. A check that fails only in WebKit is a bug
+in the game until shown otherwise.
+
+Safari on a simulated iPad has what WebKit on a Mac doesn't: pinching and a page
+stuck zoomed in, a thumb resting on the glass, when sound may start, and the app
+opened from the home screen. `heavy npm run check:ipad` plays those, in `ipad/`,
+with screenshots in `ipad-proof/`. Run it when a change touches one of them;
+it needs Xcode and isn't part of `npm run check`. It keeps one simulated iPad
+between runs, starts it only when no other simulator is running, and shuts it
+down when it finishes.
 
 Finished work goes straight to `master`: no feature branch, no pull request, and
 no need to ask first. One person works on this, so a PR has nobody to review it.
 Push once the check passes and the change has been tried in a browser. If a
 session starts you on a branch anyway, land it on `master` before you finish
 rather than leaving it open.
-
-GitHub runs the same command on every push to master, with the screenshots in the
-run's `e2e-proof` artifact. It holds nothing back: a push is live in under a
-minute either way. If that run fails, fix master right away.
 
 The app opens from a copy saved on the iPad (`sw.js`), so it's instant and works
 with no connection. Opening any page fetches the new version if there is one, and

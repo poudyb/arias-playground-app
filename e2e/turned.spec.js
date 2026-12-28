@@ -1,46 +1,11 @@
-const { readdirSync } = require('node:fs');
 const { atEverySize, expect } = require('./play');
+const { PAGES, sayItTurnedTooSoon, turn, outOfShape } = require('./shape');
 
-const PAGES = readdirSync('.').filter(function (file) { return file.endsWith('.html'); });
 const PARTS = 3;
-
-function sayItTurnedTooSoon() {
-  window.addEventListener('resize', function (event) {
-    if (event.isTrusted) event.stopImmediatePropagation();
-  }, true);
-}
-
-async function turn(page) {
-  const { width, height } = page.viewportSize();
-  await page.evaluate(function () { window.dispatchEvent(new Event('resize')); });
-  await page.setViewportSize({ width: height, height: width });
-}
-
-function outOfShape(page) {
-  return page.evaluate(function () {
-    const wrong = Array.from(document.querySelectorAll('canvas:not(.season-pile), .season-pile.is-there')).filter(function (canvas) {
-      const box = canvas.getBoundingClientRect();
-      return box.width > 1 && box.height > 1 && Math.abs(canvas.width / canvas.height / (box.width / box.height) - 1) > 0.02;
-    }).map(function (canvas) { return canvas.id || canvas.className; });
-    const field = document.getElementById('maze-field');
-    if (field) {
-      const stage = document.getElementById('maze-stage');
-      const fills = Math.max(field.offsetWidth / stage.clientWidth, field.offsetHeight / stage.clientHeight);
-      if (fills > 1 || fills < 0.8) wrong.push('the maze fills ' + fills.toFixed(2));
-    }
-    const row = document.getElementById('walk-row');
-    if (row && typeof board !== 'undefined' && board) {
-      const across = parseFloat(row.style.getPropertyValue('--slot')) * board.things.length / row.clientWidth;
-      if (Math.abs(across - 1) > 0.02) wrong.push('the walk is ' + across.toFixed(2) + ' of its row');
-    }
-    if (document.documentElement.scrollWidth > window.innerWidth) wrong.push('the page is wider than the screen');
-    return wrong;
-  });
-}
 
 atEverySize(function (test) {
   for (let part = 0; part < PARTS; part++) {
-    test('turning the screen over and back leaves every page in shape, part ' + (part + 1), async ({ page, press, hasTouch }) => {
+    test('turning the screen over and back leaves every page in shape, part ' + (part + 1), { tag: '@after-push' }, async ({ page, press, hasTouch }) => {
       if (!hasTouch) return;
       await page.addInitScript(sayItTurnedTooSoon);
       for (const name of PAGES.filter(function (_, i) { return i % PARTS === part; })) {
@@ -60,7 +25,7 @@ atEverySize(function (test) {
     });
   }
 
-  test('Dots: after a turn and back, a dot is round and answers where it is drawn', async ({ page, press, hasTouch, proof }) => {
+  test('Dots: after a turn and back, a dot is round and answers where it is drawn', { tag: '@core' }, async ({ page, press, hasTouch, proof }) => {
     if (!hasTouch) return;
     await page.addInitScript(sayItTurnedTooSoon);
     await page.goto('/dots.html?season=none');

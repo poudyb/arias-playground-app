@@ -1,18 +1,25 @@
 const { atEverySize, expect } = require('./play');
 
-async function answerSlowly(page) {
+async function answerWhenTold(page) {
   const asked = [];
+  let waiting = [];
   await page.route('**/*.html', async function (route) {
     asked.push(new URL(route.request().url()).pathname);
-    await new Promise(function (done) { setTimeout(done, 2000); });
+    await new Promise(function (go) { waiting.push(go); });
     await route.continue().catch(function () {});
   });
-  return asked;
+  const answer = function () {
+    waiting.forEach(function (go) { go(); });
+    waiting = [];
+  };
+  return { asked, answer };
 }
 
 atEverySize(function (test) {
-  test('tapping over and over on a slow connection still opens the game, and home again', async ({ page, hasTouch, proof }) => {
-    const asked = await answerSlowly(page);
+  test.beforeEach(async ({ page }) => { await page.goto('/index.html'); });
+
+  test('tapping over and over on a slow connection still opens the game, and home again', async ({ page, hasTouch }) => {
+    const { asked, answer } = await answerWhenTold(page);
     const middle = async function (locator) {
       await locator.scrollIntoViewIfNeeded();
       const box = await locator.boundingBox();
@@ -28,13 +35,21 @@ atEverySize(function (test) {
 
     const letters = await middle(page.locator('a[href="alphabet.html"]'));
     const numbers = await middle(page.locator('a[href="numbers.html"]'));
+    await page.evaluate(function () {
+      new MutationObserver(function () {
+        const opening = document.querySelector('.is-opening');
+        if (opening) sessionStorage.setItem('sawOpening', opening.getAttribute('href'));
+      }).observe(document.body, { subtree: true, attributeFilter: ['class'] });
+    });
     await pester(letters);
     await tapAt(numbers);
-    await proof('opening');
+    answer();
     await page.waitForURL('/alphabet.html');
+    expect(await page.evaluate(function () { return sessionStorage.getItem('sawOpening'); })).toBe('alphabet.html');
     expect(asked).toEqual(['/alphabet.html']);
 
     await pester(await middle(page.locator('.home-btn')));
+    answer();
     await page.waitForURL('/index.html');
     expect(asked).toEqual(['/alphabet.html', '/index.html']);
     await expect(page.locator('.is-opening')).toHaveCount(0);
@@ -73,7 +88,7 @@ atEverySize(function (test) {
     }
   });
 
-  test('every game is there before any script has loaded', async ({ page, proof }) => {
+  test('every game is there before any script has loaded', { tag: '@core' }, async ({ page, proof }) => {
     await page.route('**/*.js', function (route) { return route.fulfill({ contentType: 'text/javascript', body: '' }); });
     await page.goto('/index.html');
     const cards = page.locator('.game-tile');

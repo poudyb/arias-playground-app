@@ -74,7 +74,7 @@ atEverySize(function (test) {
     await proof('zero-empty-dish');
   });
 
-  test('minus takes the dots away one at a time, and leaves a gap for each', async ({ page, open, press, proof }) => {
+  test('minus takes the dots away one at a time, and leaves a gap for each', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await open('calculator.html');
     await expect(page.locator('.mode-btn.active')).toHaveAttribute('data-mode', 'freeplay');
     await type(page, press, ['7', '-', '3']);

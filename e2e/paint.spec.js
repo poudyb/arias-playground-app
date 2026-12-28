@@ -65,7 +65,7 @@ function touch(page, type, id, at) {
 }
 
 atEverySize(function (test) {
-  test('Make It: the first thing she meets is two colors becoming a third, and it does not keep her waiting', async ({ page, open, press, proof }) => {
+  test('Make It: the first thing she meets is two colors becoming a third, and it does not keep her waiting', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await standInVoice(page, 120);
     await openPaint(page, open);
     await page.clock.runFor(900);
@@ -202,7 +202,7 @@ atEverySize(function (test) {
     await playUntil(page, function () { return locked; }, 4000);
     await expect(page.locator('#wish-thing')).toHaveClass(/is-painted/);
     await page.locator('#wish-thing').evaluate(function (el) {
-      return Promise.all(el.getAnimations({ subtree: true }).map(function (stroke) { return stroke.finished; })).then(function () {});
+      return Promise.all(el.getAnimations({ subtree: true }).map(function (stroke) { stroke.finish(); return stroke.finished; })).then(function () {});
     });
     await proof('painted');
     expect(await page.evaluate(function () { return ladder.getState().misses; })).toBe(1);

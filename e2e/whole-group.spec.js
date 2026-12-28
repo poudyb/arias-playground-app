@@ -1,7 +1,7 @@
 const { atEverySize, drawLess, expect } = require('./play');
 
 atEverySize(function (test) {
-  test('Clock: every digit gets its star when the board is done, the last one too', async ({ page, open, press, proof }) => {
+  test('Clock: every digit gets its star when the board is done, the last one too', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await open('clock.html');
     await press(page.locator('.mode-btn[data-mode="match"]'));
     await page.clock.runFor(1500);
@@ -30,7 +30,7 @@ atEverySize(function (test) {
     await proof('every-digit');
   });
 
-  test('Same As: the picture and the one that matches it celebrate together', async ({ page, open, press, proof }) => {
+  test('Same As: the picture and the one that matches it celebrate together', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await open('same-as.html');
     await page.clock.runFor(1500);
     const right = await page.evaluate(function () { return correctChoiceIdx; });

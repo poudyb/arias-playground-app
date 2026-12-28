@@ -15,26 +15,54 @@ const SIZES = {
 // E2E_DAY=2026-12-20 plays every other check on a holiday instead.
 const DAY = new Date((process.env.E2E_DAY || '2026-08-12') + 'T10:20:00');
 
+function middleIfReady(el) {
+  const endItsMoves = function (part) {
+    part.getAnimations().filter(function (motion) {
+      return motion.playState === 'running' && motion.effect.getComputedTiming().endTime !== Infinity;
+    }).forEach(function (motion) { motion.finish(); });
+  };
+  if (el.matches(':disabled') || !el.checkVisibility({ visibilityProperty: true })) return null;
+  for (let part = el; part; part = part.parentElement) endItsMoves(part);
+  const box = el.getBoundingClientRect();
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  return el.contains(document.elementFromPoint(middle.x, middle.y)) ? middle : null;
+}
+
+async function photograph(page, testInfo, name) {
+  const file = testInfo.outputPath(name + '.jpg');
+  await page.screenshot({ path: file, type: 'jpeg', scale: 'css' });
+  testInfo.attachments.push({ name: name, path: file, contentType: 'image/jpeg' });
+}
+
 const test = base.test.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page }, use, testInfo) => {
     const errors = [];
     page.on('pageerror', function (error) { errors.push(error.message); });
     page.on('console', function (message) {
       const url = message.location().url;
       if (message.type() === 'error' && !url.endsWith('/favicon.ico')) errors.push(message.text() + ' ' + url);
     });
-    await page.clock.install({ time: DAY });
+    await page.clock.install({ time: new Date(DAY.getTime() - 60000) });
     await page.clock.pauseAt(DAY);
-    await page.goto('/index.html');
+    await page.goto('/e2e/blank.html');
     await use(page);
+    if (errors.length || testInfo.status !== testInfo.expectedStatus) await photograph(page, testInfo, 'when-it-broke');
     base.expect(errors, 'errors in the page').toEqual([]);
   },
 
-  press: async ({ hasTouch }, use) => {
-    await use(function (target, options) { return hasTouch ? target.tap(options) : target.click(options); });
+  press: async ({ page, hasTouch }, use) => {
+    await use(async function (target, options) {
+      const spot = options ? null : await target.evaluate(middleIfReady);
+      if (!spot) return hasTouch ? target.tap(options) : target.click(options);
+      return hasTouch ? page.touchscreen.tap(spot.x, spot.y) : page.mouse.click(spot.x, spot.y);
+    });
   },
 
-  open: async ({ page, press }, use) => {
+  open: async ({ page }, use) => {
+    await use(function (game) { return page.goto('/' + game); });
+  },
+
+  openFromHome: async ({ page, press }, use) => {
     await use(async function (game) {
       await press(page.locator('a[href="' + game + '"]'));
       await page.waitForURL('/' + game);
@@ -42,16 +70,10 @@ const test = base.test.extend({
   },
 
   proof: async ({ page }, use, testInfo) => {
-    await use(async function (name) {
-      const file = testInfo.outputPath(name + '.jpg');
-      await page.screenshot({ path: file, type: 'jpeg', scale: 'css' });
-      testInfo.attachments.push({ name: name, path: file, contentType: 'image/jpeg' });
-    });
+    await use(function (name) { return photograph(page, testInfo, name); });
   }
 });
 
-// For a game drawn on a canvas. These checks run with no graphics chip, so it
-// draws 20 frames a second here, not 60. Call it before `open`.
 async function drawLess(page) {
   await page.addInitScript(function () {
     window.requestAnimationFrame = function (draw) {

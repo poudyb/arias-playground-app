@@ -1,7 +1,7 @@
 const { atEverySize, playUntil, expect } = require('./play');
 
 atEverySize(function (test) {
-  test('a blind visible start misses, then the revealed card stays put', async ({ page, open, press, proof }) => {
+  test('a blind visible start misses, then the revealed card stays put', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 2 })));
     await open('memory.html');
     const cards = page.locator('.memory-card');

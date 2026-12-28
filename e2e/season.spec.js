@@ -52,7 +52,7 @@ atEverySize(function (test) {
 
   const isSideways = size === 2;
   (isSideways ? [0, 1, 2] : []).forEach(function (part) {
-    test('turning the screen never leaves anything wider than it, part ' + (part + 1), async ({ page }) => {
+    test('turning the screen never leaves anything wider than it, part ' + (part + 1), { tag: '@after-push' }, async ({ page }) => {
       const sideways = page.viewportSize();
       await drawLess(page);
       await page.addInitScript(function () {
@@ -68,7 +68,7 @@ atEverySize(function (test) {
   });
 
   [0, 1, 2, 3].forEach(function (part) {
-    test('the holidays are on every page and in the way of nothing, part ' + (part + 1), async ({ page, proof }) => {
+    test('the holidays are on every page and in the way of nothing, part ' + (part + 1), { tag: '@after-push' }, async ({ page, proof }) => {
       await drawLess(page);
       for (const name of PAGES.filter(function (_, i) { return i % 4 === part; })) {
         await wear(page, name, 'none');
@@ -99,7 +99,7 @@ atEverySize(function (test) {
   });
 
   HOLIDAYS.slice(2).filter(function (_, i) { return i % 3 === size; }).forEach(function (season) {
-    test(season + ' goes on and on while she plays the calculator', async ({ page, press, proof }) => {
+    test(season + ' goes on and on while she plays the calculator', { tag: '@after-push' }, async ({ page, press, proof }) => {
       await drawLess(page);
       await wear(page, 'calculator', season);
       for (const sum of ['2+3=', '6-1=']) {
@@ -165,7 +165,7 @@ atEverySize(function (test) {
     });
   });
 
-  test('Christmas snow lands on the notebook, leaving the letter clear', async ({ page, open, press, proof }) => {
+  test('Christmas snow lands on the notebook, leaving the letter clear', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await drawLess(page);
     await wear(page, 'index', 'christmas');
     await proof('christmas-eve');

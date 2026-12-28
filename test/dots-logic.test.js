@@ -7,6 +7,9 @@ const { DOT_PICTURES } = require('../data/dot-pictures.js');
 
 const pictures = DOT_PICTURES.map((p) => Object.assign({}, p, { points: alive.pathPoints(p.line)[0].points }));
 const kinds = ['numbers', 'letters'];
+const dealt = dots.DOT_LEVELS.flatMap((level, rung) => kinds.map((kind) => ({
+  level, rung, kind, pictures: dots.picturesFor(rung, kind, pictures).map((p) => ({ p, at: dots.dotsFor(rung, kind, p) }))
+})));
 
 test('every picture is one line that closes, and stays on its board', () => {
   pictures.forEach((p) => {
@@ -18,11 +21,10 @@ test('every picture is one line that closes, and stays on its board', () => {
 });
 
 test('each level has plenty of pictures, and going back to the first dot makes the last number it says', () => {
-  dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => {
-    const list = dots.picturesFor(rung, kind, pictures);
+  dealt.forEach(({ level, rung, kind, pictures: list }) => {
     assert.ok(list.length >= 8, 'level ' + rung + ' has ' + list.length + ' for ' + kind);
-    list.forEach((p) => assert.strictEqual(dots.dotsFor(rung, kind, p).length + 1, level.last[kind], p.key));
-  }));
+    list.forEach(({ p, at }) => assert.strictEqual(at.length + 1, level.last[kind], p.key));
+  });
   assert.strictEqual(dots.DOT_LEVELS[4].last.letters, 26, 'the last level is the whole alphabet');
 });
 
@@ -38,13 +40,12 @@ test('every picture turns up somewhere', () => {
 });
 
 test('dots start at the start, go round in order and keep apart', () => {
-  dots.DOT_LEVELS.forEach((level, rung) => kinds.forEach((kind) => dots.picturesFor(rung, kind, pictures).forEach((p) => {
-    const at = dots.dotsFor(rung, kind, p);
+  dealt.forEach(({ level, pictures: list }) => list.forEach(({ p, at }) => {
     assert.strictEqual(at[0], 0);
     at.forEach((d, i) => assert.ok(!i || d > at[i - 1]));
     assert.ok(dots.closestDots(p.points, at) >= level.gap - 1e-9, p.key + ' has dots too close to touch');
     assert.ok(dots.worstMiss(p.points, at) <= level.miss, p.key + ' does not look like itself');
-  })));
+  }));
 });
 
 test('the stretches join up into the whole line, back to the first dot', () => {

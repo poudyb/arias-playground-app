@@ -27,7 +27,7 @@ async function pinchTogether(wire, { width, height }) {
 
 atEverySize(function (test) {
   for (let part = 0; part < PARTS; part++) {
-    test('a page left zoomed in can always be pinched back out, part ' + (part + 1), { tag: '@two-fingers' }, async ({ page }) => {
+    test('a page left zoomed in can always be pinched back out, part ' + (part + 1), { tag: ['@two-fingers', '@after-push'] }, async ({ page }) => {
       await letItZoomLikeSafari(page);
       const wire = await page.context().newCDPSession(page);
       const zoom = function () { return page.evaluate(function () { return window.visualViewport.scale; }); };
@@ -41,7 +41,7 @@ atEverySize(function (test) {
     });
   }
 
-  test('two quick taps are never left to the browser, which would zoom in on them', async ({ page, hasTouch }) => {
+  test('two quick taps are never left to the browser, which would zoom in on them', { tag: '@after-push' }, async ({ page, hasTouch }) => {
     if (!hasTouch) return;
     const { width, height } = page.viewportSize();
     for (const name of PAGES) {
@@ -63,8 +63,9 @@ atEverySize(function (test) {
     }
   });
 
-  test('a grown-up can still pick how long to play', async ({ page, hasTouch }) => {
+  test('a grown-up can still pick how long to play', { tag: '@core' }, async ({ page, hasTouch }) => {
     if (!hasTouch) return;
+    await page.goto('/index.html');
     const left = page.evaluate(function () {
       return new Promise(function (resolve) {
         window.addEventListener('touchend', function (event) { resolve(!event.defaultPrevented); });
