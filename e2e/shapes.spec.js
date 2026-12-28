@@ -21,6 +21,11 @@ async function listen(page) {
       heard.push(text);
       return say(text, options);
     };
+    const shout = cryOut;
+    cryOut = function (shouts) {
+      heard.push(shouts.join(' '));
+      return shout(shouts);
+    };
     window.acted = [];
     huntAliveSound = function (name) { acted.push(name); };
     ['playKnock', 'playClunk', 'playBuzzer', 'playFanfare', 'playChime', 'playPluck'].forEach(function (name) {

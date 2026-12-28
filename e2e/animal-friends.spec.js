@@ -41,8 +41,13 @@ async function listen(page) {
     window.cries = [];
     speakText = function (text, options) {
       window.saidLines.push(text);
-      if (options.pitch > 1.2) window.cries.push(text);
       return speak(text, options);
+    };
+    const shout = cryOut;
+    cryOut = function (shouts) {
+      window.saidLines.push(shouts.join(' '));
+      window.cries.push(shouts.join(' '));
+      return shout(shouts);
     };
     const play = audio.playAlone;
     audio.playAlone = function (name, schedule) {
@@ -193,7 +198,7 @@ atEverySize(function (test) {
     expect(await page.evaluate(function () { return settled.length; })).toBe(1);
   });
 
-  test('Food: from the very first animal it can be given too much, and a big burp brings it all back out', async ({ page, open, press, proof }) => {
+  test('Food: from the very first animal it can be given too much, and the burp comes the moment she says so', async ({ page, open, press, proof }) => {
     await drawLess(page);
     await open('animal-friends.html');
     await press(page.locator('.mode-btn[data-mode="food"]'));
@@ -221,19 +226,35 @@ atEverySize(function (test) {
     await proof('two-too-many');
     const before = await page.evaluate(function () { return { heard: window.saidLines.length, belly: subject.bellyWanted }; });
     expect(before.belly, 'rounder than when it is full').toBeGreaterThan(1.5);
+    expect(await page.evaluate(function () { return subject.mood; }), 'it stays stuffed until she says').toBe('stuffed');
     await press(allDone);
-    await page.clock.runFor(700);
-    await proof('about-to-burst');
-    await playUntil(page, asked, 9000);
-    expect((await said()).slice(before.heard), 'the burp and the cry are two things, one after the other').toEqual(['All done!', '*burp*', 'Too many!', '*burp*', 'two.', '*burp*', 'one.']);
+    await page.clock.runFor(200);
+    expect((await said()).slice(before.heard), 'the burp is the answer, with nothing said first').toEqual(['*burp*']);
+    await page.clock.runFor(250);
+    await proof('flying-back-out');
+    await page.clock.runFor(350);
+    expect(await page.evaluate(asked), 'she can feed it again within a second').toBe(true);
+    expect((await said()).slice(before.heard)).toEqual(['*burp*', 'Too! Many!']);
+    await page.clock.runFor(900);
+    expect(await page.evaluate(function () { return flung.length; }), 'nothing is left in the air').toBe(0);
     await proof('all-back-out');
     expect(await page.evaluate(function () { return round.eaten; })).toBe(1);
 
     await feed(5);
     await playUntil(page, asked, 12000);
-    expect(await page.evaluate(function () { return window.cries; }), 'cried out as often as she likes, and it bursts by itself when it can hold no more').toEqual(['Too many!', 'Too many!']);
+    expect(await page.evaluate(function () { return window.cries; }), 'cried out as often as she likes, and it bursts by itself when it can hold no more').toEqual(['Too! Many!', 'Too! Many!']);
     expect(await page.evaluate(function () { return [round.misses, round.slips, friendsRoundOutcome(round.misses, round.hinted || round.overfed)]; }), 'a joke is not a mistake').toEqual([0, 0, 'assisted']);
     await expect(page.locator('.celebration-emoji')).toHaveCount(0);
+
+    await feed(1);
+    const spot = await place(page, 'answer', true);
+    await page.mouse.click(spot[0], spot[1]);
+    await page.clock.runFor(100);
+    await press(allDone);
+    await playUntil(page, function () { return window.cries.length === 3; }, 3000);
+    await playUntil(page, asked, 3000);
+    expect(await page.evaluate(function () { return round.eaten; }), 'said while it was still chewing, and it counted').toBe(1);
+
     await press(allDone);
     await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
   });
@@ -265,11 +286,10 @@ atEverySize(function (test) {
     await feed();
     await feed();
     expect(await eaten(), 'it takes one too many').toBe(3);
-    await press(enough);
-    await page.clock.runFor(450);
-    expect(await face(), 'cheeks blown out, eyes squeezed shut').toEqual({ mood: 'stuffed', cheeks: true, mouth: false });
+    expect((await face()).mood, 'eyes squeezed shut').toBe('stuffed');
     await proof('one-too-many');
-    await page.clock.runFor(550);
+    await press(enough);
+    await page.clock.runFor(350);
     expect(await face(), 'the burp, and relief').toEqual({ mood: 'happy', cheeks: false, mouth: true });
     await proof('burp');
     expect((await said()).filter(function (line) { return /^burp/i.test(line); }), 'the burp is heard, not said').toEqual([]);

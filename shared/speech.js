@@ -283,10 +283,13 @@ function speakText(text, options = {}) {
   return utterance;
 }
 
-const CRY = { rate: 1, pitch: 1.35 };
+const SHOUT = { rate: 0.85, pitch: 1.5, rise: 0.4 };
 
-function cryOut(text) {
-  return speakText(text, CRY);
+function cryOut(shouts) {
+  speakSequence(shouts, {
+    rates: shouts.map(function() { return SHOUT.rate; }),
+    pitches: shouts.map(function(_, i) { return SHOUT.pitch + SHOUT.rise * i / Math.max(1, shouts.length - 1); })
+  });
 }
 
 function cancelSpeech() {
@@ -304,7 +307,7 @@ function cancelSpeech() {
 // over. Neither fires for a sequence that was cancelled or replaced — whoever
 // cancelled it owns the screen from then on.
 function speakSequence(parts, options = {}) {
-  const { rates = [], onPart, onEnd } = options;
+  const { rates = [], pitches = [], onPart, onEnd } = options;
   if (parts.length === 0) return;
   const heard = askToBeHeard();
   cancelSpeech();
@@ -312,6 +315,7 @@ function speakSequence(parts, options = {}) {
   const utterances = parts.map(function(part, i) {
     const u = new SpeechSynthesisUtterance(part);
     u.rate = rates[i] != null ? rates[i] : 0.9;
+    if (pitches[i] != null) u.pitch = pitches[i];
     return u;
   });
   const first = utterances[0];

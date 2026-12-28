@@ -33,9 +33,11 @@ she will touch first and what she will expect it to do, then play it that way:
   has seen the others.
 - Find out what she enjoys, which may be getting it wrong. In Food her favorite part
   is an animal given too much: "All done!", a burp, and everything extra comes back
-  out. So that can happen from the first animal on, gets the biggest show in the
-  game, and never counts as a mistake. When a wrong move makes her laugh, don't cut
-  it short, correct it or move her back a level for it.
+  out. So that can happen from the first animal on and never counts as a mistake.
+  When a wrong move makes her laugh, don't correct it or move her back a level for it.
+- A joke is quick. The burp comes the moment she presses "All done!", and she can feed
+  the animal again in under a second. Built up into a long show that she had to sit
+  through, the same joke loses her.
 - Give her time to think. A hint after a few seconds suits a question with one
   answer, not a puzzle.
 - The voice says what to do ("Walk to the cow!", "Can you catch a little pink
@@ -43,9 +45,10 @@ she will touch first and what she will expect it to do, then play it that way:
   just happened ("Yes! The purple fish!", "You made a tree!"), and a right
   answer gets its sound and confetti with no sentence. Food's "Too many!" is the one
   exception, because it's the punch line of a joke she loves.
-- The device's voice reads "!" the same as a full stop. A cry, such as "Hooray!" or
-  "Too many!", goes through `cryOut` in `shared/speech.js`, which raises its pitch,
-  and it waits for a sound like the burp to finish.
+- The device's voice reads "!" the same as a full stop and runs a celebration together
+  into one flat line. A cry, such as "Hooray!" or "Too many!", goes through `cryOut` in
+  `shared/speech.js`, which shouts each part by itself, each higher than the last, and
+  it waits for a sound like the burp to finish.
 - There is no sound button. The device has its own volume.
 - When she finishes a group of things, every one of them celebrates: each digit of
   the clock gets its star, and each fish she was asked for gets its confetti. She

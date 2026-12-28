@@ -25,6 +25,7 @@ let land = { w: 0, h: 0, homes: {} };
 let round = null;
 let subject = null;
 let choices = [];
+let flung = [];
 let settled = [];
 let leaving = [];
 let stage = 'idle';
@@ -903,6 +904,10 @@ function drawFrame(ctx, w, h, dt) {
       drawPlate(ctx, f, dark);
     });
     if (subject) drawActor(ctx, subject);
+    flung.forEach(function(f) {
+      stepFood(f, dt);
+      drawFood(ctx, f);
+    });
     if (mode === 'food' && round && Math.max(round.wants, round.eaten) > 1 && stage !== 'arrive' && subject) drawCount(ctx);
     if (hugged) drawActor(ctx, hugged);
     const held = drag && (drag.food || drag.actor);
@@ -982,6 +987,7 @@ function nextFriend(wait) {
   round.ate = [];
   round.waiting = [];
   round.eating = false;
+  round.saidEnough = false;
   round.counted = null;
   round.allDone = false;
   round.wants = round.level.counts ? round.level.counts[Math.floor(Math.random() * round.level.counts.length)] : 1;
@@ -1084,10 +1090,10 @@ const BURP_SWELL = 0.5;
 const FULLER_EACH = 0.6;
 const CHEEKS_EACH = 0.18;
 const DEEPER_EACH = 0.07;
-const TOO_MANY_HOLD = 0.85;
-const TOO_MANY_CRY = 0.8;
-const TOO_MANY_BACK = 1.7;
-const TOO_MANY_BEAT = 0.9;
+const TOO_MANY_HOLD = 0.12;
+const TOO_MANY_CRY = 0.5;
+const TOO_MANY_BEAT = 0.16;
+const STUFFED_SECONDS = 60;
 const ALL_DONE_SECONDS = 0.9;
 const PARTY_BURP_HOLD = 0.3;
 const PARTY_BURP_GAP = 0.45;
@@ -1131,7 +1137,8 @@ function eat(food) {
         stage = 'ask';
         audio.playMatchTone();
         say(round.wants === 1 && round.eaten === 1 ? about.word : FRIEND_NUMBER_WORDS[round.eaten] + '!');
-        feel(actor, round.eaten > round.wants ? 'stuffed' : 'happy', 0.6);
+        if (round.eaten > round.wants) feel(actor, 'stuffed', STUFFED_SECONDS);
+        else feel(actor, 'happy', 0.6);
         hint.reset();
         if (!round.level.number && round.eaten === round.wants) after(0.4, flashEnough);
         eatWaiting();
@@ -1152,7 +1159,10 @@ function fill(actor) {
 
 function eatWaiting() {
   const food = round.waiting.shift();
-  if (!food) return;
+  if (!food) {
+    if (round.saidEnough) onEnough();
+    return;
+  }
   const at = food.spot();
   food.x = at.x;
   food.y = at.y;
@@ -1165,7 +1175,7 @@ function placeEnough() {
   // It stays through every bite, so that it doesn't blink at her.
   const shown = mode === 'food' && !!subject && round.eaten >= (round.level.number ? 1 : round.wants) && !round.allDone;
   enoughBtn.classList.toggle('is-shown', shown);
-  enoughBtn.disabled = !shown || stage !== 'ask';
+  enoughBtn.disabled = !shown || (stage !== 'ask' && !round.eating);
   if (stage === 'burp' || !shown) enoughBtn.classList.remove('is-calling');
   if (!shown) return;
   enoughBtn.style.left = subject.x - subject.size * 92 + 'px';
@@ -1173,17 +1183,18 @@ function placeEnough() {
 }
 
 function onEnough() {
+  round.saidEnough = round.eating;
   if (stage !== 'ask' || wrongPause.isResting()) return;
   hint.poke();
   if (round.eaten < round.wants) {
     stillHungry();
     return;
   }
-  say('All done!');
   if (round.eaten > round.wants) {
     tooMany();
     return;
   }
+  say('All done!');
   round.allDone = true;
   if (round.level.number) countOver();
   else {
@@ -1247,12 +1258,12 @@ function crumbsOf(food) {
 function tooMany() {
   const actor = subject;
   const extra = round.eaten - round.wants;
-  const back = TOO_MANY_HOLD + TOO_MANY_BACK;
   stage = 'burp';
   hint.stop();
   round.overfed = true;
   round.waiting = [];
-  actor.shake = TOO_MANY_HOLD;
+  round.saidEnough = false;
+  actor.shake = 0.5;
   burp(actor, TOO_MANY_HOLD, extra);
   after(TOO_MANY_HOLD, function() {
     const m = mouthOf(actor);
@@ -1262,36 +1273,29 @@ function tooMany() {
       feel(a, 'happy', 1.4);
     });
   });
-  after(TOO_MANY_HOLD + TOO_MANY_CRY, function() {
-    cryOut('Too many!');
-    fill(actor);
-  });
-  for (let i = 0; i < extra; i++) after(back + i * TOO_MANY_BEAT, function() { spitOut(actor); });
-  after(back + extra * TOO_MANY_BEAT, function() {
-    feel(actor, 'happy', 1.2);
-    actor.hops = 1;
+  after(TOO_MANY_HOLD + TOO_MANY_CRY, function() { cryOut(['Too!', 'Many!']); });
+  for (let i = 0; i < extra; i++) after(TOO_MANY_HOLD + (i + 1) * TOO_MANY_BEAT, function() { spitOut(actor, i); });
+  after(TOO_MANY_HOLD + (extra + 1) * TOO_MANY_BEAT, function() {
     stage = 'ask';
     hint.reset();
-    flashEnough();
+    eatWaiting();
   });
 }
 
-function spitOut(actor) {
+function spitOut(actor, i) {
   const food = round.ate.pop();
   const m = mouthOf(actor);
   round.eaten -= 1;
-  actor.mouthWanted = 1;
-  actor.shake = 0.25;
   fill(actor);
-  food.x = m.x;
-  food.y = m.y;
-  food.size = actor.size * 0.42;
-  food.bites = 0;
-  sound('burp', burpPitch(actor.key) * 1.6);
-  throwBits('drop', m.x, m.y, 5, actor.size * 40, crumbsOf(food));
-  sendFood(food, null, { time: 0.6, arc: land.h * 0.14, tumble: Math.PI * 4, then: function() { sound('boing'); } });
-  after(0.25, function() { if (!session.isSessionEnded()) say(FRIEND_NUMBER_WORDS[round.eaten] + '.'); });
-  after(0.4, function() { actor.mouthWanted = 0; });
+  const out = Object.assign({}, food, { x: m.x, y: m.y, size: actor.size * 0.42, bites: 0, glow: 0, pop: 1 });
+  flung.push(out);
+  sendFood(out, null, {
+    time: 0.75, arc: land.h * (0.16 + i % 3 * 0.07), tumble: Math.PI * 4,
+    then: function() {
+      flung = flung.filter(function(f) { return f !== out; });
+      sound('pop');
+    }
+  });
 }
 
 function fed(actor) {
@@ -1401,7 +1405,7 @@ function finishRound() {
   subject = null;
   ladders[mode].recordRound(friendsRoundOutcome(round.misses, round.hinted || round.overfed));
   cheer(true);
-  cryOut('Hooray! You did it!');
+  cryOut(['Hooray!', 'You did it!']);
   const everyone = settled.slice();
   Object.keys(land.homes).forEach(function(key) { land.homes[key].here.forEach(function(a) { everyone.push(a); }); });
   everyone.forEach(function(a, i) {
@@ -1580,7 +1584,7 @@ function touchHome(home) {
 }
 
 function touchFood(food) {
-  if (round.eating && isFriendsAnswer(ANIMAL_FRIENDS, 'food', subject.key, food.key)) {
+  if ((round.eating || stage === 'burp') && isFriendsAnswer(ANIMAL_FRIENDS, 'food', subject.key, food.key)) {
     sound('pop');
     if (round.eaten + 1 + round.waiting.length < mostBites()) round.waiting.push(food);
     return;
@@ -1652,6 +1656,7 @@ function setMode(next) {
   settled = [];
   leaving = [];
   choices = [];
+  flung = [];
   bits = [];
   night = nightWanted = 0;
   Object.keys(land.homes).forEach(function(key) { land.homes[key].here = []; });
