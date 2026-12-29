@@ -13,6 +13,12 @@ const TROUBLE = {
   ariaPaintStats: ['green', 'orange', 'purple']
 };
 
+async function openHomeAtChristmas(page) {
+  await page.addInitScript(function () { Object.defineProperty(navigator, 'standalone', { value: false }); });
+  await page.goto('/index.html?season=christmas');
+  await page.clock.runFor(300);
+}
+
 test.describe('on every screen', { tag: '@after-push' }, function () {
   test.use(SIZES['ipad-landscape']);
 
@@ -38,10 +44,12 @@ test.describe('on every screen', { tag: '@after-push' }, function () {
   }
 
   test('the home page fits in its Christmas clothes too', async ({ page }) => {
-    await page.addInitScript(function () { Object.defineProperty(navigator, 'standalone', { value: false }); });
-    await page.goto('/index.html?season=christmas');
-    await page.clock.runFor(300);
+    await openHomeAtChristmas(page);
     expect(await spillsOn(SCREENS, page, 'home')).toEqual([]);
+  });
+
+  test('how to add it to the home screen fits at Christmas too', async ({ page }) => {
+    await openHomeAtChristmas(page);
     await page.locator('#add-app').evaluate(function (button) { button.click(); });
     await expect(page.locator('#add-app-steps')).toBeVisible();
     expect(await spillsOn(SCREENS, page, 'how to add it to the home screen')).toEqual([]);

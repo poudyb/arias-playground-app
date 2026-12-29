@@ -6,10 +6,12 @@ const { test: base, expect } = require('@playwright/test');
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const GAMES = Array.from(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<a class="game-tile[^>]* href="([^"]+)"/g), function (link) { return link[1]; });
+const GAMES_IN_A_CHECK = 4;
 
 const test = base.extend({
   site: async ({ page }, use) => {
-    const site = { version: 1, isDown: false, broken: null };
+    const site = { version: 1, isDown: false, broken: null, errors: [] };
+    page.on('pageerror', function (error) { site.errors.push(error.message); });
     const server = http.createServer(function (request, response) {
       const name = new URL(request.url, 'http://site').pathname.slice(1) || 'index.html';
       const file = path.join(ROOT, name);
@@ -41,19 +43,25 @@ const test = base.extend({
   }
 });
 
-test('once opened, the home page and every game open with no connection', async ({ page, site }) => {
-  const errors = [];
-  page.on('pageerror', function (error) { errors.push(error.message); });
+test('once opened, the home page opens with no connection', async ({ page, site }) => {
   site.isDown = true;
   await page.goto(site.url);
   await expect(page.locator('.game-tile')).toHaveCount(GAMES.length);
   expect(GAMES.length).toBeGreaterThanOrEqual(18);
-  for (const game of GAMES) {
-    await page.goto(site.url + game);
-    await expect(page.locator('.home-btn'), game).toBeVisible();
-  }
-  expect(errors).toEqual([]);
+  expect(site.errors).toEqual([]);
 });
+
+for (let first = 0; first < GAMES.length; first += GAMES_IN_A_CHECK) {
+  const games = GAMES.slice(first, first + GAMES_IN_A_CHECK);
+  test('once the home page has opened, these open with no connection, ' + games.join(', '), async ({ page, site }) => {
+    site.isDown = true;
+    for (const game of games) {
+      await page.goto(site.url + game);
+      await expect(page.locator('.home-btn'), game).toBeVisible();
+    }
+    expect(site.errors).toEqual([]);
+  });
+}
 
 test('a new version shows from the next screen on, all of it together', async ({ page, site }) => {
   site.version = 2;

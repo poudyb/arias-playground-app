@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { readdirSync, readFileSync } = require('node:fs');
+const path = require('node:path');
 const { PAGES, SPECS, whatToPlay } = require('../e2e/changed.js');
 
 test('a change to one game plays that game in full, and opens no other', () => {
@@ -32,4 +34,9 @@ test('a change to a part of the app plays the checks named for it', () => {
 
 test('a check that was changed is played', () => {
   SPECS.forEach((spec) => assert.ok(whatToPlay(['e2e/' + spec]).inFull.includes(spec), spec));
+});
+
+test('a push that changes only Markdown starts none of the checks on GitHub', () => {
+  const workflows = path.join(__dirname, '..', '.github', 'workflows');
+  readdirSync(workflows).forEach((file) => assert.match(readFileSync(path.join(workflows, file), 'utf8'), /^ {2}push:\n {4}branches: \[master\]\n {4}paths-ignore: \['\*\*\.md'\]$/m, file));
 });

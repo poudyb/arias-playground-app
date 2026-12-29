@@ -198,7 +198,7 @@ atEverySize(function (test) {
     const key = page.getByRole('button', { name: 'seven', exact: true });
     const early = await paintedIn(page, '.calc');
     expect(early).toBeGreaterThan(0);
-    await page.clock.runFor(40000);
+    await page.clock.runFor(15000);
     const later = await paintedIn(page, '.calc');
     expect(later).toBeGreaterThan(early * 1.25);
     await proof('piled-up');

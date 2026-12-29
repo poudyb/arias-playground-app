@@ -97,10 +97,10 @@ change can't reach; `e2e/changed.js` decides from the files that differ from
 right away: push first, then run it straight after and fix whatever it finds.
 
 GitHub plays every check at every size after the push, in Chrome and, on a Mac, in WebKit,
-Safari's engine. It holds nothing back: a push is live in under a minute. Leave
-`ci-wait --mac <commit>` running in the background after you push; it tells you when both
-have finished, and if one failed, fix master right away. `npm run check:every` plays them
-all here, and takes minutes.
+Safari's engine. It holds nothing back: a push is live in under a minute. A push that
+changes only Markdown plays no checks. Leave `ci-wait --mac <commit>` running in the
+background after you push; it tells you when both have finished, and if one failed, fix
+master right away. `npm run check:every` plays them all here, and takes minutes.
 
 A run ends with `CHECK PASSED`, or `CHECK FAILED` under a list of what broke and where its
 screenshots are, in `e2e-proof/`. A check that passes only on its one retry, which also
