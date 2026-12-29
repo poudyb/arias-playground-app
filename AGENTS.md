@@ -19,11 +19,16 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Easy to play comes before nice to look at. Plain numbers in big circles
   held her longer than a prettier game did. Whatever looks touchable answers a touch at once,
   its label included, and nothing else looks touchable. She never waits through a show.
-- Make the intended success at least as satisfying as the unintended outcome. Watch
-  what Aria actually repeats: if a penalty is more fun than success, it rewards the
-  wrong behavior. A burp meant as the consequence of overfeeding can be
-  this failure; that is not a request to make burping a reward in our game. If making
-  an animal burp is deliberately the goal of a mode, judge that mode on its own goal.
+- Find out what Aria enjoys and clear the way to it. In Food, she enjoys the
+  grown-up giving an animal too much, saying "All done!", the burp, and the extras
+  flying back out. That may be a good intended experience in our game.
+- Separately, align the most satisfying experience with the game's intended goal.
+  A burp can be meant as the consequence of overfeeding and still be what Aria
+  enjoys most. That is a
+  design lesson for every game: don't accidentally reward an outcome that the
+  game is trying to discourage. Decide what experience a mode is for, and make
+  its incentives support that experience. The lesson neither requires nor
+  forbids making the burp a desirable outcome in our Food game.
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
   "Too many!" and "Hooray! You did it!" stay, because she loves them.
