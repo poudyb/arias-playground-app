@@ -14,6 +14,7 @@ function describe(test) {
 class ProofReporter {
   onBegin(config, suite) {
     this.suite = suite;
+    this.proof = path.relative(process.cwd(), config.projects[0].outputDir) + '/';
   }
 
   onEnd(result) {
@@ -21,7 +22,7 @@ class ProofReporter {
     const broken = tests.filter(function (test) { return test.results.length && test.outcome() !== 'expected'; });
     const seconds = (result.duration / 1000).toFixed(1) + 's';
     if (result.status === 'passed') {
-      console.log('\nCHECK PASSED: ' + tests.length + ' checks in ' + seconds + ', screenshots in e2e-proof/');
+      console.log('\nCHECK PASSED: ' + tests.length + ' checks in ' + seconds + ', screenshots in ' + this.proof);
     } else if (broken.length) {
       console.log('\nBroken, with the folders that hold each one\'s screenshots:\n' + broken.map(describe).join('\n'));
       console.log('\nCHECK FAILED: ' + broken.length + ' of ' + tests.length + ' checks broke, listed above');

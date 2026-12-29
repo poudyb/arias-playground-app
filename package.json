@@ -7,9 +7,11 @@
     "test": "node --test \"test/*.test.js\"",
     "precheck": "npm run setup",
     "precheck:every": "npm run setup",
+    "precheck:safari": "npm run setup",
     "setup": "[ node_modules/.package-lock.json -nt package-lock.json ] && [ node_modules/.package-lock.json -nt package.json ] || { npm ci && playwright install --with-deps --only-shell chromium $([ $(uname) = Darwin ] && echo webkit); }",
-    "check": "playwright test --project=quick --project=changed",
+    "check": "playwright test --project=quick --project=changed --project=safari-*",
     "check:every": "playwright test --project=every-*",
+    "check:safari": "played=$(git rev-parse HEAD) && playwright test --project=every-safari --output=e2e-proof-safari && node -e \"require('./e2e/changed.js').safariHasSeen('$played')\"",
     "check:ipad": "node --test ipad/ipad.test.js"
   },
   "devDependencies": {

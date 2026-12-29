@@ -97,14 +97,22 @@ change can't reach; `e2e/changed.js` decides from the files that differ from
 `origin/master`. The one exception is when Tyler is playing with her and wants a change
 right away: push first, then run it straight after and fix whatever it finds.
 
-GitHub plays every check at every size after the push, in Chrome and, on a Mac, in WebKit,
-Safari's engine. It holds nothing back: a push is live in under a minute. A push that
-changes only Markdown plays no checks. Leave `ci-wait --mac <commit>` running in the
-background after you push; it tells you when both have finished, and if one failed, fix
-master right away. `npm run check:every` plays them all here, and takes minutes.
+After a push from Tyler's Mac, the session that pushed runs two things in the background,
+and fixes master right away if either fails:
+
+- `ci-wait <commit>` waits for GitHub, which plays every check at every size in Chrome.
+- `heavy npm run check:safari` plays them in WebKit, Safari's engine, and takes minutes.
+  GitHub often has no Mac free to do it.
+
+Neither holds anything back: a push is live in under a minute. A push that changes only
+Markdown needs neither.
+
+A cloud session has no Mac, so its push reaches master unplayed in WebKit. The next
+`npm run check` on the Mac also plays, in WebKit, what master has gained since
+`check:safari` last passed there.
 
 A run ends with `CHECK PASSED`, or `CHECK FAILED` under a list of what broke and where its
-screenshots are, in `e2e-proof/`. A check that passes only on its one retry, which also
+screenshots are, in `e2e-proof/` or, for `check:safari`, `e2e-proof-safari/`. A check that passes only on its one retry, which also
 saves `video.webm` and `trace.zip`, still fails the run.
 
 When you change something she can see or touch, add to `e2e/` a check that plays it, using

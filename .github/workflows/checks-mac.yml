@@ -1,9 +1,6 @@
 name: Checks on a Mac
 
 on:
-  push:
-    branches: [master]
-    paths-ignore: ['**.md']
   workflow_dispatch:
 
 permissions:

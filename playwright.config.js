@@ -1,14 +1,26 @@
 const { defineConfig } = require('@playwright/test');
-const { PAGES, whatToPlay, filesNotPushed } = require('./e2e/changed.js');
+const { PAGES, whatToPlay, filesNotPushed, filesSafariHasNotSeen } = require('./e2e/changed.js');
 
 process.env.E2E_CHANGED ??= filesNotPushed().join('\n');
-const { pages, inFull, quickly } = whatToPlay(process.env.E2E_CHANGED.split('\n').filter(Boolean));
-const UNTOUCHED = PAGES.filter(function (page) { return !pages.includes(page); }).map(function (page) { return new RegExp(' ' + page + ' opens on its goal'); });
 const OTHER_SIZES = [/ desktop /, / ipad-portrait /];
 
 const isMac = process.platform === 'darwin';
+process.env.E2E_UNSEEN ??= isMac ? filesSafariHasNotSeen().join('\n') : '';
+const changed = process.env.E2E_CHANGED.split('\n').filter(Boolean);
+const unseen = process.env.E2E_UNSEEN.split('\n').filter(Boolean);
 const CHROME = { browserName: 'chromium', launchOptions: { args: isMac ? ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist'] : [] } };
-const SAFARI = { name: 'every-safari', use: { browserName: 'webkit' }, testIgnore: 'unit.spec.js', grepInvert: [/ desktop /, /@two-fingers/] };
+const LONG_ENOUGH_TO_BE_PAUSED = 120000;
+const SAFARI = { use: { browserName: 'webkit' }, testIgnore: 'unit.spec.js', grepInvert: [/ desktop /, /@two-fingers/], timeout: LONG_ENOUGH_TO_BE_PAUSED };
+
+function play(files, quick, full, engine) {
+  const { pages, inFull, quickly } = whatToPlay(files);
+  const untouched = PAGES.filter(function (page) { return !pages.includes(page); }).map(function (page) { return new RegExp(' ' + page + ' opens on its goal'); });
+  const skipped = OTHER_SIZES.concat(engine.grepInvert || []);
+  return [
+    { ...engine, name: quick, testMatch: quickly, grep: /@core/, grepInvert: [...skipped, ...untouched] },
+    { ...engine, name: full, testMatch: inFull, grepInvert: [...skipped, /@core/, /@after-push/] }
+  ];
+}
 
 module.exports = defineConfig({
   testDir: 'e2e',
@@ -20,10 +32,10 @@ module.exports = defineConfig({
   expect: { timeout: 0 },
   reporter: [['list'], ['./e2e/proof-reporter.js']],
   projects: [
-    { name: 'quick', use: CHROME, testMatch: quickly, grep: /@core/, grepInvert: [...OTHER_SIZES, ...UNTOUCHED] },
-    { name: 'changed', use: CHROME, testMatch: inFull, grepInvert: [...OTHER_SIZES, /@core/, /@after-push/] },
+    ...play(changed, 'quick', 'changed', { use: CHROME }),
     { name: 'every-chrome', use: CHROME },
-    ...(isMac ? [SAFARI] : [])
+    ...(unseen.length ? play(unseen, 'safari-quick', 'safari-changed', SAFARI) : [{ name: 'safari-has-seen-it-all', testMatch: [] }]),
+    ...(isMac ? [{ ...SAFARI, name: 'every-safari' }] : [])
   ],
   webServer: {
     command: 'python3 -u -m http.server 0 --bind 127.0.0.1',

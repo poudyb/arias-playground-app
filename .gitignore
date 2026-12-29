@@ -1,4 +1,5 @@
 .DS_Store
 node_modules/
 e2e-proof/
+e2e-proof-safari/
 ipad-proof/

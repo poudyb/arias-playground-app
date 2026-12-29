@@ -1,8 +1,10 @@
 const { execFileSync } = require('node:child_process');
-const { readFileSync, readdirSync } = require('node:fs');
+const { mkdirSync, readFileSync, readdirSync, writeFileSync } = require('node:fs');
+const { homedir } = require('node:os');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
+const SEEN_BY_SAFARI = path.join(homedir(), '.local/state/abc-app/seen-by-safari');
 const MOST_PAGES_PLAYED_IN_FULL = 3;
 const NEVER_SERVED = /^(test|ipad|\.github)\/|^e2e\/.*\.spec\.js$|\.md$|^\.gitignore$/;
 const ALWAYS_PLAYED = ['every-page.spec.js', 'unit.spec.js'];
@@ -50,9 +52,26 @@ function git(...args) {
   return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
 }
 
-function filesNotPushed() {
-  const [pushed] = git('merge-base', 'HEAD', 'origin/master');
-  return git('diff', '--no-ext-diff', '--no-renames', '--name-only', pushed).concat(git('ls-files', '--others', '--exclude-standard'));
+function lastPushed() { return git('merge-base', 'HEAD', 'origin/master')[0]; }
+
+function changedIn(commits) { return git('diff', '--no-ext-diff', '--no-renames', '--name-only', commits); }
+
+function safariHasSeen(commit) {
+  const since = changedIn(commit);
+  if (since.length) return console.log('Not marked as seen by Safari, because these files changed since ' + commit + ':\n' + since.join('\n'));
+  mkdirSync(path.dirname(SEEN_BY_SAFARI), { recursive: true });
+  writeFileSync(SEEN_BY_SAFARI, commit + '\n');
 }
 
-module.exports = { PAGES, SPECS, whatToPlay, filesNotPushed };
+function filesSafariHasNotSeen() {
+  let seen = null;
+  try { seen = readFileSync(SEEN_BY_SAFARI, 'utf8').trim(); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const files = seen ? changedIn(seen + '...' + lastPushed()) : git('ls-files');
+  return files.filter(function (file) { return !file.endsWith('.md'); });
+}
+
+function filesNotPushed() {
+  return changedIn(lastPushed()).concat(git('ls-files', '--others', '--exclude-standard'));
+}
+
+module.exports = { PAGES, SPECS, whatToPlay, filesNotPushed, filesSafariHasNotSeen, safariHasSeen };
