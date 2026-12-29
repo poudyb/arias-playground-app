@@ -26,7 +26,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'whale', name: 'whale', act: 'swim', place: 'sea', faces: 1, sound: 'whale', size: 1.15, color: '#5c9ded',
-    line: 'M94 58 C94 36 72 27 52 31 C38 34 30 43 24 46 C21 37 14 31 5 29 C6 38 9 45 15 51 C8 55 4 61 3 68 C12 68 20 64 25 59 C33 77 53 82 72 78 C86 75 94 68 94 58 Z',
+    line: 'M94 58 C94 36 72 27 52 31 C38 34 30 43 24 46 C21 37 14 31 5 29 C5 38 7 45 12 50 C7 55 4 61 3 68 C12 68 20 64 25 59 C33 77 53 82 72 78 C86 75 94 68 94 58 Z',
     bones: [
       { kind: 'puff', at: [66, 29], on: ['spout'], swing: 0.25, hz: 0.9 },
       { at: [36, 52], dir: [-1, 0], reach: 26, swing: 22, hz: 0.8 }
@@ -80,7 +80,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'duck', name: 'duck', act: 'sail', place: 'water', faces: -1, sound: 'duck', color: '#ffd54f',
-    line: 'M30 33 C30 20 43 14 54 19 C64 24 64 36 59 45 C68 51 80 48 93 38 C97 56 88 76 67 81 C46 85 26 79 24 62 C23 54 27 48 33 44 L17 42 C15 37 20 33 30 33 Z',
+    line: 'M30 32 C30 20 43 14 54 19 C64 24 64 36 59 45 C68 51 80 48 93 38 C97 56 88 76 67 81 C46 85 26 79 24 62 C23 54 27 49 33 45 L17 42 C15 37 20 32 30 32 Z',
     bones: [
       { at: [48, 58], on: ['wing'], swing: 14, hz: 1.3 },
       { at: [46, 48], dir: [0, -1], reach: 26, swing: 9, hz: 0.7, box: [10, 0, 68, 48] }
@@ -109,7 +109,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'turtle', name: 'turtle', act: 'walk', place: 'meadow', faces: 1, sound: 'step', color: '#9ccc65',
-    line: 'M80 52 C84 42 97 43 97 55 C97 66 89 71 80 70 L79 84 L66 84 L64 72 L38 72 L36 84 L23 84 L22 72 C15 73 9 71 5 66 C10 66 14 65 17 62 C18 38 34 24 50 24 C66 24 78 36 80 52 Z',
+    line: 'M80 52 C84 42 97 43 97 55 C97 66 89 71 80 70 L79 84 L66 84 L64 72 L38 72 L36 84 L23 84 L22 72 C15 73 9 71 5 66 C10 66 14 64 17 60 C18 38 34 24 50 24 C66 24 78 36 80 52 Z',
     bones: [dotLeg(72, 71, 12, 8, 0), dotLeg(29, 71, 12, 8, Math.PI), { at: [80, 60], dir: [1, 0], reach: 12, swing: 11, hz: 0.6, box: [80, 38, 100, 72] }],
     eyes: [{ at: [90, 53], r: 3.8 }],
     details: [
@@ -134,7 +134,7 @@ const DOT_PICTURES = [
     ]
   },
   {
-    key: 'rabbit', name: 'rabbit', act: 'hop', place: 'meadow', faces: 1, sound: 'rabbit', color: '#e0c9b8',
+    key: 'rabbit', name: 'rabbit', act: 'hop', place: 'meadow', faces: 1, sound: 'boing', color: '#e0c9b8',
     line: 'M50 34 C52 20 56 3 65 4 C73 6 72 24 64 40 C73 46 75 57 68 65 C79 73 81 88 73 95 L27 95 C19 88 21 73 32 65 C25 57 27 46 36 40 C28 24 27 6 35 4 C44 3 48 20 50 34 Z',
     bones: [
       { at: [41, 38], dir: [0, -1], reach: 32, swing: 11, hz: 0.9, box: [20, 0, 49.5, 38] },
@@ -152,7 +152,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'bird', name: 'bird', act: 'fly', place: 'sky', faces: 1, sound: 'tweet', size: 1.1, color: '#29b6f6',
-    line: 'M96 41 L85 36 C82 24 67 20 59 29 C51 38 43 44 31 46 L7 38 L14 51 L5 61 L30 60 C40 74 61 76 73 63 C81 54 83 49 85 45 Z',
+    line: 'M97 41 L84 34 C81 23 67 20 59 29 C51 38 43 44 31 46 L7 38 L14 51 L5 61 L30 60 C40 74 61 76 73 63 C80 56 83 52 84 47 Z',
     bones: [
       { kind: 'flap', at: [50, 50], axis: [0, 1], on: ['wing'], fold: 1.5, hz: 1.05 },
       { at: [34, 53], dir: [-1, 0], reach: 26, swing: 12, hz: 1, box: [0, 20, 34, 80] }
@@ -160,14 +160,14 @@ const DOT_PICTURES = [
     eyes: [{ at: [74, 34], r: 4.2 }],
     parts: [{ d: 'M64 50 C56 26 40 10 22 8 C22 28 30 48 44 58 C52 60 60 57 64 50 Z', fill: '#0288d1', on: 'wing', front: true }],
     details: [
-      { d: 'M95.5 41 L85.5 36.5 C86 39 86 42 85.5 44.6 Z', fill: '#ffb300' },
+      { d: 'M96.5 41 L84.5 34.6 C85.4 38 85.4 43 84.5 46.4 Z', fill: '#ffb300' },
       { d: 'M42 64 C50 71 62 71 71 62 C62 64 52 62 42 64 Z', fill: '#e1f5fe' },
       { d: 'O78 43 2.8 2', fill: '#ff8a80' }
     ]
   },
   {
     key: 'rocket', name: 'rocket', act: 'launch', place: 'space', faces: 1, sound: 'whoosh', color: '#eceff1',
-    line: 'M50 4 C64 16 71 34 69 56 L86 74 L86 90 L66 80 L58 86 L42 86 L34 80 L14 90 L14 74 L31 56 C29 34 36 16 50 4 Z',
+    line: 'M50 4 C64 16 71 34 69 56 L86 74 L86 90 L68 79 L60 90 L40 90 L32 79 L14 90 L14 74 L31 56 C29 34 36 16 50 4 Z',
     eyes: [{ at: [45, 41], r: 3.6 }, { at: [55, 41], r: 3.6 }],
     details: [
       { d: 'M50 5 C56 10 61 16 64 24 C54 21 46 21 36 24 C39 16 44 10 50 5 Z', fill: '#ef5350' },
@@ -194,7 +194,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'elephant', name: 'elephant', act: 'walk', place: 'meadow', faces: 1, sound: 'toot', heavy: true, size: 1.15, color: '#90a4ae',
-    line: 'M50 27 C56 15 72 13 81 22 C89 30 89 42 89 52 C89 62 92 68 98 69 C99 76 92 80 86 77 C78 73 77 65 77 57 C75 59 73 60 71 61 L71 90 L58 90 L57 72 L38 72 L37 90 L24 90 L23 67 C15 63 11 57 11 48 C12 30 32 23 50 27 Z',
+    line: 'M50 27 C56 15 72 13 81 22 C89 30 89 42 89 52 C89 62 92 68 98 69 C99 76 92 80 86 77 C78 73 76 66 74 58 L71 90 L58 90 L57 72 L38 72 L37 90 L24 90 L23 67 C15 63 11 57 11 48 C12 30 32 23 50 27 Z',
     bones: [
       dotLeg(64.5, 70, 18, 8, 0), dotLeg(30.5, 70, 18, 8.4, Math.PI),
       { at: [83, 52], dir: [0.1, 1], reach: 24, swing: 22, hz: 0.7, box: [76.5, 50, 100, 82] },
@@ -237,15 +237,15 @@ const DOT_PICTURES = [
   },
   {
     key: 'boat', name: 'boat', act: 'sail', place: 'water', faces: 1, sound: 'toot', color: '#fff8e1',
-    line: 'M50 4 C68 18 80 38 84 58 L52 58 L52 65 L96 65 C93 80 84 91 71 91 L27 91 C15 89 7 79 5 65 L47 65 L47 58 L18 58 C30 45 42 26 50 4 Z',
+    line: 'M50 4 C68 18 80 38 83 62 L97 62 C94 80 84 91 71 91 L27 91 C15 89 7 79 3 62 L17 62 C30 46 42 26 50 4 Z',
     bones: [{ at: [50, 6], on: ['flag'], swing: 14, hz: 1.6 }],
     eyes: [{ at: [62, 75], r: 4 }, { at: [76, 75], r: 4 }],
     behind: [{ d: 'M49 6 L49 -8 L32 -2 L49 3 Z', fill: '#42a5f5', on: 'flag' }],
     details: [
-      { d: 'M52 9 C66 21 78 39 82 57 L52 57 Z', fill: '#ef5350' },
-      { d: 'M47 17 C40 34 30 48 21 57 L47 57 Z', fill: '#ffd54f' },
-      { d: 'M6 66 L95 66 C92 80 83 90 71 90 L27 90 C16 88 8 79 6 66 Z', fill: '#a1662f' },
-      { d: 'M7 69 L94 69', line: '#ffe0b2', w: 1.4 },
+      { d: 'M52 9 C66 21 78 39 81.6 61 L52 61 Z', fill: '#ef5350' },
+      { d: 'M47 17 C40 34 30 49 20 61 L47 61 Z', fill: '#ffd54f' },
+      { d: 'M4 62.6 L96 62.6 C93 80 83 90 71 90 L27 90 C16 88 8 79 4 62.6 Z', fill: '#a1662f' },
+      { d: 'M6 68 L94.4 68', line: '#ffe0b2', w: 1.4 },
       { d: 'M65 82 C68 85 71 85 74 82', line: D_INK, w: 1 },
       { d: 'O24 78 4 4 O40 78 4 4', fill: '#ffe082', line: D_INK, w: 0.8 }
     ]
@@ -274,10 +274,10 @@ const DOT_PICTURES = [
     ]
   },
   {
-    key: 'house', name: 'house', act: 'cozy', place: 'town', faces: 1, sound: 'pop', chimney: [33, 10], color: '#ffe0b2',
-    line: 'M50 10 L94 48 L82 48 L82 93 L18 93 L18 48 L6 48 L27 30 L27 12 L38 12 L38 20 Z',
+    key: 'house', name: 'house', act: 'cozy', place: 'town', faces: 1, sound: 'pop', chimney: [29, 7], color: '#ffe0b2',
+    line: 'M50 10 L94 48 L82 48 L82 93 L18 93 L18 48 L6 48 L22 34 L22 8 L36 8 L36 22 Z',
     details: [
-      { d: 'M50 11 L92.5 47.5 L7.5 47.5 L28 30 L28 13 L37 13 L37 22 Z', fill: '#d84315' },
+      { d: 'M50 11 L92.5 47.5 L7.5 47.5 L23 34.6 L23 9 L35 9 L35 23.6 Z', fill: '#d84315' },
       { d: 'M7 47.8 L93 47.8', line: D_INK, w: 1 },
       { d: 'M42 92 L42 72 C42 63 58 63 58 72 L58 92 Z', fill: '#8d5524', line: D_INK, w: 1 },
       { d: 'O54.5 80 1.4 1.4', fill: '#ffd54f' },
@@ -287,7 +287,7 @@ const DOT_PICTURES = [
   },
   {
     key: 'tree', name: 'Christmas tree', act: 'sparkle', place: 'snow', faces: 1, sound: 'twinkle', color: '#43a047',
-    line: 'M50 6 L70 32 L62 32 L81 58 L71 58 L92 85 L58 85 L58 96 L42 96 L42 85 L8 85 L29 58 L19 58 L38 32 L30 32 Z',
+    line: 'M50 6 L71 32 L61 32 L82 58 L70 58 L92 85 L58 85 L58 96 L42 96 L42 85 L8 85 L30 58 L18 58 L39 32 L29 32 Z',
     bones: [{ at: [50, 90], dir: [0, -1], reach: 84, swing: 7, hz: 0.45 }],
     eyes: [{ at: [42, 66], r: 4 }, { at: [58, 66], r: 4 }],
     details: [

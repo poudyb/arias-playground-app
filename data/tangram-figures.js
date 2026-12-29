@@ -263,7 +263,7 @@ const TANGRAM_FIGURES = [
     ]
   },
   {
-    key: 'rabbit', name: 'rabbit', act: 'hop', place: 'meadow', faces: -1, sound: 'rabbit',
+    key: 'rabbit', name: 'rabbit', act: 'hop', place: 'meadow', faces: -1, sound: 'boing',
     pieces: [['L', 0, 0, 0, 0, 0, '#d7bfae'], ['L', 4, 0, 2, 2, 0, '#d7bfae'], ['M', 3, 0, 3, 1, 0, '#d7bfae'], ['S', 4, 0, 3, 2, 0, '#ffffff'],
       ['Q', 0, 0, -0.5, -1, 0, '#d7bfae'], ['P', 0, 0, 1.5, -2, 1, '#d7bfae'], ['S', 6, 0, 0.5, 0, 0, '#d7bfae']],
     bones: [{ at: [0, -1], on: [5], swing: 9, hz: 0.9 }, { kind: 'puff', at: [2.7, 1.7], on: [3], swing: 0.1, hz: 1.6 }],

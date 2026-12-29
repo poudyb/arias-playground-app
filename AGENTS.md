@@ -31,7 +31,8 @@ touch first and what she will expect it to do, then play the whole round that wa
   forbids making the burp a desirable outcome in our Food game.
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
-  "Too many!" and "Hooray! You did it!" stay, because she loves them.
+  "Too many!" and "Hooray! You did it!" stay, because she loves them. A picture that
+  only shows what it is once she finishes it gets a whole sentence: "You made a rocket!"
 - Open on a goal she can see. Put Free Play last. Calculator and Spelling
   open on Free Play because the lit keys already guide her to a sum or a
   word. Light only keys that can get her there.

@@ -16,7 +16,11 @@
 // A `late` part isn't on the board: it grows in as the picture wakes.
 
 const ALIVE_MELT_SECONDS = 0.9;
-const ALIVE_ACT_SECONDS = 6.2;
+const ALIVE_ACT_SECONDS = {
+  swim: 4.6, fly: 4.9, flutter: 5.7, hop: 5, walk: 5, sail: 5.2, drive: 4.6, launch: 5.2, float: 5.7, dance: 6.2, cozy: 3.8, sparkle: 4
+};
+const ALIVE_TAP_SECONDS = 1.6;
+const ALIVE_NOISE_AT = { cat: 0.82, dog: 0.88, duck: 1.62 };
 const ALIVE_OPEN_SECONDS = 1;
 const ALIVE_INK = '#37474f';
 const ALIVE_EYE_INK = '#263238';
@@ -152,8 +156,12 @@ function bendPoint(p, on, bones, clock, strength) {
 // t is seconds since the act began; the answer is how far the picture is from
 // its resting place (px), its turn (radians), its squash, and how busy it is.
 
+function madeName(name) {
+  return (/^[aeiou]/i.test(name) ? 'an ' : 'a ') + name;
+}
+
 function lapAcross(t, seconds, c) {
-  const lap = c.w + c.size * 1.5;
+  const lap = c.w + c.size * 1.15;
   let along = lap * aliveEase(t / seconds);
   if (along > lap / 2) along -= lap;
   return along * c.faces;
@@ -191,7 +199,7 @@ const ALIVE_ACTS = {
     const u = t / each - n;
     const air = Math.max(0, Math.min(1, (u - 0.16) / 0.68));
     const hopping = n < 8;
-    if (hopping) c.once('hop' + n, u > 0.16, function() { c.sound('boing'); c.emit('puff', c.feet(), { n: 4 }); });
+    if (hopping) c.once('hop' + n, u > 0.16, function() { c.emit('puff', c.feet(), { n: 4 }); });
     const height = hopping ? Math.sin(air * Math.PI) : 0;
     const low = hopping ? Math.max(0, 1 - u / 0.16) + Math.max(0, (u - 0.84) / 0.16) : 0;
     return {
@@ -225,7 +233,6 @@ const ALIVE_ACTS = {
   },
   drive: function(t, c) {
     const going = Math.sin(Math.min(1, t / 5) * Math.PI);
-    c.once('horn', t > 0.1, function() { c.sound('horn'); });
     if (Math.random() < c.dt * 9 * going) c.emit('puff', c.tail(), { n: 1 });
     return {
       x: lapAcross(t, 5, c),
@@ -238,7 +245,6 @@ const ALIVE_ACTS = {
     const shake = t < 1.2 ? aliveEase(t / 0.8) : Math.max(0.25, 1 - (t - 1.2) * 0.7);
     const up = aliveEase((t - 1) / 4.4);
     c.scroll(up);
-    c.once('rumble', t > 0, function() { c.sound('rumble'); });
     if (t < 5.6 && Math.random() < c.dt * 60) c.emit(t < 2 ? 'puff' : 'flame', c.feet(), { n: 1, spread: t < 1.4 ? 3 : 1 });
     if (t < 5.6 && Math.random() < c.dt * 50) c.emit('flame', c.feet(), { n: 1 });
     return {
@@ -285,8 +291,7 @@ const ALIVE_ACTS = {
   },
   // A tree on a snowy night: it sways, and its lights come on one by one.
   sparkle: function(t, c) {
-    c.once('bells', t > 0.7, function() { c.sound('twinkle'); });
-    c.once('bells2', t > 2.6, function() { c.sound('twinkle'); });
+    c.once('bells', t > 2.6, function() { c.sound('twinkle'); });
     c.light(aliveEase((t - 0.5) / 2));
     if (Math.random() < c.dt * 6) c.emit('spark', c.anywhere(), { color: '#fff59d' });
     return { x: 0, y: 0, turn: Math.sin(t * 2.2) * 0.045, sy: 1 + Math.sin(t * 4.4) * 0.012, busy: 1 };
@@ -839,7 +844,7 @@ function createAliveSounds(audio) {
   };
 
   // A recording for the animals that have one (assets/animals/sounds).
-  function playClip(key, up) {
+  function playClip(key, up, from) {
     audio.whenRunning(function(ctx) {
       if (!clips[key]) {
         clips[key] = fetch('assets/animals/sounds/' + key + '.m4a')
@@ -854,17 +859,17 @@ function createAliveSounds(audio) {
           source.buffer = buffer;
           source.playbackRate.value = up;
           source.connect(line.out);
-          source.start(at);
+          source.start(at, from);
         });
       }).catch(function() { delete clips[key]; });
     });
   }
 
   // `up` lifts the pitch: 1.5 is a baby's voice.
-  return function play(key, up) {
+  return function play(key, up, from) {
     if (!key) return;
     if (!made[key]) {
-      playClip(key, up || 1);
+      playClip(key, up || 1, from || 0);
       return;
     }
     audio.playAlone(key, function(line, at) { made[key](line, at, up || 1); });
@@ -896,13 +901,16 @@ function createComeAlive(audio) {
       done: {},
       bits: [],
       now: null,
-      poked: 0,
+      tapped: -Infinity,
       trick: 0,
       blink: 1.6,
       blinked: 0,
       dots: Math.random() * 6
     };
-    sound('pop');
+  }
+
+  function makeNoise(key) {
+    sound(key, 1, ALIVE_NOISE_AT[key]);
   }
 
   function stop() {
@@ -967,11 +975,11 @@ function createComeAlive(audio) {
     const figure = show.figure;
     const rest = restingAt(w, h);
     const began = show.act < 0;
-    if (show.age > ALIVE_OPEN_SECONDS + 0.35) show.act = show.act < 0 ? 0 : show.act + dt;
+    if (show.age > ALIVE_OPEN_SECONDS + 0.2) show.act = show.act < 0 ? 0 : show.act + dt;
     let pose = { x: 0, y: 0, turn: 0, busy: 1 };
     if (!show.now) show.now = Object.assign({ turn: 0, sx: 1, sy: 1 }, rest);
     if (show.act >= 0) {
-      if (began) sound(figure.sound);
+      if (began) makeNoise(figure.act === 'launch' ? 'rumble' : figure.sound);
       const box = figure.box;
       const c = {
         w: w, h: h, dt: dt, size: rest.size, faces: figure.faces || 1, heavy: figure.heavy,
@@ -1187,12 +1195,12 @@ function createComeAlive(audio) {
     if (!show || !show.now || show.age < ALIVE_OPEN_SECONDS) return false;
     const n = show.now;
     const middle = ALIVE_PLACES[show.figure.place].feet ? n.y - n.size * 0.4 : n.y;
-    if (Math.hypot(x - n.x, y - middle) > n.size * 0.7) return false;
+    if (Math.hypot(x - n.x, y - middle) > n.size * 0.9) return false;
+    show.tapped = show.age;
     if (show.trick > 0) return true;
     show.trick = 1;
-    show.poked += 1;
     emit('love', [n.x, middle - n.size * 0.2], { n: 5 });
-    sound(show.figure.sound);
+    makeNoise(show.figure.sound);
     return true;
   }
 
@@ -1206,8 +1214,7 @@ function createComeAlive(audio) {
     isOn: function() { return !!show; },
     // Until its scene has opened all the way, the board still shows around it.
     isOpen: function() { return !!show && show.age > ALIVE_OPEN_SECONDS + 0.1; },
-    // Each tap keeps it on a little longer.
-    isOver: function() { return !!show && show.act > ALIVE_ACT_SECONDS + Math.min(4, show.poked) * 1.2 && show.trick === 0; }
+    isOver: function() { return !!show && show.act > ALIVE_ACT_SECONDS[show.figure.act] && show.age - show.tapped > ALIVE_TAP_SECONDS; }
   };
 }
 
@@ -1265,6 +1272,7 @@ if (typeof module !== 'undefined' && module.exports) {
     pathPoints,
     bendPoint,
     mixHexColors,
+    madeName,
     ALIVE_ACTS,
     ALIVE_PLACES,
     ALIVE_SCENES

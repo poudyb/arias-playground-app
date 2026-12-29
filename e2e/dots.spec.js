@@ -102,6 +102,29 @@ atEverySize(function (test) {
     await proof('closed');
   });
 
+  test('Numbers: the finished picture stays for as long as she taps it, then the next one comes', async ({ page, open, proof }) => {
+    await openDots(page, open, 'numbers', 1);
+    await page.clock.runFor(500);
+    await page.evaluate(function () {
+      const heart = DOT_PICTURES.find(function (p) { return p.key === 'heart'; });
+      window.nextPicture = function () { return { picture: heart, dots: dotsFor(1, 'numbers', heart), seen: [] }; };
+      dealPicture();
+      while (picture.at <= picture.dots.length) reachDot();
+      window.finished = picture;
+    });
+    await page.clock.runFor(4000);
+    const box = await page.locator('#puzzle-canvas').boundingBox();
+    const isStillThere = function () { return page.evaluate(function () { return picture === finished && alive.isOn(); }); };
+    for (let second = 0; second < 12; second++) {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.clock.runFor(1000);
+      expect(await isStillThere(), 'it left while she was tapping, after ' + second + ' s').toBe(true);
+      if (second === 6) await proof('tapped');
+    }
+    await page.clock.runFor(3000);
+    expect(await isStillThere(), 'it stayed after she stopped').toBe(false);
+  });
+
   test('Numbers: a wrong number is said to the end before the hint says which to find', async ({ page, open }) => {
     await standInVoice(page, 400);
     await openDots(page, open, 'numbers', 1);
@@ -114,6 +137,35 @@ atEverySize(function (test) {
     await page.clock.runFor(1600);
     expect((await page.evaluate(function () { return window.heard.finished; })).map(function (said) { return said.toLowerCase(); }))
       .toEqual(await page.evaluate(function () { return [spoken(5), 'Find ' + spoken(1) + '!'].map(function (line) { return line.toLowerCase(); }); }));
+  });
+
+  test('the page opens with every dot already in place, and the next picture deals its dots', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 1);
+    const isGrown = function () { return picture.age >= GROWN_SECONDS; };
+    expect(await page.evaluate(isGrown)).toBe(true);
+    await page.evaluate(function () { dealPicture(); });
+    expect(await page.evaluate(isGrown)).toBe(false);
+    const isAwake = await page.evaluate(function () {
+      stopDots();
+      picture = null;
+      dealPicture();
+      return stepBoard(0.001);
+    });
+    expect(isAwake, 'it fell asleep before the 1 lit up').toBe(true);
+  });
+
+  test('Numbers: the fifth and sixth pictures she gets right end on fifteen, and every one after counts through a blue fifteen', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 0);
+    const visit = await page.evaluate(function () {
+      return Array.from({ length: 12 }, function () {
+        dealPicture();
+        const last = picture.dots.length + 1;
+        ladders.numbers.recordRound('clean');
+        return { last: last, blue: last >= 15 && dotColor(14) === FIFTEEN_BLUE };
+      });
+    });
+    expect(visit.slice(4, 6)).toEqual([{ last: 15, blue: true }, { last: 15, blue: true }]);
+    expect(visit.slice(6).filter(function (round) { return round.last < 15 || !round.blue; })).toEqual([]);
   });
 
   test('Numbers: a thumb resting on the screen stops nothing', { tag: '@core' }, async ({ page, open }) => {

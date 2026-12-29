@@ -18,17 +18,17 @@ const SEASON = (function() {
   // whose game covers the screen has none, unless it hands over a box for one.
   // `horizon` is how far down the land starts.
   const PAGES = {
-    index: { panorama: true, horizon: 0.7, mood: 'dusk' },
-    clock: { panorama: true, horizon: 0.66, mood: 'night' },
-    memory: { panorama: true },
-    calculator: { panorama: true },
+    index: { horizon: 0.7, mood: 'dusk' },
+    clock: { horizon: 0.66, mood: 'night' },
+    memory: {},
+    calculator: {},
     alphabet: { behind: true, horizon: 0.36, floor: 0.6 },
     numbers: { behind: true, horizon: 0.36, floor: 0.6 },
     spelling: { behind: true, horizon: 0.42, floor: 0.66 },
     // Nothing may stand near her row of stones that she could take for part of it.
     walk: { inside: '.walk-stage', horizon: 0.62, bare: true, cabin: 0.4 },
     maze: {},
-    write: { panorama: true },
+    write: {},
     paint: {},
     tangram: {},
     dots: {},
@@ -56,7 +56,7 @@ const SEASON = (function() {
     return { on: false, passBy: nothing, wear: nothing, wearing: nothing, cheer: nothing, wearOn: function(img) { return img; } };
   }
 
-  const panorama = spot.panorama ? new Image() : null;
+  const panorama = seasonPainting;
   if (panorama) spot.behind = true;
 
   // ---- Small pictures other things use ------------------------------------------------
@@ -888,7 +888,6 @@ const SEASON = (function() {
         drawScenes();
         if (still) drawAir(0);
       };
-      panorama.src = 'assets/' + root.getAttribute('data-season') + '.webp';
     }
     ledgeBox = document.createElement('div');
     ledgeBox.className = 'season-ledges';

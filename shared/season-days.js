@@ -95,6 +95,8 @@ function seasonToShow(date, search, storage) {
   return SEASONS.some(function(season) { return season.key === wanted; }) ? wanted : seasonOn(date);
 }
 
+let seasonPainting = null;
+
 if (typeof document !== 'undefined') {
   const season = seasonToShow(new Date(), window.location.search, window.sessionStorage);
   if (season) {
@@ -102,6 +104,10 @@ if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-holiday', season);
     // The styles it goes by, which can be another season's.
     document.documentElement.setAttribute('data-season', found.wears || season);
+    if (document.documentElement.hasAttribute('data-painted')) {
+      seasonPainting = new Image();
+      seasonPainting.src = 'assets/' + (found.wears || season) + '.webp';
+    }
   }
 }
 

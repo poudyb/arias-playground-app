@@ -11,6 +11,8 @@ const NARRATES = [
   /\bStart at\b/, /\bwoke up\b/, /\bStill hungry\b/, /\bToo many\b/, /\bWalk and jump\b/, /\bEverybody is\b/
 ];
 
+const STAYS = [/That\\?'s you!/, /^'You made ' \+ madeName\(figure\.name\) \+ '!'/];
+
 function lineAt(source, from) {
   const end = source.indexOf('\n', from);
   return source.slice(from, end < 0 ? source.length : end);
@@ -21,9 +23,17 @@ test('the voice says what to do or names a thing, and never tells her what just 
     return fs.readdirSync(path.join(ROOT, folder)).filter(function (name) { return name.endsWith('.js'); }).flatMap(function (name) {
       const source = fs.readFileSync(path.join(ROOT, folder, name), 'utf8');
       return Array.from(source.matchAll(SPEAKS), function (match) { return lineAt(source, match.index + match[0].length); })
-        .filter(function (line) { return NARRATES.some(function (pattern) { return pattern.test(line); }); })
+        .filter(function (line) { return NARRATES.some(function (pattern) { return pattern.test(line); }) && !STAYS.some(function (pattern) { return pattern.test(line); }); })
         .map(function (line) { return folder + '/' + name + '  ' + line.trim().slice(0, 100); });
     });
   });
-  assert.deepStrictEqual(found.filter(function (line) { return !/That\\?'s you!/.test(line); }), []);
+  assert.deepStrictEqual(found, []);
+});
+
+test('a finished picture is named in a whole sentence, with the right a or an', () => {
+  ['scripts/dots-page.js', 'scripts/tangram-page.js'].forEach(function (name) {
+    assert.match(fs.readFileSync(path.join(ROOT, name), 'utf8'), /speakText\('You made ' \+ madeName\(figure\.name\) \+ '!'/, name);
+  });
+  const { madeName } = require('../shared/come-alive.js');
+  assert.deepStrictEqual(['rocket', 'elephant', 'octopus', 'Christmas tree'].map(madeName), ['a rocket', 'an elephant', 'an octopus', 'a Christmas tree']);
 });

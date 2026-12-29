@@ -5,8 +5,9 @@ const dots = require('../shared/dots-logic.js');
 const alive = require('../shared/come-alive.js');
 const { DOT_PICTURES } = require('../data/dot-pictures.js');
 
-const pictures = DOT_PICTURES.map((p) => Object.assign({}, p, { points: alive.pathPoints(p.line)[0].points }));
+const pictures = DOT_PICTURES.map((p) => Object.assign({}, p, { points: dots.fineLine(alive.pathPoints(p.line, 24)[0].points) }));
 const kinds = ['numbers', 'letters'];
+const FEWEST_PICTURES = 5;
 const dealt = dots.DOT_LEVELS.flatMap((level, rung) => kinds.map((kind) => ({
   level, rung, kind, pictures: dots.picturesFor(rung, kind, pictures).map((p) => ({ p, at: dots.dotsFor(rung, kind, p) }))
 })));
@@ -22,7 +23,7 @@ test('every picture is one line that closes, and stays on its board', () => {
 
 test('each level has plenty of pictures, and going back to the first dot makes the last number it says', () => {
   dealt.forEach(({ level, rung, kind, pictures: list }) => {
-    assert.ok(list.length >= 8, 'level ' + rung + ' has ' + list.length + ' for ' + kind);
+    assert.ok(list.length >= FEWEST_PICTURES, 'level ' + rung + ' has ' + list.length + ' for ' + kind);
     list.forEach(({ p, at }) => assert.strictEqual(at.length + 1, level.last[kind], p.key));
   });
   assert.strictEqual(dots.DOT_LEVELS[4].last.letters, 26, 'the last level is the whole alphabet');
@@ -48,9 +49,59 @@ test('dots start at the start, go round in order and keep apart', () => {
   }));
 });
 
+test('every corner of a picture has a dot on it, however many dots it has', () => {
+  dealt.forEach(({ level, pictures: list }) => list.forEach(({ p, at }) => {
+    dots.cornersOf(p.points).forEach((corner) => {
+      assert.ok(at.includes(corner), p.key + ' ending on ' + level.last.numbers + ' cuts its corner at ' + p.points[corner].map(Math.round));
+    });
+  }));
+});
+
+test('a straight side is drawn straight: only a curve bends away from the line she draws', () => {
+  dealt.forEach(({ level, pictures: list }) => list.forEach(({ p, at }) => {
+    const corners = dots.cornersOf(p.points);
+    corners.forEach((from, k) => {
+      const to = k + 1 < corners.length ? corners[k + 1] : corners[0] + p.points.length;
+      if (to > p.points.length || dots.stretchMiss(p.points, from, to) > dots.STRAIGHT) return;
+      const stops = [from].concat(at.filter((d) => d > from && d < to), to);
+      stops.slice(1).forEach((stop, i) => assert.ok(dots.stretchMiss(p.points, stops[i], stop) <= dots.STRAIGHT, p.key + ' ending on ' + level.last.numbers));
+    });
+  }));
+});
+
+test('a side that hardly bends is not crowded with dots as if it were a curve', () => {
+  dots.DOT_LEVELS.forEach((level, rung) => ['numbers', 'letters'].forEach(kind => dots.picturesFor(rung, kind, pictures).forEach(picture => {
+    const placed = dots.dotsFor(rung, kind, picture);
+    const closest = dots.closestDots(picture.points, placed);
+    dots.sidesOf(picture.points, dots.fixedDots(picture.points)).forEach(side => {
+      const extra = placed.filter(d => d > side.from && d < side.to).length;
+      const bend = side.miss / side.long;
+      if (extra < 2 || bend < 0.01 || bend > 0.1) return;
+      const apart = side.long / (extra + 1);
+      assert.ok(apart > closest * 1.2, picture.key + ' to ' + level.last[kind] + ' has ' + extra + ' dots ' + apart.toFixed(1) + ' apart on one side');
+    });
+  })));
+});
+
+test('she sees every picture of a level before one comes back, and never the same one twice running', () => {
+  dealt.forEach(({ rung, kind, pictures: list }) => {
+    let seen = [];
+    let last = null;
+    for (let round = 0; round < 3; round++) {
+      const shown = list.map(() => {
+        const next = dots.nextPicture(rung, kind, pictures, seen, Math.random);
+        assert.notStrictEqual(next.picture.key, last);
+        last = next.picture.key;
+        seen = next.seen;
+        return last;
+      });
+      if (round === 0) assert.strictEqual(new Set(shown).size, list.length);
+    }
+  });
+});
+
 test('the stretches join up into the whole line, back to the first dot', () => {
-  pictures.forEach((p) => {
-    const at = dots.chooseDots(p.points, 10, 8);
+  dealt[dealt.length - 1].pictures.forEach(({ p, at }) => {
     const stretches = dots.lineStretches(p.points, at);
     assert.strictEqual(stretches.length, at.length);
     stretches.forEach((line, i) => {

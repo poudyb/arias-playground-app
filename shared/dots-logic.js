@@ -1,19 +1,35 @@
 // Where the dots of a picture go.
 //
-// The picture is one closed line, given as points close together. Any number of
-// dots can be put on it: each new one goes where the straight lines between the
-// dots so far miss the picture by most, so a few dots already look like it and
-// more dots only make it finer.
+// The picture is one closed line, given as points close together. Every corner
+// gets a dot. The rest are shared out along the sides, and the straighter a side
+// is, the fewer it gets.
 
 const DOT_LEVELS = [
-  { about: 'pictures that end on 7 or G, the next dot always lit', last: { numbers: 7, letters: 7 }, glow: 0, gap: 18, miss: 15 },
-  { about: 'pictures that end on 10 or J, the next dot lit after a moment', last: { numbers: 10, letters: 10 }, glow: 2500, gap: 15.5, miss: 12 },
-  { about: 'pictures that end on 15 or O', last: { numbers: 15, letters: 15 }, glow: 6000, gap: 12, miss: 9 },
-  { about: 'pictures that end on 17 or S, no dot lit', last: { numbers: 17, letters: 19 }, glow: null, gap: 9, miss: 9 },
-  { about: 'pictures that end on 20 or Z, no dot lit', last: { numbers: 20, letters: 26 }, glow: null, gap: 7.5, miss: 8 }
+  { about: 'pictures that end on 7 or G, the next dot always lit', last: { numbers: 7, letters: 7 }, glow: 0, gap: 12, miss: 22 },
+  { about: 'pictures that end on 10 or J, the next dot lit after a moment', last: { numbers: 10, letters: 10 }, glow: 2500, gap: 12, miss: 13 },
+  { about: 'pictures that end on 15 or O', last: { numbers: 15, letters: 15 }, glow: 6000, gap: 11.5, miss: 8.5 },
+  { about: 'pictures that end on 17 or S, no dot lit', last: { numbers: 17, letters: 19 }, glow: null, gap: 9, miss: 8.5 },
+  { about: 'pictures that end on 20 or Z, no dot lit', last: { numbers: 20, letters: 26 }, glow: null, gap: 7.5, miss: 8.5 }
 ];
 const FIFTEEN_RUNG = 2;
-const WIDEST_GAP = 24;
+const SHARPEST_BEND = Math.PI / 6;
+const STRAIGHT = 1;
+const STRAIGHT_SHARE = 0.4;
+const FULL_BEND = 0.21;
+const TIP_REACH = 4;
+const FINEST_STEP = 0.5;
+const LEANS = [0, -0.35, 0.35];
+const TIGHTEST_TIP = Math.PI / 3.6;
+
+function fineLine(line) {
+  const out = [];
+  line.forEach(function(p, i) {
+    const q = line[(i + 1) % line.length];
+    const steps = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / FINEST_STEP);
+    for (let k = 0; k < steps; k++) out.push([p[0] + (q[0] - p[0]) * k / steps, p[1] + (q[1] - p[1]) * k / steps]);
+  });
+  return out;
+}
 
 function lineLengths(points) {
   const at = [0];
@@ -32,47 +48,125 @@ function distanceToChord(p, a, b) {
   return Math.hypot(a[0] + (b[0] - a[0]) * t - p[0], a[1] + (b[1] - a[1]) * t - p[1]);
 }
 
-function chooseDots(points, count, gap) {
+function turnAt(points, lengths, i, reach) {
   const n = points.length;
-  const lengths = lineLengths(points);
-  let far = 0;
-  points.forEach(function(p, i) {
-    if (Math.hypot(p[0] - points[0][0], p[1] - points[0][1]) > Math.hypot(points[far][0] - points[0][0], points[far][1] - points[0][1])) far = i;
-  });
-  const dots = [0, far];
-  const isRoomy = function(i) {
-    return dots.every(function(d) { return Math.hypot(points[d][0] - points[i][0], points[d][1] - points[i][1]) >= gap; });
+  const around = lengths[n];
+  const heading = function(way) {
+    let k = 1;
+    while (k < n - 1) {
+      const gone = ((lengths[(i + way * k + n) % n] - lengths[i]) * way + around) % around;
+      if (gone >= reach) break;
+      k++;
+    }
+    const q = points[(i + way * k + n) % n];
+    return Math.atan2((q[1] - points[i][1]) * way, (q[0] - points[i][0]) * way);
   };
-  while (dots.length < count) {
-    dots.sort(function(a, b) { return a - b; });
+  const turn = Math.abs(heading(1) - heading(-1));
+  return Math.min(turn, Math.PI * 2 - turn);
+}
+
+function cornersOf(points) {
+  const lengths = lineLengths(points);
+  const around = lengths[points.length];
+  const corners = [];
+  const tips = [];
+  points.forEach(function(p, i) {
+    if (lengths[i + 1] - lengths[i] < 1e-6) return;
+    if (turnAt(points, lengths, i, 1e-6) > SHARPEST_BEND) corners.push(i);
+    const turn = turnAt(points, lengths, i, TIP_REACH);
+    if (turn > TIGHTEST_TIP) tips.push({ i: i, turn: turn });
+  });
+  tips.sort(function(a, b) { return b.turn - a.turn; }).forEach(function(tip) {
+    const isNew = corners.every(function(c) {
+      const apart = Math.abs(lengths[c] - lengths[tip.i]);
+      return Math.min(apart, around - apart) > TIP_REACH * 2;
+    });
+    if (isNew) corners.push(tip.i);
+  });
+  return corners.sort(function(a, b) { return a - b; });
+}
+
+function spreadAlong(lengths, side, many, lean) {
+  const out = [];
+  let i = side.from;
+  for (let k = 1; k <= many; k++) {
+    const at = lengths[side.from] + side.long * (k + lean) / (many + 1);
+    while (lengths[i + 1] - at < at - lengths[i]) i++;
+    out.push(i);
+  }
+  return out;
+}
+
+function fixedDots(points) {
+  const corners = cornersOf(points);
+  return corners[0] === 0 ? corners : [0].concat(corners);
+}
+
+function sidesOf(points, corners) {
+  const lengths = lineLengths(points);
+  return corners.map(function(from, k) {
+    const to = k + 1 < corners.length ? corners[k + 1] : points.length;
+    const long = lengths[to] - lengths[from];
+    const miss = stretchMiss(points, from, to);
+    return { from: from, to: to, long: long, dots: [], miss: miss, share: STRAIGHT_SHARE + (1 - STRAIGHT_SHARE) * Math.min(1, miss / long / FULL_BEND) };
+  });
+}
+
+function roomOf(points, corners, dots) {
+  const tightest = sidesOf(points, corners).reduce(function(least, side) {
+    const extra = dots.filter(function(d) { return d > side.from && d < side.to; }).length;
+    return extra ? Math.min(least, side.long / (extra + 1) * side.share) : least;
+  }, Infinity);
+  const closest = closestDots(points, dots);
+  return closest + Math.min(closest, tightest);
+}
+
+function chooseDots(points, corners, count, gap) {
+  const lengths = lineLengths(points);
+  if (corners.length > count || closestDots(points, corners) < gap) return null;
+  const missOf = function(side, dots) {
+    const stops = [side.from].concat(dots, side.to);
+    return Math.max.apply(null, dots.concat(side.to).map(function(to, k) { return stretchMiss(points, stops[k], to); }));
+  };
+  const sides = sidesOf(points, corners);
+  const allBut = function(side) {
+    return sides.reduce(function(all, other) { return other === side ? all : all.concat(other.dots); }, corners.slice());
+  };
+  let left = count - corners.length;
+  while (left > 0) {
     let best = null;
-    dots.forEach(function(from, k) {
-      const to = k + 1 < dots.length ? dots[k + 1] : n;
-      for (let i = from + 1; i < to; i++) {
-        if (!isRoomy(i)) continue;
-        const miss = distanceToChord(points[i], points[from], points[to % n]);
-        // On a straight stretch nothing is missed, so the longest gap is split.
-        const middle = Math.min(lengths[i] - lengths[from], lengths[to] - lengths[i]);
-        const score = miss * 4 + middle * 0.12;
-        if (!best || score > best.score) best = { i: i, score: score };
+    sides.forEach(function(side) {
+      for (let more = 1; more <= Math.min(2, left); more++) {
+        const apart = side.long / (side.dots.length + more + 1);
+        const need = apart * side.share;
+        if (apart < gap || best && need <= best.need) continue;
+        const dots = LEANS.map(function(lean) { return spreadAlong(lengths, side, side.dots.length + more, lean); }).find(function(some) {
+          return missOf(side, some) <= Math.max(STRAIGHT, side.miss) && closestDots(points, allBut(side).concat(some)) >= gap;
+        });
+        if (dots) best = { side: side, dots: dots, need: need, miss: missOf(side, dots), more: more };
       }
     });
-    if (!best) break;
-    dots.push(best.i);
+    if (!best) return null;
+    best.side.dots = best.dots;
+    best.side.miss = best.miss;
+    left -= best.more;
   }
-  return dots.sort(function(a, b) { return a - b; });
+  return allBut(null).sort(function(a, b) { return a - b; });
 }
 
 // How far the dots' straight lines are from the picture at their worst.
-function worstMiss(points, dots) {
+function stretchMiss(points, from, to) {
   let worst = 0;
-  dots.forEach(function(from, k) {
-    const to = k + 1 < dots.length ? dots[k + 1] : points.length;
-    for (let i = from + 1; i < to; i++) {
-      worst = Math.max(worst, distanceToChord(points[i], points[from], points[to % points.length]));
-    }
-  });
+  for (let i = from + 1; i < to; i++) {
+    worst = Math.max(worst, distanceToChord(points[i], points[from], points[to % points.length]));
+  }
   return worst;
+}
+
+function worstMiss(points, dots) {
+  return Math.max.apply(null, dots.map(function(from, k) {
+    return stretchMiss(points, from, k + 1 < dots.length ? dots[k + 1] : points.length);
+  }));
 }
 
 // The line from each dot to the next, as points: it is drawn straight, then
@@ -89,15 +183,38 @@ function lineStretches(points, dots) {
 function dotsFor(rung, kind, picture) {
   const level = DOT_LEVELS[rung];
   const count = level.last[kind] - 1;
-  for (let gap = WIDEST_GAP; gap >= level.gap; gap -= 0.5) {
-    const dots = chooseDots(picture.points, count, gap);
-    if (dots.length === count && worstMiss(picture.points, dots) <= level.miss) return dots;
+  const corners = fixedDots(picture.points);
+  const widest = Math.min(closestDots(picture.points, corners), lineLengths(picture.points)[picture.points.length] / count);
+  let best = null;
+  for (let k = Math.max(0, Math.floor((widest - level.gap) * 2)); k >= 0; k--) {
+    const dots = chooseDots(picture.points, corners, count, level.gap + k / 2);
+    if (!dots || worstMiss(picture.points, dots) > level.miss) continue;
+    const room = roomOf(picture.points, corners, dots);
+    if (!best || room > best.room) best = { dots: dots, room: room };
   }
-  return null;
+  return best && best.dots;
 }
 
 function picturesFor(rung, kind, pictures) {
   return pictures.filter(function(picture) { return dotsFor(rung, kind, picture) != null; });
+}
+
+function shuffled(list, random) {
+  const left = list.slice();
+  return list.map(function() { return left.splice(Math.floor(random() * left.length), 1)[0]; });
+}
+
+function nextPicture(rung, kind, pictures, seen, random) {
+  const last = seen[seen.length - 1];
+  const fresh = pictures.filter(function(p) { return seen.indexOf(p.key) < 0; });
+  const others = pictures.filter(function(p) { return p.key !== last; });
+  for (const [round, before] of [[fresh, seen], [others, []]]) {
+    for (const picture of shuffled(round, random)) {
+      const dots = dotsFor(rung, kind, picture);
+      if (dots) return { picture: picture, dots: dots, seen: before.concat(picture.key) };
+    }
+  }
+  return null;
 }
 
 function closestDots(points, dots) {
@@ -138,12 +255,19 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     DOT_LEVELS,
     FIFTEEN_RUNG,
+    STRAIGHT,
+    fineLine,
+    cornersOf,
+    fixedDots,
+    sidesOf,
+    stretchMiss,
     chooseDots,
     dotsFor,
     closestDots,
     worstMiss,
     lineStretches,
     picturesFor,
+    nextPicture,
     dotFigure,
     dotLabel,
     dotsRoundOutcome

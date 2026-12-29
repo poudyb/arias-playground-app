@@ -546,7 +546,7 @@ function dealPuzzle() {
   const serial = roundSerial;
   introTimer = window.setTimeout(function() {
     introTimer = null;
-    if (serial === roundSerial && !session.isSessionEnded()) speakText('Make a ' + figure.name + '!', { rate: 0.9 });
+    if (serial === roundSerial && !session.isSessionEnded()) speakText('Make ' + madeName(figure.name) + '!', { rate: 0.9 });
   }, 650);
   hint.reset();
   board.wake();
@@ -656,7 +656,7 @@ function finishPuzzle() {
     if (serial !== roundSerial || session.isSessionEnded()) return;
     audio.playFanfare();
     celebrate();
-    speakText(figure.name, { rate: 0.9 });
+    speakText('You made ' + madeName(figure.name) + '!', { rate: 0.9 });
     nameEl.textContent = figure.name;
     nameEl.classList.add('is-shown');
     alive.start(wakingFigure(figure), { x: view.x, y: view.y, scale: view.u });

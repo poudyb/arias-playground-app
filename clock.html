@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-painted>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="styles/shared.css">
 <link rel="stylesheet" href="styles/clock.css">
 <link rel="stylesheet" href="styles/season.css">
+<link rel="expect" href="#page-ready" blocking="render">
 <script src="shared/season-days.js"></script>
 </head>
 <body>
@@ -59,5 +60,6 @@
 <script src="shared/page-boot.js"></script>
 <script src="shared/clock-logic.js"></script>
 <script src="scripts/clock-page.js"></script>
+<span id="page-ready" hidden></span>
 </body>
 </html>

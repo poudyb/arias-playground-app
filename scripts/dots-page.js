@@ -9,11 +9,11 @@ const TAP_REACH = 1.3;
 const SMALLEST_REACH_PX = 40;
 const TAP_SLACK_PX = 10;
 const BOARD_EDGE_PX = 14;
+const GROWN_SECONDS = 2.2;
 const CURTAIN_SECONDS = 0.7;
 const CLOSED_SECONDS = 0.45;
 const TURN_SECONDS = 0.5;
 const FLOOD_SECONDS = 0.95;
-const FLOOD_REST_SECONDS = 0.25;
 
 const FIFTEEN_BLUE = '#1e88e5';
 const LINE_COLORS = ['#ef5350', '#ff9800', '#ffca28', '#66bb6a', '#26c6da', '#42a5f5', '#7e57c2', '#ec407a'];
@@ -31,7 +31,7 @@ let introTimer = null;
 const letterFont = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
 const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 
-DOT_PICTURES.forEach(function(p) { p.points = pathPoints(p.line)[0].points; });
+DOT_PICTURES.forEach(function(p) { p.points = fineLine(pathPoints(p.line, 24)[0].points); });
 
 const ladders = {
   numbers: createLadderProgression({ storageKey: 'ariaDotsNumbersLadder', rungs: DOT_LEVELS.length, promoteAfter: 2, demoteAfter: 2 }),
@@ -363,7 +363,7 @@ function stepBoard(dt) {
   picture.age += dt;
   picture.clock += dt;
   picture.waited += dt;
-  if (picture.age < 2.2) busy = true;
+  if (picture.age < GROWN_SECONDS) busy = true;
   picture.lines.forEach(function(line) {
     line.age += dt;
     if (line.age < 1) busy = true;
@@ -377,7 +377,7 @@ function stepBoard(dt) {
     dot.pop = Math.max(0, dot.pop - dt * 1.9);
     dot.shake = Math.max(0, dot.shake - dt * 2.2);
     dot.turn = Math.max(0, dot.turn - dt / TURN_SECONDS);
-    if (dot.pop > 0 || dot.shake > 0 || dot.turn > 0 || dot.glow > 0.01) busy = true;
+    if (dot.pop > 0 || dot.shake > 0 || dot.turn > 0 || dot.glow > 0.01 || want) busy = true;
   });
   // Until the next dot lights up there is something still to wait for.
   if (picture.stage === 'draw' && level.glow != null && !lit) busy = true;
@@ -396,7 +396,7 @@ function stepBoard(dt) {
     picture.stage = 'flood';
     picture.clock = 0;
     alive.sound('splash');
-  } else if (picture.stage === 'flood' && picture.clock > FLOOD_SECONDS + FLOOD_REST_SECONDS) {
+  } else if (picture.stage === 'flood' && picture.clock > FLOOD_SECONDS) {
     wakePicture();
   }
   return busy;
@@ -409,22 +409,16 @@ function dealPicture() {
   const rung = ladders[mode].getRung();
   const level = DOT_LEVELS[rung];
   const shown = BLUE_FIFTEEN.on ? FIFTEEN_RUNG : rung;
-  const choices = picturesFor(shown, mode, DOT_PICTURES);
-  let fresh = choices.filter(function(p) { return seen[mode].indexOf(p.key) < 0; });
-  if (!fresh.length) {
-    const last = seen[mode][seen[mode].length - 1];
-    seen[mode] = [];
-    fresh = choices.filter(function(p) { return p.key !== last; });
-  }
-  const chosen = fresh[Math.floor(Math.random() * fresh.length)];
-  seen[mode].push(chosen.key);
+  const next = nextPicture(shown, mode, DOT_PICTURES, seen[mode], Math.random);
+  const chosen = next.picture;
+  const dots = next.dots;
+  seen[mode] = next.seen;
   const figure = BLUE_FIFTEEN.on ? Object.assign({}, chosen, { color: BLUE_FIFTEEN.blues[roundSerial % 4] }) : chosen;
-  const dots = dotsFor(shown, mode, chosen);
   picture = {
     figure: figure, level: level, points: figure.points, dots: dots,
     stretches: lineStretches(figure.points, dots).map(measureStretch),
     marks: dots.map(function() { return { glow: 0, pop: 0, shake: 0, turn: 0 }; }),
-    lines: [], at: 0, stage: 'draw', age: 0, clock: 0, waited: 0,
+    lines: [], at: 0, stage: 'draw', age: picture ? 0 : GROWN_SECONDS, clock: 0, waited: 0,
     misses: 0, hinted: false, nudged: false, box: null, r: 10
   };
   finger = null;
@@ -502,7 +496,7 @@ function wakePicture() {
   picture.stage = 'wake';
   audio.playFanfare();
   celebrate();
-  speakText(figure.name, { rate: 0.9 });
+  speakText('You made ' + madeName(figure.name) + '!', { rate: 0.9 });
   nameEl.textContent = figure.name;
   nameEl.classList.add('is-shown');
   alive.start(dotFigure(figure, picture.box), { x: view.x, y: view.y, scale: view.u });
