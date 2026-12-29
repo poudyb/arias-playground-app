@@ -11,3 +11,7 @@ test('no check waits in real time, which a slow machine can outlast', function (
   });
   assert.deepStrictEqual(waiting, [], 'move the page with page.clock.runFor(ms), or wait for the thing itself');
 });
+
+test('a check has one time limit, its own, so a machine that stalls for a moment does not fail it', function () {
+  assert.strictEqual(require('../playwright.config.js').expect.timeout, 0);
+});

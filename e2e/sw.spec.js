@@ -1,13 +1,12 @@
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
-const { test: base, expect: baseExpect } = require('@playwright/test');
+const { test: base, expect } = require('@playwright/test');
 
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
 const GAMES = Array.from(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<a class="game-tile[^>]* href="([^"]+)"/g), function (link) { return link[1]; });
 const GAMES_IN_A_CHECK = 4;
-const expect = baseExpect.configure({ timeout: 0 });
 
 const test = base.extend({
   site: async ({ page }, use) => {

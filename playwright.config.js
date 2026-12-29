@@ -17,6 +17,7 @@ module.exports = defineConfig({
   workers: 4,
   retries: 1,
   failOnFlakyTests: true,
+  expect: { timeout: 0 },
   reporter: [['list'], ['./e2e/proof-reporter.js']],
   projects: [
     { name: 'quick', use: CHROME, testMatch: quickly, grep: /@core/, grepInvert: [...OTHER_SIZES, ...UNTOUCHED] },
