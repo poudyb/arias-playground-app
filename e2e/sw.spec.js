@@ -19,7 +19,7 @@ const test = base.extend({
       const name = new URL(request.url, 'http://site').pathname.slice(1) || 'index.html';
       const file = path.join(ROOT, name);
       if (site.isDown) {
-        const looksForANewVersion = request.method === 'HEAD' && name === 'index.html';
+        const looksForANewVersion = name === 'sw.js' || request.method === 'HEAD' && name === 'index.html';
         if (!looksForANewVersion) site.askedWhileDown.push(name);
         return request.socket.destroy();
       }
