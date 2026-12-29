@@ -123,13 +123,15 @@ it needs Xcode and isn't part of `npm run check`. It keeps one simulated iPad
 between runs, starts it only when no other simulator is running, and shuts it
 down when it finishes.
 
-For the Dec 28 incentive-design exploration, Tyler wants ideas
-and experiments, not immediate changes to the live game. Aria is enjoying it
-now. Keep the experiments off `master` (a separate worktree or non-live branch
-is fine), test and show what the exploration taught us, and wait for Tyler's
-decision before merging or deploying those changes. This is an exception to
-the normal publishing rule below, including its immediate-play exception.
-It is not a hold on unrelated work that Tyler has already authorized.
+For the Dec 28 incentive-design exploration, Aria is enjoying
+the live game. Explore against current `master`; do not create a divergent
+branch or accumulate unmerged gameplay changes. If a prototype is needed to
+answer a question, use a disposable local copy of current master, not a
+maintained branch. Report results to Tyler as soon as they emerge, with the
+evidence and what is still uncertain; do not wait for a batch or a finished
+implementation. Get Tyler's decision before shipping any experimental gameplay
+change. This overrides the normal immediate-publishing rule below only for
+this exploration, not unrelated work Tyler has already authorized.
 
 Other finished work goes straight to `master`. One person works on this, so
 a pull request has nobody to review it. Don't open a feature branch or
