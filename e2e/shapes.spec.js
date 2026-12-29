@@ -350,7 +350,9 @@ atEverySize(function (test) {
         const act = await page.evaluate(function (key) { return huntThing(key).act; }, thing);
         await expect(page.locator('.hunt-thing--acting[data-thing="' + thing + '"][data-act="' + act + '"]')).toHaveCount(1);
         expect(await page.evaluate(function () { return acted; }), 'a found thing wakes up with its own sound').toEqual([await page.evaluate(function (act) { return HUNT_ACTS[act].sound; }, act)]);
-        await page.waitForTimeout(300);
+        await page.locator('.hunt-thing--acting').evaluate(function (el) {
+          el.getAnimations({ subtree: true }).forEach(function (motion) { motion.currentTime = Math.max(motion.currentTime, 300); });
+        });
         await proof('hunt-found-acting');
         await page.clock.runFor(1800);
       } else {

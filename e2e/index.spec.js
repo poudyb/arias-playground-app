@@ -27,10 +27,10 @@ atEverySize(function (test) {
     };
     const tapAt = function (at) { return hasTouch ? page.touchscreen.tap(at[0], at[1]) : page.mouse.click(at[0], at[1]); };
     const pester = async function (at) {
-      for (let i = 0; i < 5; i++) {
-        await tapAt(at);
-        await page.waitForTimeout(90);
-      }
+      const before = asked.length;
+      await tapAt(at);
+      await expect.poll(function () { return asked.length; }).toBe(before + 1);
+      for (let i = 0; i < 4; i++) await tapAt(at);
     };
 
     const letters = await middle(page.locator('a[href="alphabet.html"]'));
