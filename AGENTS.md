@@ -19,9 +19,11 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Easy to play comes before nice to look at. Plain numbers in big circles
   held her longer than a prettier game did. Whatever looks touchable answers a touch at once,
   its label included, and nothing else looks touchable. She never waits through a show.
-- Find out what she enjoys and clear the way to it. In Food that is a grown-up giving an
-  animal too much and saying "All done!": it burps, and the extras fly back out. That is
-  never a mistake, even though it's the wrong answer.
+- Make the intended success at least as satisfying as the unintended outcome. Watch
+  what Aria actually repeats: if a penalty is more fun than success, it rewards the
+  wrong behavior. A burp meant as the consequence of overfeeding can be
+  this failure; that is not a request to make burping a reward in our game. If making
+  an animal burp is deliberately the goal of a mode, judge that mode on its own goal.
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
   "Too many!" and "Hooray! You did it!" stay, because she loves them.
@@ -37,6 +39,12 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Fifteen is her favorite number. When you design a count that would
   stop just short of 15, give her enough to count to 15 and show 15
   in blue. In Connect the Dots that means giving her a fifteenth dot.
+
+When Aria prefers one game to another despite its flaws, that is evidence of
+something important that the other lacks. Observe where she engages,
+hesitates, repeats, and leaves in both games; explain and test why before deciding
+what to change. Tyler's examples are evidence of design principles, not a feature
+checklist. Improve the experience itself rather than copying lines or looks.
 
 Keep feedback warm. A correct answer uses sound and confetti. A wrong answer to
 a question (picking a picture, a word, a clock) gets the big red X and the
