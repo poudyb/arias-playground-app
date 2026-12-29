@@ -1,7 +1,8 @@
 const VERSION = 'playroom-';
 const COMPLETE = new URL('complete', self.registration.scope).href;
 const HOME = new URL('index.html', self.registration.scope).href;
-const LINKS = { 'text/html': /(?:src|href)="([^"]+)"/g, 'text/css': /url\(["']?([^"')]+)/g };
+const PICTURES_AND_SOUNDS = new URL('assets/files.json', self.registration.scope).href;
+const LINKS = { 'text/html': /(?:src|href)="([^"]+)"/g, 'text/css': /url\(["']?([^"')]+)/g, 'application/json': /"([^"]+)"/g };
 
 const versionOf = new Map();
 let newest = null;
@@ -48,14 +49,7 @@ async function answer(event) {
   const version = await versionFor(event);
   if (!version) return fetch(event.request);
   const files = await caches.open(version);
-  const address = addressOf(event.request.url);
-  const saved = await files.match(address);
-  if (saved) return saved;
-  const fresh = await fetch(event.request);
-  if (fresh.status !== 200) return fresh;
-  const file = alwaysAsked(fresh);
-  event.waitUntil(files.put(address, file.clone()));
-  return file;
+  return await files.match(addressOf(event.request.url)) || fetch(event.request);
 }
 
 async function latestPublish() {
@@ -70,24 +64,21 @@ function linksIn(text, type, from) {
     .map(addressOf);
 }
 
-async function download(version, extras) {
+async function download(version) {
   const files = await caches.open(version);
   const asked = new Set();
-  async function save(address, isExtra) {
+  async function save(address) {
     if (asked.has(address)) return;
     asked.add(address);
     const file = await fetch(address, { cache: 'no-cache' });
-    if (!file.ok) {
-      if (isExtra) return;
-      throw new Error(address + ' answered ' + file.status);
-    }
+    if (!file.ok) throw new Error(address + ' answered ' + file.status);
     const type = file.headers.get('content-type').split(';')[0];
     const text = type in LINKS ? await file.clone().text() : '';
     await files.put(address, alwaysAsked(file));
-    if (text) await Promise.all(linksIn(text, type, address).map((link) => save(link, false)));
+    if (text) await Promise.all(linksIn(text, type, address).map(save));
   }
-  await save(HOME, false);
-  await Promise.all(extras.map((address) => save(address, true)));
+  await save(HOME);
+  await save(PICTURES_AND_SOUNDS);
 }
 
 async function update() {
@@ -95,9 +86,8 @@ async function update() {
   const complete = await completeVersions();
   if (!version || complete.includes(version)) return;
   const current = complete.at(-1);
-  const extras = current ? (await (await caches.open(current)).keys()).map((file) => file.url).filter((url) => url !== COMPLETE) : [];
   try {
-    await download(version, extras);
+    await download(version);
     if (await latestPublish() !== version) throw new Error('Published again during the download');
   } catch (error) {
     await caches.delete(version);
