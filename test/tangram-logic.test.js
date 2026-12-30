@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const tan = require('../shared/tangram-logic.js');
 const alive = require('../shared/come-alive.js');
+const { ALIVE_TRICKS } = require('../shared/alive-tricks.js');
 const { TANGRAM_FIGURES } = require('../data/tangram-figures.js');
 
 const byKey = {};
@@ -186,5 +187,12 @@ test('every picture can come alive: its act, its scene, its drawing and its join
       }));
     });
     figure.pieces.forEach((row) => assert.match(row[6], /^#[0-9a-f]{6}$/));
+  });
+});
+
+test('every finished picture has its own trick for her tap', () => {
+  TANGRAM_FIGURES.forEach((figure) => {
+    const trick = ALIVE_TRICKS[figure.key];
+    assert.ok(trick && trick.seconds > 0 && typeof trick.pose === 'function', figure.key);
   });
 });

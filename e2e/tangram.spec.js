@@ -174,4 +174,27 @@ atEverySize(function (test) {
     await proof('wrong-way-round');
     await playUntil(page, async function () { return pieces.some(function (p) { return p.seat; }); }, 30000);
   });
+
+  test('she knocks the finished picture down, and her next tap puts it back together', async ({ page, open, proof }) => {
+    await openPuzzle(page, open, 1);
+    const count = await page.evaluate(function () { return pieces.length; });
+    for (let i = 0; i < count; i++) {
+      if (!await page.evaluate(function (i) { return !!pieces[i].seat; }, i)) await dropThenTurn(page, i);
+    }
+    await page.clock.runFor(2800);
+    const box = await page.locator('#puzzle-canvas').boundingBox();
+    const tapPicture = function () { return page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+    await tapPicture();
+    await page.clock.runFor(1200);
+    expect(await page.evaluate(function () { return alive.isApart(); }), 'the pieces fell').toBe(true);
+    await proof('knocked-down');
+    await tapPicture();
+    await page.clock.runFor(1500);
+    expect(await page.evaluate(function () { return alive.isApart(); }), 'the pieces are back').toBe(false);
+    const seen = await page.evaluate(function () { return alive.box(); });
+    expect(seen.left, 'its left side is on the screen').toBeGreaterThan(-20);
+    expect(seen.right, 'its right side is on the screen').toBeLessThan(box.width + 20);
+    await proof('put-back');
+    await playUntil(page, function () { return !alive.isOn() && !puzzle.done; }, 14000);
+  });
 });

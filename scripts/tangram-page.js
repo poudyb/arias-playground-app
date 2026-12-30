@@ -684,7 +684,7 @@ function wakingFigure(figure) {
     return { points: shape, fill: mine.color, coat: figure.pieces[i][6], on: i };
   });
   const details = (figure.details || []).map(function(part) { return Object.assign({ detail: true }, part); });
-  return Object.assign({}, figure, { box: puzzle.box, parts: parts.concat(details) });
+  return Object.assign({}, figure, { blocks: true, box: puzzle.box, parts: parts.concat(details) });
 }
 
 function endShow() {

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const dots = require('../shared/dots-logic.js');
 const alive = require('../shared/come-alive.js');
+const { ALIVE_TRICKS } = require('../shared/alive-tricks.js');
 const { DOT_PICTURES } = require('../data/dot-pictures.js');
 
 const pictures = DOT_PICTURES.map((p) => Object.assign({}, p, { points: dots.fineLine(alive.pathPoints(p.line, 24)[0].points) }));
@@ -136,5 +137,12 @@ test('every picture can come alive: its act, its scene, its drawing and its join
         assert.ok(Number.isFinite(bent[0]) && Number.isFinite(bent[1]), p.key + ' ' + part.d);
       }));
     });
+  });
+});
+
+test('every finished picture has its own trick for her tap', () => {
+  pictures.forEach((p) => {
+    const trick = ALIVE_TRICKS[p.key];
+    assert.ok(trick && trick.seconds > 0 && typeof trick.pose === 'function', p.key);
   });
 });

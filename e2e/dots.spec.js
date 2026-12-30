@@ -204,4 +204,32 @@ atEverySize(function (test) {
     });
     expect(new Set(names).size).toBe(names.length);
   });
+
+  test('a picture she taps on its way off the edge comes back in to do its trick', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 1);
+    await page.clock.runFor(500);
+    const unseen = await page.evaluate(function () {
+      board.stop();
+      const w = canvasEl.clientWidth;
+      const h = canvasEl.clientHeight;
+      const lost = [];
+      DOT_PICTURES.forEach(function (dealt) {
+        const figure = dotFigure(dealt, { x: 0, y: 0, w: 100, h: 100 });
+        for (let lap = 1.8; lap < 7; lap += 0.4) {
+          alive.start(figure, { x: w * 0.3, y: h * 0.2, scale: Math.min(w, h) / 200 });
+          const play = function (seconds) { for (let i = 0; i < seconds * 30; i++) alive.step(1 / 30, w, h); };
+          play(lap);
+          const seen = alive.box();
+          const x = Math.max(4, Math.min(w - 4, (seen.left + seen.right) / 2));
+          if (!alive.poke(x, h * 0.55) && !alive.poke(x, h * 0.75)) continue;
+          play(ALIVE_TRICKS[figure.key].seconds * 0.94);
+          const middle = (alive.box().left + alive.box().right) / 2;
+          if (middle < w * 0.12 || middle > w * 0.88) lost.push(figure.key + ' at ' + lap.toFixed(1) + ': ' + Math.round(middle));
+        }
+      });
+      alive.stop();
+      return lost;
+    });
+    expect(unseen).toEqual([]);
+  });
 });
