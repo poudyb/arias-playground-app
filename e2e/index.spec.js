@@ -120,6 +120,21 @@ atEverySize(function (test) {
     await expect(add).toBeHidden();
   });
 
+  for (const fromHomeScreen of [true, false]) {
+    test(fromHomeScreen ? 'opened from the home screen, it asks the iPad to keep her levels and the saved copy' : 'opened in Safari, it asks the iPad to keep nothing', async ({ page }) => {
+      await page.addInitScript(function (standalone) {
+        window.asked = 0;
+        Object.defineProperty(navigator, 'standalone', { value: standalone });
+        StorageManager.prototype.persist = function () {
+          window.asked += 1;
+          return Promise.resolve(true);
+        };
+      }, fromHomeScreen);
+      await page.goto('/index.html');
+      expect(await page.evaluate(function () { return window.asked; })).toBe(fromHomeScreen ? 1 : 0);
+    });
+  }
+
   test('the snow waits while the home page scrolls in a window too small for it', async ({ page, proof }) => {
     await page.setViewportSize({ width: 260, height: 300 });
     await page.goto('/index.html?season=christmas');

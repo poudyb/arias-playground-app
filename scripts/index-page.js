@@ -200,6 +200,8 @@ restorePlayLimitUiFromStorage();
 watchPlayDeadline();
 greetBlueFifteen();
 
+if (navigator.standalone && navigator.storage) navigator.storage.persist();
+
 if (location.protocol === 'https:' && navigator.serviceWorker) {
   window.addEventListener('load', function() { navigator.serviceWorker.register('sw.js'); });
 }
