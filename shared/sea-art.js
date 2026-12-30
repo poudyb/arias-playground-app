@@ -15,8 +15,20 @@ const FISH_SHAPES = {
 };
 const FISH_STEPS = 20;
 
+const bodyCurves = new Map(Object.values(FISH_SHAPES).map(function(shape) { return [shape, new Map()]; }));
+
+function bodyCurve(shape, s) {
+  const known = bodyCurves.get(shape);
+  let half = known.get(s);
+  if (half === undefined) {
+    half = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(Math.max(0, s) * 0.95, shape.at))), shape.full);
+    known.set(s, half);
+  }
+  return half;
+}
+
 function bodyHalf(shape, side, s) {
-  return (side < 0 ? shape.up : shape.down) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(Math.max(0, s) * 0.95, shape.at))), shape.full);
+  return (side < 0 ? shape.up : shape.down) * bodyCurve(shape, s);
 }
 
 function shade(color, by) {
@@ -62,24 +74,21 @@ function drawFish(ctx, look, pose) {
     ctx.stroke();
   }
 
-  function traceBody() {
-    // Points bunch up at the nose, where the outline turns quickest.
-    ctx.beginPath();
-    for (let i = 0; i <= FISH_STEPS; i++) {
-      const p = at(Math.pow(i / FISH_STEPS, 1.7), -1);
-      ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]);
-    }
-    for (let i = FISH_STEPS; i > 0; i--) {
-      const p = at(Math.pow(i / FISH_STEPS, 1.7), 1);
-      ctx.lineTo(p[0], p[1]);
-    }
-    ctx.closePath();
+  const body = new Path2D();
+  // Points bunch up at the nose, where the outline turns quickest.
+  for (let i = 0; i <= FISH_STEPS; i++) {
+    const p = at(Math.pow(i / FISH_STEPS, 1.7), -1);
+    body[i ? 'lineTo' : 'moveTo'](p[0], p[1]);
   }
-  traceBody();
+  for (let i = FISH_STEPS; i > 0; i--) {
+    const p = at(Math.pow(i / FISH_STEPS, 1.7), 1);
+    body.lineTo(p[0], p[1]);
+  }
+  body.closePath();
   ctx.fillStyle = fill;
-  ctx.fill();
+  ctx.fill(body);
   ctx.save();
-  ctx.clip();
+  ctx.clip(body);
   // A paler belly and a shine along its back.
   ctx.fillStyle = shade(fill, 0.42);
   ctx.beginPath();
@@ -100,10 +109,9 @@ function drawFish(ctx, look, pose) {
   }
   ctx.stroke();
   ctx.restore();
-  traceBody();
   ctx.strokeStyle = SEA_INK;
   ctx.lineWidth = ink;
-  ctx.stroke();
+  ctx.stroke(body);
 
   drawFishFace(ctx, shape, at, pose, ink);
   if (pose.hat) {
