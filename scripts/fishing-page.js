@@ -578,7 +578,7 @@ function stepShow(dt) {
     const serial = roundSerial;
     nextTimer = window.setTimeout(function() {
       nextTimer = null;
-      if (serial === roundSerial && !session.isSessionEnded()) nextWish();
+      if (serial === roundSerial && !session.endsHere()) nextWish();
     }, 500);
   }
 }

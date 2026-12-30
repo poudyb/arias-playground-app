@@ -349,7 +349,9 @@ function finishHuntRound() {
     huntRound.woke.forEach(function(key, i) {
       huntLater(i * HUNT_PARTY_STEP_MS, function() { actHuntThing(key, false); });
     });
-    huntLater(HUNT_NEXT_ROUND_MS, dealHunt);
+    huntLater(HUNT_NEXT_ROUND_MS, function() {
+      if (!session.endsHere()) dealHunt();
+    });
   });
 }
 

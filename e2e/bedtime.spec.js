@@ -32,7 +32,7 @@ atEverySize(function (test) {
   test.beforeEach(async ({ page }) => {
     await drawLess(page);
     await standInVoice(page, 500);
-    await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 0 })));
+    await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 1 })));
   });
 
   test('time running out lets her finish her round, then the friends yawn, get tucked in and fall asleep', async ({ page, openFromHome, press, proof }) => {
@@ -63,10 +63,15 @@ atEverySize(function (test) {
 
     await page.clock.runFor(20000);
     await expect(page.locator('#session-end-overlay')).toBeHidden();
-    await matchAPair(page, press);
-    await page.clock.runFor(1000);
-    await expect(page.locator('#session-end-overlay')).toBeHidden();
-    await playUntil(page, function () { return document.querySelector('#session-end-overlay').classList.contains('is-tucking-in'); }, 1600);
+    let pairs = await page.locator('.memory-card:not(.is-matched)').count() / 2;
+    expect(pairs, 'there is more than one pair left to find').toBeGreaterThan(1);
+    for (; pairs > 0; pairs--) {
+      await page.clock.runFor(30000);
+      await expect(page.locator('#session-end-overlay'), 'she finishes her board').toBeHidden();
+      await matchAPair(page, press);
+      await page.clock.runFor(2500);
+    }
+    await playUntil(page, function () { return document.querySelector('#session-end-overlay').classList.contains('is-tucking-in'); }, 4000);
     await expect(page.locator('#session-end-overlay')).toBeVisible();
     await page.clock.runFor(1800);
     await expect(page.locator('.bedtime')).toHaveCSS('opacity', '1');
@@ -96,15 +101,17 @@ atEverySize(function (test) {
     await proof('asleep-after-reload');
   });
 
-  test('a last round without a right answer still ends a minute after time is up, and a one-minute limit gets no heads-up', { tag: '@core' }, async ({ page, openFromHome }) => {
+  test('a last round she walks away from ends a minute after her last touch, and a one-minute limit gets no heads-up', { tag: '@core' }, async ({ page, openFromHome, press }) => {
     await playFor(page, openFromHome, 1);
     await page.clock.runFor(30000);
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
     await page.clock.runFor(31000);
     await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await page.clock.runFor(50000);
+    await press(page.locator('.memory-card').first());
     await page.clock.runFor(58000);
     await expect(page.locator('#session-end-overlay')).toBeHidden();
-    await page.clock.runFor(2000);
+    await page.clock.runFor(3000);
     await expect(page.locator('#session-end-overlay')).toBeVisible();
     expect(await said(page)).not.toContain(HEADS_UP);
   });

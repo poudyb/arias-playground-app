@@ -498,7 +498,7 @@ function celebrateBoard(dealNext) {
 
   memoryTimer = window.setTimeout(function() {
     memoryTimer = null;
-    if (!session.isSessionEnded()) dealNext();
+    if (!session.endsHere()) dealNext();
   }, 2400);
 }
 

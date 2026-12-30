@@ -375,7 +375,6 @@ function spawnConfetti(options = {}) {
   const palette = season ? season.confetti : colors;
   // Whatever a right answer is in a game, this is what it always brings.
   if (typeof BLUE_FIFTEEN !== 'undefined') BLUE_FIFTEEN.goodOne();
-  window.dispatchEvent(new Event('rightanswer'));
 
   for (let i = 0; i < count; i++) {
     const el = document.createElement('div');

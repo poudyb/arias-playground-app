@@ -514,6 +514,7 @@ function celebrate() {
 }
 
 function endShow() {
+  if (session.endsHere()) return;
   curtain = 1;
   dealPicture();
 }

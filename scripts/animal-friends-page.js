@@ -976,6 +976,10 @@ function newRound() {
   nextFriend(mode === 'babies' ? 0.8 : 0.2);
 }
 
+function nextRound() {
+  if (!session.endsHere()) newRound();
+}
+
 function nextFriend(wait) {
   round.at += 1;
   if (round.at >= round.queue.length) {
@@ -1455,7 +1459,7 @@ function finishRound() {
       nightWanted = 0;
       sound('rooster');
     });
-    after(6.8, newRound);
+    after(6.8, nextRound);
     return;
   }
   if (mode === 'food') {
@@ -1468,7 +1472,7 @@ function finishRound() {
       after(at, function() { everyone.forEach(function(a) { throwBits('heart', a.x, a.y - a.size * 95, 2, a.size * 50); }); });
     });
   }
-  after(5.2, newRound);
+  after(5.2, nextRound);
 }
 
 // ---- Her finger ------------------------------------------------------------------------------------------

@@ -1115,7 +1115,7 @@ function finishWish() {
   }, 1500);
   nextTimer = window.setTimeout(function() {
     nextTimer = null;
-    if (serial === roundSerial && !session.isSessionEnded()) dealWish();
+    if (serial === roundSerial && !session.endsHere()) dealWish();
   }, NEXT_WISH_MS);
 }
 

@@ -393,7 +393,9 @@ function createCollectionActivity(options) {
       showCelebrationEmojis();
       BLUE_FIFTEEN.met(getTargetKey(item));
       audio.playChime();
-      setTimeout(startQuizRound, 2000);
+      setTimeout(function() {
+        if (mode === 'quiz' && !session.endsHere()) startQuizRound();
+      }, 2000);
     } else {
       quizRoundMissed = true;
       session.mutateStats(function(stats) {
@@ -618,7 +620,9 @@ function createCollectionActivity(options) {
       audio.playChime();
       chaseDifficulty = Math.min(chaseDifficulty + 1, chaseDifficultyMax);
       if (modeSessionKey) saveRoundState(modeSessionKey + ':chase', { difficulty: chaseDifficulty, targetKey: null });
-      setTimeout(startChaseRound, 2000);
+      setTimeout(function() {
+        if (mode === 'chase' && !session.endsHere()) startChaseRound();
+      }, 2000);
     } else {
       session.mutateStats(function(stats) {
         pushUniqueStruggle(stats.chaseStruggled, targetKey);

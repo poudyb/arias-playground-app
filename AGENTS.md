@@ -41,6 +41,9 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Leave her something to solve and time to solve it. If the pieces start
   in the shape she's making, all she has to do is slide them over.
 - Show her the other pictures before repeating one.
+- Time running out never takes away what she's on. Where a game would deal its next
+  board, it asks `session.endsHere()` first. A mode with nothing to finish says
+  `data-endless` on its button, and gets one more minute.
 - Every page fits the screen, either way up, without scrolling or zooming.
 - Fifteen is her favorite number. When you design a count that would
   stop just short of 15, give her enough to count to 15 and show 15

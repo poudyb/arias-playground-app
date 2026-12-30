@@ -340,6 +340,7 @@ function revealFreeplayWord(word) {
   // Spell It). Free Play isn't a question — it just shows the word it built
   // and says it.
   resetTimer = window.setTimeout(function() {
+    if (session.endsHere()) return;
     // The picture fades and shrinks away first, then the letters glide back up.
     spellPicture.classList.add('is-leaving');
     resetTimer = window.setTimeout(function() {
@@ -475,7 +476,9 @@ function onChoice(word, btn, target) {
       stats.quizCorrect += 1;
       stats.usedQuiz = true;
     });
-    resetTimer = window.setTimeout(startQuizRound, 2000);
+    resetTimer = window.setTimeout(function() {
+      if (!session.endsHere()) startQuizRound();
+    }, 2000);
   } else {
     btn.classList.add('wrong');
     window.setTimeout(function() { btn.classList.remove('wrong'); }, 500);
@@ -607,7 +610,9 @@ function onWordChoice(word, btn, target) {
       stats.readCorrect += 1;
       stats.usedRead = true;
     });
-    resetTimer = window.setTimeout(startReadRound, 2000);
+    resetTimer = window.setTimeout(function() {
+      if (!session.endsHere()) startReadRound();
+    }, 2000);
   } else {
     btn.classList.add('wrong');
     window.setTimeout(function() { btn.classList.remove('wrong'); }, 500);
@@ -688,7 +693,9 @@ function completeSpell(target) {
     audio.playChime();
     speakText(target.toLowerCase(), { rate: 0.85, queue: true });
     spawnConfetti();
-    resetTimer = window.setTimeout(startSpellRound, 2200);
+    resetTimer = window.setTimeout(function() {
+      if (!session.endsHere()) startSpellRound();
+    }, 2200);
   }, 950);
 }
 

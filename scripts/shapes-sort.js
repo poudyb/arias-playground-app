@@ -753,7 +753,9 @@ function stepSortAlive(dt) {
       alive.gone = true;
       audio.playClunk();
       sortWiggle = 0.6;
-      sortLater(SORT_DEAL_AFTER_CLOSE_MS, dealSort);
+      sortLater(SORT_DEAL_AFTER_CLOSE_MS, function() {
+        if (!session.endsHere()) dealSort();
+      });
     }
   } else {
     alive.lid = Math.min(1, alive.lid + dt / SORT_LID_OPEN_SECONDS);

@@ -898,7 +898,7 @@ function stepSheet(dt) {
   if (sheet.word && sheet.word.hers && Math.random() < dt * 5) {
     sparkle(paper.x + Math.random() * paper.w, paper.y + paper.h * (0.2 + Math.random() * 0.6), 1, 40, { heart: true });
   }
-  if (sheet.clock > PARTY_SECONDS[sheet.kind] && !flip) {
+  if (sheet.clock > PARTY_SECONDS[sheet.kind] && !flip && !session.endsHere()) {
     turnPage();
     if (sheet.kind === 'letter') dealLetter();
     else dealWord();

@@ -303,7 +303,7 @@ function finishWalkBoard() {
   const serial = boardSerial;
   nextTimer = window.setTimeout(function() {
     nextTimer = null;
-    if (serial === boardSerial && !session.isSessionEnded()) dealWalkBoard(false);
+    if (serial === boardSerial && !session.endsHere()) dealWalkBoard(false);
   }, 2600);
 }
 

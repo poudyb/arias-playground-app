@@ -688,6 +688,7 @@ function wakingFigure(figure) {
 }
 
 function endShow() {
+  if (session.endsHere()) return;
   curtain = 1;
   nameEl.classList.remove('is-shown');
   dealPuzzle();

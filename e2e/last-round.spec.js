@@ -1,0 +1,127 @@
+const { atEverySize, drawLess, playUntil, standInVoice, expect } = require('./play');
+
+const FINISHES = [
+  ['alphabet.html', 'quiz', function () { finish.rightTile(); }],
+  ['numbers.html', 'quiz', function () { finish.rightTile(); }],
+  ['colors.html', 'quiz', function () { finish.rightTile(); }],
+  ['animals.html', 'quiz', function () { finish.rightTile(); }],
+  ['shapes.html', 'quiz', function () { finish.rightTile(); }],
+  ['alphabet.html', 'chase', function () { finish.chaseEach(); }],
+  ['numbers.html', 'chase', function () { finish.chaseEach(); }],
+  ['colors.html', 'chase', function () { finish.chaseEach(); }],
+  ['animals.html', 'chase', function () { finish.chaseEach(); }],
+  ['shapes.html', 'chase', function () { finish.chaseEach(); }],
+  ['shapes.html', 'sort', function () { sortBlocks.forEach(function (block) { seatSortBlock(block, block.hole); }); sortStage.wake(); }],
+  ['shapes.html', 'hunt', function () { finishHuntRound(); }],
+  ['same-as.html', null, function () { CHOICES[correctChoiceIdx].btn.click(); }],
+  ['clock.html', 'quiz', function () { document.querySelector('.clock-option[data-correct="1"]').click(); }],
+  ['clock.html', 'next', function () { document.querySelector('.clock-option[data-correct="1"]').click(); }],
+  ['clock.html', 'match', function () { finish.copyTheClock(); }],
+  ['spelling.html', 'quiz', function () { document.querySelector('.choice[data-word="' + WORDS[quizTargetIndex] + '"]').click(); }],
+  ['spelling.html', 'read', function () { document.querySelector('.choice[data-word="' + WORDS[readTargetIndex] + '"]').click(); }],
+  ['spelling.html', 'spell', function () { WORDS[spellTargetIndex].split('').forEach(pressLetter); }],
+  ['spelling.html', 'freeplay', function () { WORDS[0].split('').forEach(pressLetter); }],
+  ['calculator.html', 'freeplay', function () { finish.sum(3); }],
+  ['calculator.html', 'quiz', function () { finish.sum(Number(document.querySelector('.make-goal__num').textContent)); }],
+  ['memory.html', null, function () { completeMemoryLevel(); }],
+  ['animal-friends.html', 'food', function () { finishRound(); }],
+  ['animal-friends.html', 'homes', function () { finishRound(); }],
+  ['animal-friends.html', 'babies', function () { finishRound(); }],
+  ['dots.html', 'numbers', function () { finishLine(); board.wake(); }],
+  ['dots.html', 'letters', function () { finishLine(); board.wake(); }],
+  ['tangram.html', null, function () { finishPuzzle(); }],
+  ['write.html', 'letters', function () { startParty(); board.wake(); }],
+  ['write.html', 'words', function () { startParty(); board.wake(); }],
+  ['paint.html', 'make', function () { finishWish(); }],
+  ['fishing.html', 'catch', function () { finish.catchThem(); }],
+  ['maze.html', null, function () { finishMazeBoard(); }],
+  ['walk.html', 'walk', function () { finishWalkBoard(); }]
+];
+
+const CHEER_MS = 1500;
+const LONGEST_PARTY_MS = 30000;
+
+function inBed() { return document.body.classList.contains('session-ended'); }
+
+async function openWithAMinuteLeft(page, open, press, game, mode) {
+  await drawLess(page);
+  await standInVoice(page, 300);
+  await page.addInitScript(function () {
+    window.finish = {
+      rightTile: function () {
+        const key = Object.keys(sessionStorage).find(function (key) { return key.endsWith(':quiz'); });
+        document.querySelectorAll('#touch-grid, .color-grid, .animal-grid, .shape-grid')[0].children[JSON.parse(sessionStorage.getItem(key)).targetIndex].click();
+      },
+      chaseEach: function () {
+        const arena = document.getElementById('chase-arena');
+        const one = Array.from(arena.querySelectorAll('[class*="chase-"]')).filter(function (el) { return el.parentElement === arena; });
+        const tapNext = function () {
+          if (!one.length || document.querySelector('.confetti')) return;
+          const box = one.shift().getBoundingClientRect();
+          arena.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 }));
+          setTimeout(tapNext, 3000);
+        };
+        tapNext();
+      },
+      copyTheClock: function () {
+        const now = new Date();
+        const wanted = targetSegmentsForTime(get12Hour(now), now.getMinutes());
+        const hits = Array.from(document.querySelectorAll('.clock-face--manual .seg-hit'));
+        const digits = Array.from(new Set(hits.map(function (hit) { return hit.closest('svg'); })));
+        hits.filter(function (hit) {
+          const name = hit.getAttribute('data-seg');
+          const digit = hit.closest('svg');
+          return digit.querySelector('.seg[data-seg="' + name + '"]').classList.contains('on') !== Array.from(wanted[CLOCK_SLOTS[digits.indexOf(digit)]]).includes(name);
+        }).forEach(function (hit) { hit.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+      },
+      sum: function (total) {
+        ['1', '+', String(total - 1), '='].forEach(function (key) { document.querySelector('[data-key="' + key + '"]').click(); });
+      },
+      catchThem: function () {
+        while (!wish.done) caughtRight(swimmers.find(function (s) { return s.look && matchesWish(s.look, wish) && !wish.got.includes(s.look); }));
+        catchShow = { s: swimmers[0], age: 0, x0: hook.x, y0: sea.top, a0: 0, said: true, hurry: false, flip: 0, away: false, awayAge: 0, open: false };
+        board.wake();
+      }
+    };
+  });
+  await page.evaluate(function (endsAt) {
+    localStorage.setItem('ariaPortalPlayTimer', JSON.stringify({ endsAt: endsAt, limitMinutes: 2 }));
+  }, await page.evaluate(function () { return Date.now() + 60000; }));
+  await open(game);
+  const button = page.locator('.mode-btn:not(.active)[data-mode="' + mode + '"]');
+  if (await button.count()) await press(button);
+}
+
+atEverySize(function (test) {
+  FINISHES.forEach(function ([game, mode, finishIt]) {
+    test('she finishes what she is on, cheers and all, before the friends go to bed, ' + game + ' ' + (mode || ''), { tag: '@after-push' }, async ({ page, open, press }) => {
+      await openWithAMinuteLeft(page, open, press, game, mode);
+      const picker = page.locator('.who-card').first();
+      if (await picker.isVisible()) await press(picker);
+      await page.clock.runFor(61000);
+      await expect(page.locator('#play-timer')).toHaveText('Last round');
+      for (let i = 0; i < 3; i++) {
+        await page.locator('#play-timer').dispatchEvent('pointerdown');
+        await page.clock.runFor(40000);
+      }
+      expect(await page.evaluate(inBed), 'two minutes on, she is still playing').toBe(false);
+      await page.locator('#play-timer').dispatchEvent('pointerdown');
+      await page.evaluate(finishIt);
+      await page.clock.runFor(CHEER_MS);
+      expect(await page.evaluate(inBed), 'the cheer is not cut short').toBe(false);
+      await playUntil(page, inBed, LONGEST_PARTY_MS);
+    });
+  });
+
+  test('in free play, where there is nothing to finish, a last round is a minute long', { tag: '@after-push' }, async ({ page, open, press }) => {
+    await openWithAMinuteLeft(page, open, press, 'fishing.html', 'freeplay');
+    await page.clock.runFor(61000);
+    for (const ms of [30000, 25000]) {
+      await page.clock.runFor(ms);
+      expect(await page.evaluate(inBed)).toBe(false);
+      await page.locator('#play-timer').dispatchEvent('pointerdown');
+    }
+    await page.clock.runFor(6000);
+    expect(await page.evaluate(inBed)).toBe(true);
+  });
+});

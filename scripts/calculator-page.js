@@ -899,7 +899,9 @@ function enterFreeplay() {
     function goOnWhenSeenAndHeard() {
       if (answer !== shown || !shown.landed || !shown.said) return;
       clearTimeout(shown.timer);
-      shown.timer = window.setTimeout(function() { calc.setLocked(false); }, ANSWER_REST_MS);
+      shown.timer = window.setTimeout(function() {
+        if (!session.endsHere()) calc.setLocked(false);
+      }, ANSWER_REST_MS);
     }
     board.resolve(function() {
       shown.timer = window.setTimeout(function() {
@@ -1098,7 +1100,7 @@ function enterQuiz() {
     showCelebrationEmojis();
     audio.playChime();
     later(function() {
-      if (!session.isSessionEnded()) newRound();
+      if (!session.endsHere()) newRound();
     }, 2600);
   }
 

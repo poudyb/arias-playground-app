@@ -324,7 +324,7 @@ function finishMazeBoard() {
   const serial = boardSerial;
   nextTimer = window.setTimeout(function() {
     nextTimer = null;
-    if (serial === boardSerial && !session.isSessionEnded()) dealMazeBoard(false);
+    if (serial === boardSerial && !session.endsHere()) dealMazeBoard(false);
   }, 2600);
 }
 

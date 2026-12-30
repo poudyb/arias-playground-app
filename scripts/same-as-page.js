@@ -230,7 +230,7 @@ function onChoiceTap(idx) {
     audio.playChime();
     delayedNextTimer = window.setTimeout(function() {
       delayedNextTimer = null;
-      if (!session.isSessionEnded()) startRound();
+      if (!session.endsHere()) startRound();
     }, 1900);
     return;
   }

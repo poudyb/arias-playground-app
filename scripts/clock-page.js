@@ -86,6 +86,7 @@ const nextLadder = createLadderProgression({
 // minute's board. Without it a match landing a moment before the minute turns
 // would lose its glow mid-chime.
 const MATCH_REFILL_DELAY_MS = 1200;
+const MATCH_CHEER_MS = 2000;
 
 // On the nudging rungs the marks aren't permanent: they swell up for about a
 // second, then fade back out, and come round again while she's still stuck.
@@ -537,6 +538,7 @@ function enterMatch() {
   let boardNudged = false;
   let nudgeShowing = false;
   let nudgeHideTimer = null;
+  let endTimer = null;
   // Digits that have had their star on this board. Once each: otherwise
   // breaking a finished digit and mending it would earn the star again, and
   // that becomes a game of its own.
@@ -699,6 +701,7 @@ function enterMatch() {
           });
           showCelebrationEmojis();
           CLOCK_SLOTS.filter(function(pos) { return targets[pos].size; }).forEach(starDigit);
+          endTimer = window.setTimeout(session.endsHere, MATCH_CHEER_MS);
         }
         // A board solved without a single tap going the wrong way, and without
         // the marks ever having to flash, is the evidence she's ready for one
@@ -908,7 +911,7 @@ function enterMatch() {
     const minute = now.getMinutes();
     if (lastMinute != null && minute !== lastMinute && boardDone) refillPending = true;
     lastMinute = minute;
-    if (refillPending && now.getTime() - boardDoneAt >= MATCH_REFILL_DELAY_MS) carryBoard();
+    if (refillPending && now.getTime() - boardDoneAt >= MATCH_REFILL_DELAY_MS && !session.endsHere()) carryBoard();
 
     evaluateMatch();
   });
@@ -918,6 +921,7 @@ function enterMatch() {
       stopTickLoop();
       cancelSpeech();
       marksNudge.stop();
+      clearTimeout(endTimer);
       clearTimeout(nudgeHideTimer);
       nudgeHideTimer = null;
     }
@@ -1070,7 +1074,7 @@ function enterQuiz() {
       celebrateRightClock(btn);
       delayedNextTimer = window.setTimeout(function() {
         delayedNextTimer = null;
-        if (!session.isSessionEnded()) newRound();
+        if (!session.endsHere()) newRound();
       }, 1900);
       return;
     }
@@ -1189,7 +1193,7 @@ function enterNext() {
       celebrateRightClock(btn);
       delayedNextTimer = window.setTimeout(function() {
         delayedNextTimer = null;
-        if (!session.isSessionEnded()) newRound();
+        if (!session.endsHere()) newRound();
       }, 2200);
       return;
     }
