@@ -98,11 +98,11 @@ atEverySize(function (test) {
       await openWithAMinuteLeft(page, open, press, game, mode);
       const picker = page.locator('.who-card').first();
       if (await picker.isVisible()) await press(picker);
-      await page.clock.runFor(61000);
+      await page.clock.fastForward(61000);
       await expect(page.locator('#play-timer')).toHaveText('Last round');
       for (let i = 0; i < 3; i++) {
         await page.locator('#play-timer').dispatchEvent('pointerdown');
-        await page.clock.runFor(40000);
+        await page.clock.fastForward(40000);
       }
       expect(await page.evaluate(inBed), 'two minutes on, she is still playing').toBe(false);
       await page.locator('#play-timer').dispatchEvent('pointerdown');
@@ -115,13 +115,13 @@ atEverySize(function (test) {
 
   test('in free play, where there is nothing to finish, a last round is a minute long', { tag: '@after-push' }, async ({ page, open, press }) => {
     await openWithAMinuteLeft(page, open, press, 'fishing.html', 'freeplay');
-    await page.clock.runFor(61000);
+    await page.clock.fastForward(61000);
     for (const ms of [30000, 25000]) {
-      await page.clock.runFor(ms);
+      await page.clock.fastForward(ms);
       expect(await page.evaluate(inBed)).toBe(false);
       await page.locator('#play-timer').dispatchEvent('pointerdown');
     }
-    await page.clock.runFor(6000);
+    await page.clock.fastForward(6000);
     expect(await page.evaluate(inBed)).toBe(true);
   });
 });

@@ -98,7 +98,7 @@ atEverySize(function (test) {
     test(season + ' goes on and on while she plays the calculator', { tag: '@after-push' }, async ({ page, press, proof }) => {
       await drawLess(page);
       await wear(page, 'calculator', season);
-      for (const sum of ['2+3=', '6-1=']) {
+      for (const sum of ['2+3=', 'CCCC6-1=']) {
         await page.clock.runFor(4500);
         for (const key of sum) await press(page.locator('.calc-key[data-key="' + key + '"]'));
         await page.clock.runFor(1500);
