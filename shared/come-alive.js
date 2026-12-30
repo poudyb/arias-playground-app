@@ -1064,9 +1064,11 @@ function createComeAlive(audio) {
 
   function keepInView(dt, rest, pose, w, h) {
     const box = show.figure.box;
+    const across = (box.x + box.w / 2 - rest.pivot[0]) * rest.scale;
+    const down = (box.y + box.h / 2 - rest.pivot[1]) * rest.scale;
     const middle = [
-      rest.x + pose.x + (box.x + box.w / 2 - rest.pivot[0]) * rest.scale,
-      rest.y + pose.y + (box.y + box.h / 2 - rest.pivot[1]) * rest.scale
+      rest.x + pose.x + across * Math.cos(pose.turn) - down * Math.sin(pose.turn),
+      rest.y + pose.y + across * Math.sin(pose.turn) + down * Math.cos(pose.turn)
     ];
     const room = [w, h];
     const trip = [pose.x, pose.y];
@@ -1642,6 +1644,7 @@ function createComeAlive(audio) {
       const corners = [toScreen([box.x, box.y + box.h / 2]), toScreen([box.x + box.w, box.y + box.h / 2])];
       return { left: Math.min(corners[0][0], corners[1][0]), right: Math.max(corners[0][0], corners[1][0]) };
     },
+    isPlayingWithHer: function() { return !!show && isPlayingWithHer(); },
     isApart: function() { return !!show && !!show.apart; },
     // Until its scene has opened all the way, the board still shows around it.
     isOpen: function() { return !!show && show.age > ALIVE_OPEN_SECONDS + 0.1; },

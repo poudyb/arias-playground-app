@@ -222,9 +222,13 @@ atEverySize(function (test) {
           const seen = alive.box();
           const x = Math.max(4, Math.min(w - 4, (seen.left + seen.right) / 2));
           if (!alive.poke(x, h * 0.55) && !alive.poke(x, h * 0.75)) continue;
-          play(ALIVE_TRICKS[figure.key].seconds * 0.94);
-          const middle = (alive.box().left + alive.box().right) / 2;
-          if (middle < w * 0.12 || middle > w * 0.88) lost.push(figure.key + ' at ' + lap.toFixed(1) + ': ' + Math.round(middle));
+          play(ALIVE_TRICKS[figure.key].seconds * 0.9);
+          let now = alive.box();
+          while (alive.isPlayingWithHer()) {
+            now = alive.box();
+            play(1 / 30);
+          }
+          if (now.left < -10 || now.right > w + 10) lost.push(figure.key + ' at ' + lap.toFixed(1) + ': ' + Math.round(now.left) + ' to ' + Math.round(now.right));
         }
       });
       alive.stop();
