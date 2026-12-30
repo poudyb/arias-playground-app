@@ -60,16 +60,25 @@ async function latestPublish() {
 
 function linksIn(text, type, from) {
   return Array.from(text.matchAll(LINKS[type]), (link) => new URL(link[1], from).href)
-    .filter((url) => url.startsWith(self.registration.scope))
-    .map(addressOf);
+    .filter((url) => url.startsWith(self.registration.scope));
 }
 
-async function download(version) {
+async function picturesAndSoundsIn(files) {
+  const list = await files.match(PICTURES_AND_SOUNDS);
+  return list ? linksIn(await list.text(), 'application/json', PICTURES_AND_SOUNDS) : [];
+}
+
+async function download(version, current) {
   const files = await caches.open(version);
+  const saved = current && await caches.open(current);
+  const alreadySaved = new Set(saved && await picturesAndSoundsIn(saved));
   const asked = new Set();
-  async function save(address) {
+  async function save(url) {
+    const address = addressOf(url);
     if (asked.has(address)) return;
     asked.add(address);
+    const unchanged = alreadySaved.has(url) && await saved.match(address);
+    if (unchanged) return files.put(address, unchanged);
     const file = await fetch(address, { cache: 'no-cache' });
     if (!file.ok) throw new Error(address + ' answered ' + file.status);
     const type = file.headers.get('content-type').split(';')[0];
@@ -77,8 +86,8 @@ async function download(version) {
     await files.put(address, alwaysAsked(file));
     if (text) await Promise.all(linksIn(text, type, address).map(save));
   }
-  await save(HOME);
   await save(PICTURES_AND_SOUNDS);
+  await save(HOME);
 }
 
 async function update() {
@@ -87,7 +96,7 @@ async function update() {
   if (!version || complete.includes(version)) return;
   const current = complete.at(-1);
   try {
-    await download(version);
+    await download(version, current);
     if (await latestPublish() !== version) throw new Error('Published again during the download');
   } catch (error) {
     await caches.delete(version);

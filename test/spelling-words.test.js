@@ -46,24 +46,25 @@ test('no two words ship byte-identical art', () => {
 
 test('every word has its image file, named after the word', () => {
   for (const w of SPELLING_WORDS) {
-    assert.strictEqual(w.img, w.word + '.png', w.word + ' has mismatched img field');
+    assert.strictEqual(w.img, w.word + '.webp', w.word + ' has mismatched img field');
     assert.ok(fs.existsSync(path.join(ASSETS, w.img)), 'missing asset: ' + w.img);
   }
 });
 
 test('no unused images are left in the assets folder', () => {
   const used = new Set(SPELLING_WORDS.map((w) => w.img));
-  const stray = fs.readdirSync(ASSETS).filter((f) => f.endsWith('.png') && !used.has(f));
+  const stray = fs.readdirSync(ASSETS).filter((f) => f.endsWith('.webp') && !used.has(f));
   assert.deepStrictEqual(stray, [], 'unreferenced images: ' + stray.join(', '));
 });
 
-test('every picture is a real PNG of the expected size', () => {
+test('every picture is a lossless WebP of the expected size', () => {
   for (const w of SPELLING_WORDS) {
     const buf = fs.readFileSync(path.join(ASSETS, w.img));
-    assert.strictEqual(buf.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', w.img + ' is not a PNG');
+    assert.strictEqual(buf.toString('latin1', 8, 16), 'WEBPVP8L', w.img + ' is not a lossless WebP');
     // ARASAAC's 300px export: a wildly different size would stick out on the board.
-    const width = buf.readUInt32BE(16);
-    const height = buf.readUInt32BE(20);
+    const size = buf.readUInt32LE(21);
+    const width = (size & 0x3fff) + 1;
+    const height = (size >> 14 & 0x3fff) + 1;
     assert.strictEqual(width, height, w.img + ' is not square');
     assert.ok(width >= 256 && width <= 320, w.img + ' is ' + width + 'px, expected ~300');
   }

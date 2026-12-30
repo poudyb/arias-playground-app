@@ -182,7 +182,7 @@ function renderBoard() {
         break;
       case 'log': {
         const log = addThing('walk-log', pos, 'img');
-        log.src = PICTURES + 'log.png';
+        log.src = PICTURES + 'log.webp';
         log.alt = '';
         break;
       }

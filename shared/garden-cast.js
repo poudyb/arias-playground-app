@@ -8,20 +8,20 @@ const GARDEN_PICTURES = 'assets/spelling/';
 const GARDEN_AVATAR_KEY = 'ariaWalkAvatar';
 
 const AVATARS = [
-  { key: 'cat', name: 'cat', img: 'cat.png', feet: 0.14 },
-  { key: 'girl', name: 'girl', img: 'run.png', feet: 0.03 },
-  { key: 'pig', name: 'pig', img: 'pig.png', feet: 0.25 },
-  { key: 'hen', name: 'hen', img: 'hen.png', feet: 0.09 }
+  { key: 'cat', name: 'cat', img: 'cat.webp', feet: 0.14 },
+  { key: 'girl', name: 'girl', img: 'run.webp', feet: 0.03 },
+  { key: 'pig', name: 'pig', img: 'pig.webp', feet: 0.25 },
+  { key: 'hen', name: 'hen', img: 'hen.webp', feet: 0.09 }
 ];
 
 const FRIENDS = [
-  { key: 'dog', img: 'dog.png', feet: 0.18, facesFront: false },
-  { key: 'cat', img: 'cat.png', feet: 0.14, facesFront: false },
-  { key: 'pig', img: 'pig.png', feet: 0.25, facesFront: false },
-  { key: 'hen', img: 'hen.png', feet: 0.09, facesFront: false },
-  { key: 'cow', img: 'cow.png', feet: 0.18, facesFront: false },
-  { key: 'owl', img: 'owl.png', feet: 0.02, facesFront: true },
-  { key: 'fox', img: 'fox.png', feet: 0.28, facesFront: false }
+  { key: 'dog', img: 'dog.webp', feet: 0.18, facesFront: false },
+  { key: 'cat', img: 'cat.webp', feet: 0.14, facesFront: false },
+  { key: 'pig', img: 'pig.webp', feet: 0.25, facesFront: false },
+  { key: 'hen', img: 'hen.webp', feet: 0.09, facesFront: false },
+  { key: 'cow', img: 'cow.webp', feet: 0.18, facesFront: false },
+  { key: 'owl', img: 'owl.webp', feet: 0.02, facesFront: true },
+  { key: 'fox', img: 'fox.webp', feet: 0.28, facesFront: false }
 ];
 
 function loadGardenAvatar() {

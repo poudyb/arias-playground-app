@@ -10,7 +10,7 @@ const GAMES_IN_A_CHECK = 4;
 
 const test = base.extend({
   site: async ({ page }, use) => {
-    const site = { version: 1, isDown: false, broken: null, errors: [], askedWhileDown: [] };
+    const site = { version: 1, isDown: false, broken: null, repainted: null, errors: [], asked: [], askedWhileDown: [] };
     const brokeOff = new Promise(function (resolve) { site.breakOff = resolve; });
     site.brokeOff = function () { return brokeOff; };
     page.on('pageerror', function (error) { site.errors.push(error.message); });
@@ -27,7 +27,10 @@ const test = base.extend({
         return site.breakOff();
       }
       if (!fs.existsSync(file)) return response.writeHead(404).end();
+      if (request.method === 'GET') site.asked.push(name);
       let body = fs.readFileSync(file);
+      if (name === 'assets/files.json' && site.repainted) body = String(body).replace(new RegExp('(' + site.repainted + '\\?)\\w+'), '$1repainted');
+      if (name === 'assets/' + site.repainted) body = Buffer.from('repainted');
       if (name === 'index.html') body = String(body).replace('<html', '<html data-version="' + site.version + '"');
       if (name === 'data/activities.js') body = body + '\nwindow.scriptVersion = "' + site.version + '";';
       response.writeHead(200, { 'content-type': TYPES[path.extname(name)] || 'application/octet-stream', 'last-modified': new Date(Date.UTC(2026, 0, site.version)).toUTCString() });
@@ -100,4 +103,21 @@ test('a download that breaks off changes nothing, and the next one finishes', as
     await page.goto(site.url);
     return site.shows();
   }).toEqual(['2', '2']);
+});
+
+test('a new version downloads only the pictures and sounds that changed', async ({ page, site }) => {
+  site.version = 2;
+  site.repainted = 'spelling/cat.webp';
+  site.asked = [];
+  await page.goto(site.url);
+  await expect.poll(site.saved).toBe(2);
+  const downloaded = site.asked.filter(function (name) { return name.startsWith('assets/'); });
+  expect(downloaded.sort()).toEqual(['assets/files.json', 'assets/spelling/cat.webp']);
+  const newest = await page.evaluate(async function () {
+    const name = (await caches.keys()).sort().at(-1);
+    const files = await caches.open(name);
+    const text = async function (file) { return (await files.match(new URL(file, location.href).href)).text(); };
+    return { cat: await text('assets/spelling/cat.webp'), dog: (await text('assets/spelling/dog.webp')).slice(0, 4) };
+  });
+  expect(newest).toEqual({ cat: 'repainted', dog: 'RIFF' });
 });
