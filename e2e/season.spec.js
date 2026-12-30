@@ -243,4 +243,33 @@ atEverySize(function (test) {
       await expect(page.locator('.season-front')).toHaveCount(season ? 1 : 0);
     }
   });
+
+  test('sleigh bells ring over a happy sound at Christmas, and at no other time', { tag: '@core' }, async ({ page }) => {
+    await page.addInitScript(function () {
+      window.rung = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (at, from, seconds) {
+        window.rung.push([this.buffer.duration, seconds]);
+        return start.apply(this, arguments);
+      };
+    });
+    const ring = async function (season) {
+      const asked = [];
+      const note = function (request) { if (request.url().includes('sleigh-bells')) asked.push(request.url()); };
+      page.on('request', note);
+      await wear(page, 'memory', season);
+      await page.mouse.click(5, 300);
+      await page.evaluate(function () { audio.playFanfare(); });
+      if (season === 'christmas') await expect.poll(function () { return asked.length; }).toBe(1);
+      await expect.poll(async function () {
+        await page.evaluate(function () { audio.playFanfare(); });
+        return season !== 'christmas' || await page.evaluate(function () { return rung.length > 0; });
+      }).toBe(true);
+      page.off('request', note);
+      return { asked: asked.length, rung: await page.evaluate(function () { return rung; }) };
+    };
+    const christmas = await ring('christmas');
+    expect(christmas.rung[0][0], 'the whole shake is there').toBeGreaterThan(1.5);
+    expect(await ring('easter')).toEqual({ asked: 0, rung: [] });
+  });
 });

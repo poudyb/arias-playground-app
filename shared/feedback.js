@@ -40,6 +40,10 @@ try {
 const NOTE_ATTACK_SECONDS = 0.012;
 const NOTE_LOOKAHEAD_SECONDS = 0.01;
 const TAKE_OVER_SECONDS = 0.008;
+const BELLS_LEVEL = 0.169;
+const BELLS_FADE_SECONDS = 0.09;
+const CHIME_BELLS_SECONDS = 0.45;
+const FANFARE_BELLS_SECONDS = 1.55;
 
 function playNote(line, note) {
   const osc = line.ctx.createOscillator();
@@ -63,6 +67,7 @@ function createAudioFeedback() {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       audioContexts.push(audioCtx);
+      readyBells();
     }
     return audioCtx;
   }
@@ -124,30 +129,32 @@ function createAudioFeedback() {
     });
   }
 
-  // A shake of sleigh bells over the top of a happy sound, at Christmas.
-  function ringBells(line, at, shakes) {
+  let bellSound = null;
+
+  function readyBells() {
     if (typeof SEASON === 'undefined' || !SEASON.bells) return;
-    for (let i = 0; i < shakes; i++) {
-      [2637, 3520, 4699, 6272].forEach(function(freq, k) {
-        const start = at + i * 0.13 + k * 0.004;
-        const osc = line.ctx.createOscillator();
-        const gain = line.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq * (1 + (i % 2) * 0.012);
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime((i % 2 ? 0.012 : 0.02) / (1 + k * 0.4), start + 0.006);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.24);
-        osc.connect(gain);
-        gain.connect(line.out);
-        osc.start(start);
-        osc.stop(start + 0.26);
-      });
-    }
+    fetch('assets/bells/sleigh-bells.m4a')
+      .then(function(answer) { return answer.arrayBuffer(); })
+      .then(decode)
+      .then(function(buffer) { bellSound = buffer; })
+      .catch(function() {});
+  }
+
+  function ringBells(line, at, seconds) {
+    if (!bellSound) return;
+    const source = line.ctx.createBufferSource();
+    const gain = line.ctx.createGain();
+    source.buffer = bellSound;
+    gain.gain.setValueAtTime(BELLS_LEVEL, at);
+    gain.gain.setTargetAtTime(0, at + seconds, BELLS_FADE_SECONDS);
+    source.connect(gain);
+    gain.connect(line.out);
+    source.start(at, 0, seconds + BELLS_FADE_SECONDS * 5);
   }
 
   function playChime() {
     playAlone('chime', function(line, at) {
-      ringBells(line, at + 0.05, 4);
+      ringBells(line, at, CHIME_BELLS_SECONDS);
       [523.25, 659.25, 783.99].forEach(function(freq, index) {
         playNote(line, { type: 'sine', from: freq, at: at + index * 0.1, level: 0.15, hold: 0.08, fade: 0.02 });
       });
@@ -231,7 +238,7 @@ function createAudioFeedback() {
   // reward, distinct from the smaller per-match chime.
   function playFanfare() {
     playAlone('fanfare', function(line, at) {
-      ringBells(line, at + 0.1, 10);
+      ringBells(line, at, FANFARE_BELLS_SECONDS);
       const run = [523.25, 659.25, 783.99, 1046.5];
       run.forEach(function(freq, index) {
         playNote(line, { type: 'triangle', from: freq, at: at + index * 0.11, level: 0.14, hold: 0.07, fade: 0.03 });

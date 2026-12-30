@@ -1,0 +1,8 @@
+Sleigh bells
+============
+
+sleigh-bells.m4a is cut from "sleighbell2_shake1.wav" in the Versilian Community
+Sample Library, which releases it under CC0 1.0 (no rights reserved).
+
+Source:  https://github.com/sgossner/VCSL
+License: https://creativecommons.org/publicdomain/zero/1.0/
