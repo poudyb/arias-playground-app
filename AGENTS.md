@@ -116,7 +116,9 @@ A cloud session has no Mac, so its push reaches master unplayed in WebKit. The n
 
 A run ends with `CHECK PASSED`, or `CHECK FAILED` under a list of what broke and where its
 screenshots are, in `e2e-proof/` or, for `check:safari`, `e2e-proof-safari/`. A check that passes only on its one retry, which also
-saves `video.webm` and `trace.zip`, still fails the run.
+saves `video.webm` and `trace.zip`, still fails the run. The one exception is a check that
+`heavy` paused past its time limit: if it passes when played again, it counts as passed, and
+the run lists it.
 
 When you change something she can see or touch, add to `e2e/` a check that plays it, using
 `open`, `press` and `proof` from `e2e/play.js`, and look at its screenshots. Name the page's
