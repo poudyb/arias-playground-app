@@ -8,7 +8,7 @@ const { PAGES, SPECS, whatToPlay } = require('../e2e/changed.js');
 
 test('a change to one game plays that game in full, and opens no other', () => {
   const { pages, inFull, quickly } = whatToPlay(['scripts/tangram-page.js']);
-  assert.deepEqual(inFull, ['tangram.spec.js']);
+  assert.deepEqual(inFull, ['last-round.spec.js', 'tangram.spec.js']);
   assert.deepEqual(pages, ['index.html', 'tangram.html']);
   assert.ok(quickly.includes('unit.spec.js') && quickly.includes('every-page.spec.js') && !quickly.includes('write.spec.js'));
 });
