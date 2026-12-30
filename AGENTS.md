@@ -142,8 +142,10 @@ answer a question, use a disposable local copy of current master, not a
 maintained branch. Report results to Tyler as soon as they emerge, with the
 evidence and what is still uncertain; do not wait for a batch or a finished
 implementation. Get Tyler's decision before shipping any experimental gameplay
-change. This overrides the normal immediate-publishing rule below only for
-this exploration, not unrelated work Tyler has already authorized.
+change. Something Tyler asked for, or a bug fix, isn't experimental and ships
+right away; a sound no person has listened to yet is. This overrides the normal
+immediate-publishing rule below only for this exploration, not unrelated work
+Tyler has already authorized.
 
 Other finished work goes straight to `master`. One person works on this, so
 a pull request has nobody to review it. Don't open a feature branch or
