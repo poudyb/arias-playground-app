@@ -144,4 +144,38 @@ atEverySize(function (test) {
     await touchAt(page, 'up', 8, right.x, right.y);
     await playUntil(page, function () { return wish.done; }, 4400);
   });
+
+  test('Catch It: she tips the full bucket, the fish splash down to different depths, and they leap back in', { tag: '@core' }, async ({ page, open, proof }) => {
+    await startLevel(page, 0);
+    await drawLess(page);
+    await open('fishing.html');
+    await page.clock.runFor(1800);
+    await page.evaluate(function () {
+      bucket.fish = ['red', 'blue', 'yellow', 'green'].map(function (color) {
+        return { look: { kind: 'long', color: color, pattern: 'plain', size: 'middle' }, x: 0, y: 0, turn: 0, up: false, clock: 0 };
+      });
+    });
+    await tapSwimmer(page, 's.look && matchesWish(s.look, wish)');
+    await playUntil(page, function () { return bucket.full; }, 8000);
+    await proof('bucket-full');
+    const spot = await page.evaluate(function () {
+      const box = canvasEl.getBoundingClientRect();
+      const at = bucketSpot();
+      return [box.left + at.x, box.top + at.y];
+    });
+    await page.mouse.click(spot[0], spot[1]);
+    await page.clock.runFor(1300);
+    expect(await page.evaluate(function () { return ripples.length; }), 'the water moves where they land').toBeGreaterThan(0);
+    await proof('bucket-splash');
+    await playUntil(page, function () { return bucket.fish.every(function (f) { return f.floating && f.dive === 1; }); }, 2400);
+    const depths = await page.evaluate(function () { return bucket.fish.map(function (f) { return (f.y - sea.top) / (sea.floor - sea.top); }); });
+    expect(Math.max.apply(null, depths) - Math.min.apply(null, depths), 'they land at different depths: ' + depths).toBeGreaterThan(0.35);
+    expect(Math.min.apply(null, depths), 'every fish is under the water').toBeGreaterThan(0.05);
+    expect(Math.max.apply(null, depths), 'no fish is in the sand').toBeLessThan(0.98);
+    await proof('bucket-depths');
+    await page.mouse.click(spot[0], spot[1]);
+    await playUntil(page, function () { return bucket.fish.length === 5 && !bucket.out && bucket.fish.every(function (f) { return !f.up && !f.floating; }); }, 3000);
+    await proof('bucket-back');
+    await playUntil(page, function () { return !bucket.full && !wish.done; }, 14000);
+  });
 });

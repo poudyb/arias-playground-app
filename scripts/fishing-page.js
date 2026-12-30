@@ -43,6 +43,16 @@ let roundSerial = 0;
 let introTimer = null;
 let nextTimer = null;
 let swimmerId = 0;
+let bucket = emptiedBucket();
+let ripples = [];
+const BUCKET_FISH = 5;
+const BUCKET_WAIT_SECONDS = 3.5;
+const BUCKET_REST_SECONDS = 2.4;
+const BUCKET_DEPTHS = [0.62, 0.2, 0.78, 0.4, 0.9];
+const DIVE_SECONDS = 0.55;
+const RIPPLE_SECONDS = 2.2;
+const CROWN_SECONDS = 0.7;
+const CROWN_TIPS = [[-1.25, 0.72], [-0.72, 1], [-0.2, 0.78], [0.3, 1.08], [0.8, 0.86], [1.3, 0.66]];
 
 const nightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : { matches: false };
 const letterFont = getComputedStyle(document.documentElement).getPropertyValue('--font-letters') || 'sans-serif';
@@ -458,6 +468,10 @@ function stepHook(dt) {
     tx = finger.x;
     ty = finger.y;
   }
+  if (bucket.full) {
+    tx = sea.w * 0.22;
+    ty = sea.top + sea.unit * 0.2;
+  }
   ty = Math.max(sea.top - 6, Math.min(sea.floor - 4, ty));
   tx = Math.max(HOOK_EDGE_PX, Math.min(sea.w - HOOK_EDGE_PX, tx));
   const px = hook.x;
@@ -501,7 +515,7 @@ function landFish() {
   s.state = 'landed';
   swimmers.splice(swimmers.indexOf(s), 1);
   sound('splash');
-  burst('drop', hook.x, sea.top, 26);
+  splashAt(hook.x, 0.9);
   catchShow = {
     s: s, age: 0, x0: hook.x, y0: sea.top, a0: -Math.PI / 2 * s.face,
     said: false, hurry: false, flip: 0, away: false, awayAge: 0, open: false
@@ -539,9 +553,7 @@ function showSpot() {
 
 function awaySpot() {
   if (mode !== 'catch') return { x: sea.w / 2, y: sea.top };
-  const stage = canvasEl.getBoundingClientRect();
-  const rect = wishPictureEl.getBoundingClientRect();
-  return { x: rect.left + rect.width / 2 - stage.left, y: rect.top + rect.height / 2 - stage.top };
+  return bucketSpot();
 }
 
 function stepShow(dt) {
@@ -566,9 +578,11 @@ function stepShow(dt) {
   catchShow = null;
   if (mode === 'catch') {
     sound('pop');
+    bucket.shake = 1;
+    bucket.fish.push({ look: c.s.look, x: 0, y: 0, turn: 0, up: false, clock: Math.random() * 9 });
   } else {
     sound('splash');
-    burst('drop', sea.w / 2, sea.top, 16);
+    splashAt(sea.w / 2, 0.8);
     if (c.s.look) {
       Object.assign(c.s, { state: 'leave', x: sea.w / 2, y: sea.top + sea.unit * 0.4, vx: 0, vy: 0, tilt: 0 });
       swimmers.push(c.s);
@@ -578,9 +592,184 @@ function stepShow(dt) {
     const serial = roundSerial;
     nextTimer = window.setTimeout(function() {
       nextTimer = null;
-      if (serial === roundSerial && !session.endsHere()) nextWish();
+      if (serial !== roundSerial) return;
+      if (bucket.fish.length >= BUCKET_FISH) fillBucket();
+      else if (!session.endsHere()) nextWish();
     }, 500);
   }
+}
+
+function emptiedBucket() {
+  return { fish: [], out: false, tip: 0, shake: 0, idle: 0, full: false };
+}
+
+function bucketSpot() {
+  return { x: sea.w - sea.unit * 0.95, y: sea.top - sea.unit * 0.62 };
+}
+
+function onBucket(at) {
+  const spot = bucketSpot();
+  return Math.abs(at.x - spot.x) < sea.unit * 0.95 && Math.abs(at.y - spot.y) < sea.unit * 1.05;
+}
+
+function fillBucket() {
+  bucket.full = true;
+  bucket.out = false;
+  bucket.idle = 0;
+  wishCardEl.classList.add('is-away');
+  swimmers.forEach(function(s) { if (s.state === 'swim') s.state = 'leave'; });
+  audio.playFanfare();
+  speakText('Tip the bucket!', { rate: 0.9 });
+}
+
+function tapBucket() {
+  bucket.shake = 1;
+  if (!bucket.full) {
+    sound(bucket.fish.length ? 'bubbles' : 'pop');
+    bucket.fish.forEach(function(f, i) { leap(f, bucketSpot(), i * 0.06, 0.5); });
+    return;
+  }
+  if (bucket.fish.some(function(f) { return f.up; })) return;
+  bucket.idle = 0;
+  bucket.out = !bucket.out;
+  const spot = bucketSpot();
+  bucket.fish.forEach(function(f, i) {
+    if (bucket.out) f.deep = BUCKET_DEPTHS[i % BUCKET_DEPTHS.length];
+    leap(f, bucket.out ? { x: sea.w * (0.1 + 0.66 * (i + 0.5) / bucket.fish.length), y: sea.top } : spot, i * 0.12, 1.05);
+  });
+  sound('whoosh');
+}
+
+function leap(f, to, wait, seconds) {
+  const from = f.up ? f : f.floating ? { x: f.x, y: f.y } : bucketSpot();
+  Object.assign(f, { up: true, wait: wait, age: 0, seconds: seconds, from: { x: from.x, y: from.y }, to: to, floating: false });
+}
+
+function depthOf(f) {
+  return sea.top + sea.unit * 0.5 + (sea.floor - sea.top - sea.unit * 1.1) * f.deep;
+}
+
+function swimAtDepth(f, dt) {
+  f.dive = Math.min(1, f.dive + dt / DIVE_SECONDS);
+  const down = 1 - Math.pow(1 - f.dive, 3);
+  f.x = f.across * sea.w + Math.sin(f.clock * 0.9) * sea.unit * 0.12;
+  f.y = sea.top + (depthOf(f) - sea.top) * down + Math.sin(f.clock * 1.7) * sea.unit * 0.08 * down;
+  f.turn = (1 - down) * 1.2 + Math.sin(f.clock * 3) * 0.12 * down;
+  if (f.dive < 1 && Math.random() < dt * 40) burst('bubble', f.x, f.y, 1);
+}
+
+function stepBucket(dt) {
+  const spot = bucketSpot();
+  bucket.shake = Math.max(0, bucket.shake - dt / 0.5);
+  bucket.tip = toward(bucket.tip, bucket.full && bucket.out ? 1 : 0, dt, 12);
+  bucket.fish.forEach(function(f, i) {
+    f.clock += dt;
+    if (!f.up) {
+      if (f.floating) swimAtDepth(f, dt);
+      return;
+    }
+    if (f.wait > 0) {
+      f.wait -= dt;
+      if (f.wait <= 0) {
+        sound('boing', 0.8 + i * 0.15);
+        audio.playPluck(i);
+      }
+      return;
+    }
+    f.age += dt;
+    const t = Math.min(1, f.age / f.seconds);
+    const high = f.seconds > 0.6 ? Math.max(sea.unit * 0.3, sea.top - sea.unit * 1.25) : sea.unit * 0.8;
+    const wasUnder = f.y > sea.top;
+    f.x = f.from.x + (f.to.x - f.from.x) * t;
+    f.y = f.from.y + (f.to.y - f.from.y) * t - Math.sin(t * Math.PI) * high;
+    f.turn = f.seconds > 0.6 ? t * Math.PI * 4 : Math.sin(t * Math.PI) * 0.6;
+    if (wasUnder && f.y <= sea.top && f.seconds > 0.6) splashAt(f.x, 0.7);
+    if (t < 1) return;
+    f.up = false;
+    f.turn = 0;
+    f.floating = bucket.full && bucket.out;
+    if (f.floating) {
+      sound('bigsplash', 0.85 + i * 0.08);
+      splashAt(f.x, 1);
+      Object.assign(f, { dive: 0, across: f.x / sea.w });
+    } else {
+      sound('pop', 0.9 + i * 0.1);
+      bucket.shake = 1;
+    }
+  });
+  if (!bucket.full || bucket.fish.some(function(f) { return f.up; })) return;
+  bucket.idle += dt;
+  if (!bucket.out && bucket.idle > BUCKET_WAIT_SECONDS) tapBucket();
+  else if (bucket.out && bucket.idle > BUCKET_REST_SECONDS && !session.endsHere()) emptyBucket();
+}
+
+function emptyBucket() {
+  bucket.fish.forEach(function(f) {
+    const s = makeSwimmer(f.look, 0.2, { here: true });
+    Object.assign(s, { state: 'leave', x: f.x, y: f.y, homeY: f.y });
+    swimmers.push(s);
+  });
+  bucket = emptiedBucket();
+  nextWish();
+}
+
+function drawBucketFish(ctx, f, x, y, long, tilt) {
+  drawFish(ctx, f.look, { x: x, y: y, long: long, face: 1, tilt: tilt, clock: f.clock * 1.3, wag: 0.9, happy: 1, blink: false, mouth: 0 });
+}
+
+function drawBucket(ctx) {
+  const u = sea.unit;
+  const spot = bucketSpot();
+  const night = nightQuery.matches;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = SEA_INK;
+  ctx.lineWidth = Math.max(2, u * 0.03);
+  ctx.fillStyle = night ? '#6d4c33' : '#a1703f';
+  [sea.w - u * 1.65, sea.w - u * 0.5].forEach(function(x) {
+    ctx.fillRect(x, sea.top - u * 0.05, u * 0.17, u * 0.75);
+    ctx.strokeRect(x, sea.top - u * 0.05, u * 0.17, u * 0.75);
+  });
+  ctx.fillStyle = night ? '#8a6240' : '#c58a4d';
+  ctx.fillRect(sea.w - u * 1.9, sea.top - u * 0.16, u * 2, u * 0.18);
+  ctx.strokeRect(sea.w - u * 1.9, sea.top - u * 0.16, u * 2, u * 0.18);
+  const calling = bucket.full && !bucket.out ? Math.sin(clock * 9) * 0.07 : 0;
+  if (bucket.full && !bucket.out) {
+    ctx.fillStyle = 'rgba(255, 241, 118, ' + (0.45 + Math.sin(clock * 5) * 0.15) + ')';
+    ctx.beginPath();
+    ctx.arc(spot.x, spot.y, u * 0.95, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tall = u * 0.86;
+  ctx.translate(spot.x - u * 0.42 * bucket.tip, sea.top - u * 0.16);
+  ctx.rotate(-bucket.tip * 1.15 + calling + Math.sin(bucket.shake * 20) * bucket.shake * 0.1);
+  ctx.translate(u * 0.42 * bucket.tip, 0);
+  const inside = bucket.fish.filter(function(f) { return !f.up && !f.floating || f.up && f.wait > 0; });
+  ctx.fillStyle = night ? '#1d4a5c' : '#0b6684';
+  ctx.beginPath();
+  ctx.ellipse(0, -tall, u * 0.56, u * 0.14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  inside.forEach(function(f, i) {
+    drawBucketFish(ctx, f, (i - (inside.length - 1) / 2) * u * 0.2, -tall - u * (0.06 + (i % 2) * 0.13) + Math.sin(f.clock * 5) * u * 0.03, u * 0.5, -1.25 + (i % 3 - 1) * 0.25);
+  });
+  ctx.fillStyle = night ? '#b0413c' : '#ef5350';
+  ctx.beginPath();
+  ctx.moveTo(-u * 0.56, -tall);
+  ctx.quadraticCurveTo(0, -tall + u * 0.28, u * 0.56, -tall);
+  ctx.lineTo(u * 0.42, -u * 0.03);
+  ctx.quadraticCurveTo(0, u * 0.08, -u * 0.42, -u * 0.03);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLeapers(ctx) {
+  bucket.fish.forEach(function(f) {
+    if (f.up && f.wait <= 0) drawBucketFish(ctx, f, f.x, f.y, sea.unit * 0.8, f.turn);
+    else if (f.floating) drawBucketFish(ctx, f, f.x, f.y, Math.min(sea.unit * 0.9, sea.w * 0.14), f.turn);
+  });
 }
 
 // ---- The swimmers -----------------------------------------------------------------------------------------
@@ -718,10 +907,25 @@ function burst(kind, x, y, n) {
     if (kind === 'spark') Object.assign(bit, { vx: between(-3, 3) * u, vy: between(-3, 2) * u, life: 0.9, r: u * between(0.08, 0.16) });
     bits.push(bit);
   }
-  bits = bits.slice(-160);
+  bits = bits.slice(-320);
+}
+
+function splashAt(x, size) {
+  ripples = ripples.concat({ x: x, size: size, age: 0 }).slice(-8);
+  burst('drop', x, sea.top, Math.round(30 * size));
+  burst('bubble', x, sea.top + sea.unit * 0.5, Math.round(10 * size));
+  for (let i = 0; i < 18 * size; i++) {
+    const u = sea.unit;
+    const out = between(-1, 1);
+    bits.push({
+      kind: 'drop', x: x + out * u * 0.3, y: sea.top - u * 0.1, age: 0, life: 1.6,
+      vx: out * u * 1.9 * size, vy: -u * between(2.6, 5.4) * size, r: u * between(0.05, 0.12) * size
+    });
+  }
 }
 
 function stepBits(dt) {
+  ripples = ripples.filter(function(ripple) { return (ripple.age += dt) < RIPPLE_SECONDS; });
   if (Math.random() < dt * 0.9) burst('bubble', between(0, sea.w), sea.floor, 1);
   bits = bits.filter(function(b) {
     b.age += dt;
@@ -739,7 +943,18 @@ function stepBits(dt) {
 
 function waveAt(x) {
   const s = sea.unit;
-  return Math.sin(x / s * 1.1 + clock * 1.7) * s * 0.07 + Math.sin(x / s * 0.47 - clock) * s * 0.045;
+  return Math.sin(x / s * 1.1 + clock * 1.7) * s * 0.07 + Math.sin(x / s * 0.47 - clock) * s * 0.045 + rippleAt(x);
+}
+
+function rippleAt(x) {
+  return ripples.reduce(function(sum, ripple) {
+    const far = Math.abs(x - ripple.x) / sea.unit;
+    const front = ripple.age * 3.2;
+    const near = Math.exp(-Math.pow((far - front) / 0.8, 2));
+    const well = Math.exp(-far * far * 2.5) * Math.cos(ripple.age * 11) * Math.exp(-ripple.age * 3.5);
+    const fade = 1 - ripple.age / RIPPLE_SECONDS;
+    return sum + (well * 0.42 - near * Math.cos((far - front) * 3.2) * 0.2 * fade) * ripple.size * sea.unit;
+  }, 0);
 }
 
 function boatPose() {
@@ -754,10 +969,10 @@ function boatPose() {
 function stepBoat(dt) {
   const s = sea.unit;
   const reach = s * 1.15;
-  const want = hook.x - reach < s * 0.9 ? -1 : hook.x + reach > sea.w - s * 0.9 ? 1 : boat.wants || 1;
+  const want = hook.x - reach < s * 0.9 ? -1 : hook.x + reach > sea.w - s * (mode === 'catch' ? 2.75 : 0.9) ? 1 : boat.wants || 1;
   boat.wants = want;
   boat.side += Math.max(-dt * 4, Math.min(dt * 4, want - boat.side));
-  const to = Math.max(s * 0.8, Math.min(sea.w - s * 0.8, hook.x - want * reach));
+  const to = Math.max(s * 0.8, Math.min(sea.w - s * (mode === 'catch' ? 2.75 : 0.8), hook.x - want * reach));
   boat.x = toward(boat.x, to, dt, 2.6);
   const pull = hook.fish ? 0.75 + Math.sin(clock * 15) * 0.13 : Math.min(0.2, Math.max(0, hook.vy) / sea.h * 0.2);
   boat.bend = toward(boat.bend, pull, dt, 8);
@@ -849,8 +1064,8 @@ function drawSky(ctx) {
 
 function traceSurface(ctx, lift) {
   ctx.beginPath();
-  for (let i = 0; i <= 44; i++) {
-    const x = i / 44 * sea.w;
+  for (let i = 0; i <= 90; i++) {
+    const x = i / 90 * sea.w;
     ctx[i ? 'lineTo' : 'moveTo'](x, sea.top + waveAt(x) + lift);
   }
 }
@@ -1047,6 +1262,37 @@ function drawSwimmer(ctx, s) {
   });
 }
 
+function drawCrown(ctx, ripple) {
+  const t = ripple.age / CROWN_SECONDS;
+  if (t >= 1) return;
+  const u = sea.unit * ripple.size;
+  const wide = u * (0.35 + t * 0.4);
+  const tall = Math.sin(Math.PI * Math.pow(t, 0.7)) * u * 1.15;
+  const base = sea.top + waveAt(ripple.x) + u * 0.3;
+  const step = 2 / CROWN_TIPS.length;
+  ctx.beginPath();
+  ctx.moveTo(ripple.x - wide, base);
+  CROWN_TIPS.forEach(function(tip, i) {
+    const left = ripple.x + (-1 + i * step) * wide;
+    const right = left + step * wide;
+    const x = ripple.x + tip[0] * wide * (1 + t * 0.35);
+    const y = base - tall * tip[1];
+    const dip = i === CROWN_TIPS.length - 1 ? base : base - tall * 0.42;
+    const round = step * wide * 0.22;
+    ctx.quadraticCurveTo(left + (x - left) * 0.55, base - tall * 0.55, x - round, y);
+    ctx.quadraticCurveTo(x, y - round * 1.6, x + round, y);
+    ctx.quadraticCurveTo(right + (x - right) * 0.55, base - tall * 0.55, right, dip);
+  });
+  ctx.closePath();
+  const g = ctx.createLinearGradient(0, base - tall, 0, base);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+  g.addColorStop(1, 'rgba(129, 212, 250, 0.75)');
+  ctx.globalAlpha = Math.min(1, (1 - t) * 2.5);
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
 function drawBits(ctx) {
   bits.forEach(function(b) {
     const u = b.age / b.life;
@@ -1127,9 +1373,12 @@ function drawFrame(ctx, w, h, dt) {
   stepSwimmers(dt);
   stepBits(dt);
   if (catchShow) stepShow(dt);
+  if (mode === 'catch') stepBucket(dt);
 
   drawSky(ctx);
   drawBoat(ctx);
+  ripples.forEach(function(ripple) { drawCrown(ctx, ripple); });
+  if (mode === 'catch') drawBucket(ctx);
   drawWater(ctx);
   drawFloor(ctx);
   // Little ones swim in front, so a big one never hides them.
@@ -1143,6 +1392,7 @@ function drawFrame(ctx, w, h, dt) {
   ctx.lineWidth = 4;
   traceSurface(ctx, 1);
   ctx.stroke();
+  if (mode === 'catch') drawLeapers(ctx);
   drawBits(ctx);
   if (catchShow) drawShow(ctx);
   return true;
@@ -1172,6 +1422,10 @@ function onDown(event) {
   if (!hook.fish && onSailor(at)) {
     boat.hop = 1;
     sound(SAILOR_SOUNDS[sailor.key]);
+    return;
+  }
+  if (mode === 'catch' && (bucket.full || onBucket(at))) {
+    tapBucket();
     return;
   }
   if (wrongPause.isResting() || wish && wish.done) return;
@@ -1240,6 +1494,8 @@ function setMode(next) {
   });
   swimmers = [];
   bits = [];
+  ripples = [];
+  bucket = emptiedBucket();
   wish = null;
   board.start();
   const size = board.size();
