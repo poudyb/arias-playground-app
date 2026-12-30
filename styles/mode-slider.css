@@ -1,0 +1,78 @@
+@media (min-width: 700.02px) and (min-height: 30.02rem) {
+  :root body { padding-top: 66px; }
+}
+body #mode-buttons {
+  top: 8px;
+  max-width: none;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.mode-track {
+  position: relative;
+  display: flex;
+  height: 50px;
+  padding: 3px;
+  border: 4px solid var(--mode-color);
+  border-radius: 999px;
+  background: #fff;
+  touch-action: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mode-thumb {
+  position: absolute;
+  left: 0;
+  top: -3px;
+  bottom: -1px;
+  border-radius: 999px;
+  background: var(--mode-color);
+  box-shadow: 0 3px 0 var(--mode-edge), 0 5px 9px rgba(0, 0, 0, 0.28);
+  transition: transform 0.22s ease-out, width 0.22s ease-out;
+}
+.mode-track.is-dragging .mode-thumb { transition: width 0.12s ease-out; }
+.mode-thumb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 46%), var(--mode-color);
+}
+.mode-thumb.is-snapping::after { animation: mode-snap 0.34s ease-out 0.12s; }
+@keyframes mode-snap {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.07, 0.9); }
+  70% { transform: scale(0.98, 1.05); }
+}
+:root body .mode-track .mode-btn {
+  position: relative;
+  z-index: 1;
+  min-width: 64px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  font-family: var(--font-letters);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #37474f;
+  transition: color 0.15s linear;
+}
+:root body .mode-track:not(.is-dragging) .mode-btn.active,
+:root body .mode-track .mode-btn.is-under { color: #fff; }
+body .who-btn { width: 50px; height: 50px; border-radius: 50%; }
+@media (max-width: 700px), (max-height: 30rem) {
+  body #mode-buttons { top: 6px; }
+  .mode-track { height: 40px; border-width: 3px; }
+  :root body .mode-track .mode-btn { min-width: 44px; padding: 0 11px; font-size: 15px; }
+  body .who-btn { width: 40px; height: 40px; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  :root body:has(.mode-btn:nth-of-type(4)) { padding-top: 105px; }
+  body #mode-buttons:has(.mode-btn:nth-of-type(4)) { top: 64px; left: 8px; right: 8px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-thumb { transition: none; }
+  .mode-thumb.is-snapping::after { animation: none; }
+}

@@ -17,7 +17,8 @@ test('a pattern reads into stones, a start and the friend', () => {
   assert.deepStrictEqual(walk.parseWalkPattern('K.L.G.'), {
     things: ['', '', 'log', '', 'stump', ''],
     start: 0,
-    goal: 4
+    goal: 4,
+    other: -1
   });
   assert.strictEqual(walk.parseWalkPattern(walk.WALK_FREE_GARDEN).goal, -1, 'Free Play has nobody to reach');
   assert.throws(() => walk.parseWalkPattern('K.M.D.'), 'mud is gone');
@@ -175,4 +176,18 @@ test('a spoken hint waits until she has stopped, longest while she is on her way
 
 test('the silent flash waits for more than one press that goes nowhere', () => {
   assert.ok(walk.WALK_STUCK_PRESSES > 1);
+});
+
+test('with two animals, the other one stands apart from the friend and can never be stood on', () => {
+  const two = walk.WALK_LEVELS.map((_, idx) => idx).filter((idx) => walk.buildWalkBoard(idx, sequence([0])).other !== -1);
+  assert.deepStrictEqual(two, [walk.WALK_LEVELS.length - 2, walk.WALK_LEVELS.length - 1], 'they come after every other level');
+  two.forEach((idx) => {
+    for (let at = 0; at < 1; at += 0.05) {
+      const board = walk.buildWalkBoard(idx, sequence([at]));
+      assert.ok((board.other - board.start) * (board.goal - board.start) < 0, board.key + ' has one on each side');
+      const toward = board.other < board.start ? 'left' : 'right';
+      const beside = { pos: board.other + (toward === 'left' ? 1 : -1), facing: toward };
+      assert.deepStrictEqual(walk.walkMove(board, beside, toward), { pos: beside.pos, facing: toward, result: 'meet' });
+    }
+  });
 });

@@ -41,7 +41,7 @@ const SEASON = (function() {
   // Everything snow can settle on, and how high it lies on the page. A pile must be
   // under whatever can open over the thing it lies on.
   const LEDGES = [
-    ['.home-btn', 151], ['.mode-btn', 101], ['.who-btn', 101], ['.who-card', 121], ['.session-end-card', 301],
+    ['.home-btn', 151], ['.mode-track', 101], ['.who-btn', 101], ['.who-card', 121], ['.session-end-card', 301],
     ['.game-tile', 5], ['.parent-panel', 5],
     ['.grid-btn, .animal-tile, .shape-tile, .color-tile, .match-choice, .memory-card, .clock-face, .clock-option', 20],
     ['.key, .choice, .calc, .dots-board, .hunt-stage, .paint-box, .paint-wash, .wish-card, .puzzle-btn', 20]

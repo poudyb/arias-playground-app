@@ -29,7 +29,11 @@ const WALK_LEVELS = [
   { buttons: WALK_ACTIONS, sides: ['right', 'left'], patterns: ['K..G..', '.K..G.', 'K...G.'],
     about: 'all three buttons, with the friend up on a stump' },
   { buttons: WALK_ACTIONS, sides: ['right', 'left'], patterns: ['K.R.LD', 'K.L.G.', '.K.R.G', 'KL.R.D', 'K.T.D.'],
-    about: 'all three buttons, with two things in the way' }
+    about: 'all three buttons, with two things in the way' },
+  { buttons: ['left', 'right'], sides: ['right', 'left'], patterns: ['O..K..D', 'O...K..D', 'O..K...D'],
+    about: '← and →, with an animal on each side and only the spoken name to say which' },
+  { buttons: WALK_ACTIONS, sides: ['right', 'left'], patterns: ['O.R.K..D', 'O..K.R.D', 'O.L.K..D', 'O..K.L.D'],
+    about: 'all three buttons, with an animal on each side and a log or a rock on one of them' }
 ];
 
 const WALK_FREE_GARDEN = 'K.L.T.R.';
@@ -38,7 +42,7 @@ const WALK_FREE_GARDEN = 'K.L.T.R.';
 // bump into a new log, or one tap on the friend, doesn't hold her back.
 const WALK_WASTED_FORGIVEN = 1;
 
-const PATTERN_THINGS = { '.': '', K: '', D: '', G: 'stump', L: 'log', R: 'rock', T: 'stump' };
+const PATTERN_THINGS = { '.': '', K: '', D: '', G: 'stump', O: '', L: 'log', R: 'rock', T: 'stump' };
 
 function parseWalkPattern(pattern) {
   const chars = pattern.split('');
@@ -51,7 +55,8 @@ function parseWalkPattern(pattern) {
   return {
     things: chars.map(function(ch) { return PATTERN_THINGS[ch]; }),
     start: start,
-    goal: goal
+    goal: goal,
+    other: chars.indexOf('O')
   };
 }
 
@@ -87,6 +92,8 @@ function buildWalkBoard(levelIdx, random, lastKey) {
     things: parsed.things,
     start: parsed.start,
     goal: parsed.goal,
+    other: parsed.other,
+    startFacing: parsed.other === -1 ? pick.side : rand() < 0.5 ? 'left' : 'right',
     side: pick.side,
     buttons: level.buttons.slice()
   };
@@ -99,6 +106,8 @@ function buildFreeGarden() {
     things: parsed.things,
     start: parsed.start,
     goal: -1,
+    other: -1,
+    startFacing: 'right',
     side: 'right',
     buttons: WALK_ACTIONS.slice()
   };
@@ -107,7 +116,7 @@ function buildFreeGarden() {
 function walkStartState(board) {
   return {
     pos: board.start,
-    facing: board.goal === -1 ? 'right' : walkFacingToward(board.start, board.goal)
+    facing: board.startFacing || walkFacingToward(board.start, board.goal)
   };
 }
 
@@ -129,7 +138,7 @@ function walkMove(board, state, action) {
   switch (action) {
     case 'left':
     case 'right':
-      return walkStep(board.things, state.pos, action);
+      return walkStep(board, state.pos, action);
     case 'jump':
       return walkJump(board.things, state.pos, state.facing);
     default:
@@ -137,8 +146,10 @@ function walkMove(board, state, action) {
   }
 }
 
-function walkStep(things, pos, facing) {
+function walkStep(board, pos, facing) {
+  const things = board.things;
   const target = pos + stepOf(facing);
+  if (target === board.other) return { pos: pos, facing: facing, result: 'meet' };
   if (target < 0 || target >= things.length) return { pos: pos, facing: facing, result: 'edge' };
   const ahead = things[target];
   if (isJumpedOver(ahead) || (ahead === 'stump' && things[pos] !== 'stump')) {

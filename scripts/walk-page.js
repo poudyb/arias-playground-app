@@ -14,7 +14,7 @@ const WALK_LADDER_KEY = 'ariaWalkLadder';
 const PICTURES = GARDEN_PICTURES;
 const CONFETTI_HEX = ['#558b2f', '#9ccc65', '#ffca28', '#e53935', '#1e88e5', '#8e24aa', '#ff9800', '#26c6da'];
 
-const MOVE_MS = { step: 380, over: 620, onto: 620, hop: 500, blocked: 420, edge: 420 };
+const MOVE_MS = { step: 380, over: 620, onto: 620, hop: 500, blocked: 420, edge: 420, meet: 420 };
 const PIECE_ANIMATIONS = ['is-stepping', 'is-jumping', 'is-hopping', 'is-bumping', 'is-cheering', 'shake'];
 
 let mode = null;
@@ -24,6 +24,9 @@ let state = null;
 let friend = null;
 let youEl = null;
 let friendEl = null;
+let other = null;
+let otherEl = null;
+let telling = false;
 let locked = false;
 let wasted = 0;
 let hinted = false;
@@ -104,12 +107,18 @@ const hint = createHintNudge({
 });
 
 function hintLine(action) {
+  if (other && action !== 'jump') return friendLine();
   if (action !== 'jump') return 'Tap the arrow to walk!';
   const front = state.pos + (state.facing === 'left' ? -1 : 1);
   return board.things[front] === 'stump' ? 'Jump up!' : 'Jump over it!';
 }
 
+function friendLine() {
+  return 'Walk to the ' + friend.key + '!';
+}
+
 function clearWalkTimers() {
+  telling = false;
   [moveTimer, introTimer, cheerTimer, nextTimer, pickerTimer].forEach(function(timer) {
     if (timer != null) clearTimeout(timer);
   });
@@ -172,6 +181,7 @@ function playPieceAnimation(el, className) {
 
 function renderBoard() {
   rowEl.innerHTML = '';
+  layoutRow();
   board.things.forEach(function(thing, pos) {
     switch (thing) {
       case '':
@@ -195,6 +205,12 @@ function renderBoard() {
   });
 
   friendEl = null;
+  otherEl = null;
+  if (other) {
+    otherEl = makePiece(other, 'walk-piece--friend', other.key);
+    placePiece(otherEl, board.other, board.other > board.start ? 'left' : 'right', other.facesFront);
+    otherEl.addEventListener('click', onOtherTap);
+  }
   if (friend) {
     friendEl = makePiece(friend, 'walk-piece--friend', friend.key);
     placePiece(friendEl, board.goal, board.goal > board.start ? 'left' : 'right', friend.facesFront);
@@ -208,7 +224,6 @@ function renderBoard() {
     actionBtns[action].classList.toggle('is-absent', !board.buttons.includes(action));
   });
 
-  layoutRow();
 }
 
 function pickFriend() {
@@ -226,6 +241,8 @@ function sayIntro(line, greet) {
       playPieceAnimation(youEl, 'is-hopping');
       speakText("That's you!", { rate: 0.9 });
       speakText(line, { rate: 0.9, queue: true });
+    } else if (other) {
+      speakSequence([line], { rates: [0.9], onEnd: function() { telling = false; } });
     } else {
       speakText(line, { rate: 0.9 });
     }
@@ -245,6 +262,7 @@ function dealWalkBoard(greet) {
   board = buildWalkBoard(ladder.getRung(), Math.random, lastBoardKey);
   lastBoardKey = board.key;
   friend = pickFriend();
+  other = board.other === -1 ? null : pickGardenFriend(avatar, friend.key);
   state = walkStartState(board);
   wasted = 0;
   hinted = false;
@@ -252,7 +270,8 @@ function dealWalkBoard(greet) {
   nowhereStreak = 0;
   locked = false;
   renderBoard();
-  sayIntro('Walk to the ' + friend.key + '!', greet);
+  telling = other != null;
+  sayIntro(friendLine(), greet && !other);
   hint.reset(walkHintWaitMs(lastPress));
 }
 
@@ -261,6 +280,7 @@ function enterFreeGarden(greet) {
   boardSerial += 1;
   board = buildFreeGarden();
   friend = null;
+  other = null;
   state = walkStartState(board);
   locked = false;
   renderBoard();
@@ -337,6 +357,12 @@ function showMove(result) {
       playPieceAnimation(youEl, 'is-bumping');
       audio.playBump();
       break;
+    case 'meet':
+      playPieceAnimation(youEl, 'is-bumping');
+      playPieceAnimation(otherEl, 'shake');
+      audio.playSoftTone();
+      speakText(friendLine(), { rate: 0.9 });
+      break;
     default:
       throw new Error('Unknown walk result: ' + result);
   }
@@ -361,6 +387,7 @@ function notePress(wentNowhere) {
 }
 
 function quietForHerTap() {
+  if (telling) return;
   dropIntro();
   cancelSpeech();
 }
@@ -405,6 +432,17 @@ function onFriendTap() {
   playPieceAnimation(friendEl, 'shake');
   audio.playSoftTone();
   flashHelpfulButton();
+  notePress(true);
+}
+
+function onOtherTap() {
+  if (mode !== 'walk' || locked || session.isSessionEnded()) return;
+  telling = false;
+  dropIntro();
+  session.mutateStats(function(stats) { stats.friendTaps += 1; });
+  playPieceAnimation(otherEl, 'shake');
+  audio.playSoftTone();
+  speakText(friendLine(), { rate: 0.9 });
   notePress(true);
 }
 

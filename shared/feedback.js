@@ -261,6 +261,14 @@ function createAudioFeedback() {
     });
   }
 
+  function playSnap() {
+    playAlone('snap', function(line, at) {
+      [587.33, 783.99].forEach(function(freq, index) {
+        playNote(line, { type: 'sine', from: freq, at: at + index * 0.09, level: 0.06, hold: 0.04, fade: 0.03 });
+      });
+    });
+  }
+
   function playBump() {
     playAlone('bump', function(line, at) {
       playNote(line, { type: 'sine', from: 180, to: 110, glide: 0.12, at: at, level: 0.16, hold: 0.06, fade: 0.03 });
@@ -332,7 +340,7 @@ function createAudioFeedback() {
   }
 
   // `whenRunning` lets a game lay down sounds of its own on the same context.
-  return { getAudioCtx, whenRunning, playAlone, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playBump, playClunk, playKnock, playPluck };
+  return { getAudioCtx, whenRunning, playAlone, decode, playChime, playBuzzer, playMatchTone, playSoftTone, playFanfare, playStep, playHop, playSnap, playBump, playClunk, playKnock, playPluck };
 }
 
 const TOUCHES_THAT_ALLOW_SOUND = ['touchend', 'mousedown', 'click'];
