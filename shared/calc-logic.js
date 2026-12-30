@@ -109,7 +109,7 @@ function isOpEnabled(s, phase, op, rules) {
 
 function isDigitEnabled(s, phase, d, rules) {
   if (phase === 'op') return secondNumberAllowed(s.a, s.op, d, rules);
-  if (phase !== 'start' && phase !== 'done') return false;
+  if (phase !== 'start') return false;
   // In Quiz, the number she's asked to make (`rules.target`) can't start a sum:
   // with no 0 to add or take away, a sum that starts with it can never come
   // out right, and pressing the number she'd just been told was the one thing

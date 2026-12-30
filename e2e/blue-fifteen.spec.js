@@ -45,8 +45,8 @@ atEverySize(function (test) {
 
   test('fifteen on a blue ball sets everything off, and on a green one it does not', async ({ page, press, proof }) => {
     await drawLess(page);
-    await visit(page, 'calculator');
     for (const last of ['dot--a', 'dot--b']) {
+      await visit(page, 'calculator');
       for (const key of '9+8=') await press(page.locator('.calc-key[data-key="' + key + '"]'));
       await page.clock.runFor(9000);
       const dots = page.locator('.tray--result .dot');

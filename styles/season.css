@@ -53,7 +53,8 @@
 @media (prefers-color-scheme: light) {
   .season-on .dots-board { background: #f0f5fb; }
 }
-.season-on .count-btn {
+.season-on .count-btn,
+.season-on .recount-btn {
   background: var(--season-ink);
   border-color: #b7d5ee;
   color: #f8faff;
@@ -98,7 +99,8 @@
   --accent-dark: #174648;
   --accent-ink: #133e46;
 }
-[data-season="christmas"] .count-btn:not(.is-counting) { background: #163559; }
+[data-season="christmas"] .count-btn:not(.is-counting),
+[data-season="christmas"] .recount-btn { background: #163559; }
 [data-season="christmas"] .parent-panel { background: #122e58e3; }
 
 /* The garden games, under snow. The white stones get a blue rim, or they would be

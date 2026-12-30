@@ -49,7 +49,7 @@ test('5 - 5 = 0: zero is an answer, said "zero", and from it only plus carries o
   assert.deepStrictEqual(zero, { a: 5, op: '-', b: 5, result: 0 });
   assert.strictEqual(calc.equationText(zero), '5 − 5 = 0');
   assert.strictEqual(calc.equationWords(zero), 'five minus five equals zero');
-  assert.deepStrictEqual(enabledKeys(zero), DIGITS.concat(['+']), 'nothing can be taken from zero');
+  assert.deepStrictEqual(enabledKeys(zero), ['+'], 'nothing can be taken from zero');
   const carried = calc.calcPress(zero, '+');
   assert.deepStrictEqual(carried, { a: 0, op: '+', b: null, result: null });
   assert.deepStrictEqual(enabledKeys(carried), DIGITS);
@@ -69,9 +69,28 @@ test('equals works once: it never repeats', () => {
   assert.strictEqual(calc.calcPress(s, '='), s);
 });
 
-test('after the answer a number starts the next sum', () => {
+test('after the answer no number can wipe the sum: only plus, minus and C are on', () => {
   const s = pressAll(['3', '+', '4', '=']);
-  assert.deepStrictEqual(calc.calcPress(s, '6'), { a: 6, op: null, b: null, result: null });
+  assert.deepStrictEqual(enabledKeys(s), ['+', '-']);
+  assert.ok(calc.isKeyEnabled(s, 'C'));
+  DIGITS.forEach((d) => assert.strictEqual(calc.calcPress(s, d), s, d + ' does nothing'));
+});
+
+test('Quiz: after any answer that isn\'t the number, a sign carries on toward it, and the hint is a key that is on', () => {
+  calc.MAKE_RUNGS.forEach((rung) => {
+    for (let target = rung.min; target <= rung.max; target++) {
+      const rules = calc.makeRules(rung, target);
+      for (const a of DIGITS) for (const op of rung.ops) for (const b of DIGITS) {
+        const s = pressAll([a, op, b, '='], rules);
+        if (s.result == null || s.result === target) continue;
+        const where = a + op + b + ' making ' + target;
+        DIGITS.forEach((d) => assert.ok(!calc.isKeyEnabled(s, d, rules), where));
+        const wayOn = calc.carryKeyToward(s.result, target, rules);
+        assert.ok(wayOn && calc.isKeyEnabled(s, wayOn, rules), where);
+        assert.strictEqual(calc.hintKeyFor(s, target, rules), wayOn, where);
+      }
+    }
+  });
 });
 
 test('C is always on and takes back only the last thing entered', () => {
@@ -119,6 +138,7 @@ test('no run of key presses can make a negative, a two-digit key, or an answer o
   for (const rules of ruleSets) {
     let s = calc.emptyCalc();
     for (let i = 0; i < 400; i++) {
+      if (rules.target != null && s.result === rules.target) s = calc.emptyCalc();
       const keys = enabledKeys(s, rules);
       assert.ok(keys.length > 0, 'some key is always on: ' + JSON.stringify(s) + ' ' + JSON.stringify(rules));
       const k = keys[Math.floor(random() * keys.length)];
@@ -239,7 +259,7 @@ test('the target being off never removes a right answer', () => {
 
 test('Free Play: after the answer, plus and minus carry on from it', () => {
   const s = pressAll(['3', '+', '4', '=']);
-  assert.deepStrictEqual(enabledKeys(s), DIGITS.concat(['+', '-']));
+  assert.deepStrictEqual(enabledKeys(s), ['+', '-']);
   assert.deepStrictEqual(calc.calcPress(s, '+'), { a: 7, op: '+', b: null, result: null });
   assert.deepStrictEqual(calc.calcPress(s, '-'), { a: 7, op: '-', b: null, result: null });
   assert.strictEqual(calc.calcPress(s, '='), s, 'equals still never repeats');

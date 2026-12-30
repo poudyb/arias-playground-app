@@ -285,6 +285,17 @@ function buildDotsBoard(options) {
   countBtn.className = 'count-btn';
   countBtn.setAttribute('aria-label', 'Count them for me');
   countBtn.innerHTML = '<span aria-hidden="true">\ud83d\udd0a</span> 1 2 3';
+
+  const recountBtn = document.createElement('button');
+  recountBtn.type = 'button';
+  recountBtn.className = 'recount-btn';
+  recountBtn.setAttribute('aria-label', 'Count again');
+  recountBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 8.6A8 8 0 1 1 4 12.6"/><path d="M4.6 3.6V9.2H10.2"/><circle cx="12" cy="12.4" r="2.9"/></svg>';
+
+  const countRow = document.createElement('div');
+  countRow.className = 'count-row';
+  countRow.appendChild(countBtn);
+  countRow.appendChild(recountBtn);
   let rings = 0;
 
   function later(fn, ms) {
@@ -370,7 +381,6 @@ function buildDotsBoard(options) {
       }
       tray.appendChild(frame);
     }
-    slots.slice(n).forEach(function(slot) { slot.classList.add('slot--open'); });
     return slots.slice(0, n);
   }
 
@@ -742,6 +752,13 @@ function buildDotsBoard(options) {
     countBtn.blur();
   });
 
+  recountBtn.addEventListener('click', function() {
+    stopAuto();
+    clearCounting();
+    if (options && options.onCountAgain) options.onCountAgain();
+    recountBtn.blur();
+  });
+
   function sayAgain(item) {
     if (options && options.onRecount) options.onRecount(Number(item.textContent));
   }
@@ -821,7 +838,7 @@ function buildDotsBoard(options) {
 
   return {
     el: el,
-    countBtn: countBtn,
+    countRow: countRow,
     onPress: onPress,
     resolve: resolve,
     clear: clear,
@@ -843,6 +860,10 @@ function countingVoice(extra) {
     onRecount: function(n) {
       if (CALC_NUMBER_WORDS[n]) speakText(CALC_NUMBER_WORDS[n], { rate: 1 });
       if (extra) extra();
+    },
+    onCountAgain: function() {
+      audio.playStep();
+      if (extra) extra();
     }
   };
 }
@@ -863,7 +884,7 @@ function enterFreeplay() {
   const ui = buildStage('calc-stage--play');
   const board = buildDotsBoard(countingVoice());
   ui.side.appendChild(board.el);
-  ui.side.appendChild(board.countBtn);
+  ui.side.appendChild(board.countRow);
 
   const calc = buildCalculator({
     getRules: function() { return FREE_RULES; },
@@ -956,7 +977,7 @@ function enterQuiz() {
   const board = buildDotsBoard(countingVoice(function() { hint.poke(); }));
   board.el.classList.add('dots-board--goal');
   ui.side.appendChild(board.el);
-  ui.side.appendChild(board.countBtn);
+  ui.side.appendChild(board.countRow);
 
   let round = null;
   let rung = makeRung(0);
@@ -1059,7 +1080,7 @@ function enterQuiz() {
     }
     const before = calcPhase(prev);
     if ((key === '+' || key === '-') && before === 'done') carriedFrom = prev.result;
-    else if (before === 'done' || before === 'start') carriedFrom = null;
+    else if (before === 'start') carriedFrom = null;
     if (key !== '=') {
       hint.poke();
       return;
@@ -1106,8 +1127,7 @@ function enterQuiz() {
 
   // The dots have landed and she can see it doesn't fit: a gap in the rings,
   // or one left over. That's no wrong answer, it's a step on the way, so no
-  // X: the key that carries on toward the number glows (see wayOnAfterAnswer),
-  // and a number still starts a fresh sum.
+  // X: the key that carries on toward the number glows (see wayOnAfterAnswer).
   function onOnTheWay() {
     hint.registerMiss();
     calc.setLocked(false);

@@ -1,4 +1,4 @@
-const { atEverySize, playUntil, expect } = require('./play');
+const { atEverySize, playUntil, standInVoice, expect } = require('./play');
 
 function answerLanded() {
   return !document.querySelector('.calc-key[data-key="+"]').disabled;
@@ -59,6 +59,7 @@ atEverySize(function (test) {
     await expect(frames.nth(1).locator('.slot')).toHaveCount(10);
     await expect(frames.nth(1).locator('.dot')).toHaveCount(9);
     await expect(frames.nth(1).locator('.slot').last().locator('.dot')).toHaveCount(0);
+    await expect(result.locator('.slot--open'), 'an empty ring in the answer').toHaveCount(0);
     await proof('nineteen-in-ten-frames');
   });
 
@@ -118,6 +119,79 @@ atEverySize(function (test) {
     await expect(page.locator('.calc-key[data-key="7"]')).toBeEnabled();
     await page.clock.runFor(6000);
     await expect(page.locator('.tray--result .dot')).toHaveCount(0);
+  });
+
+  test('after an answer no number can wipe the sum: plus, minus and C are what is left', async ({ page, open, press, proof }) => {
+    const lit = function () {
+      return page.locator('.calc-key:not(:disabled)').evaluateAll(function (keys) { return keys.map(function (key) { return key.dataset.key; }).sort().join(''); });
+    };
+    await open('calculator.html');
+    await type(page, press, ['5', '+', '4', '=']);
+    await landAnswer(page);
+    expect(await lit()).toBe('+-C');
+    await proof('numbers-dark-after-answer');
+    await type(page, press, ['+', '2', '=']);
+    await landAnswer(page);
+    await expect(page.locator('.tray--result .dot')).toHaveCount(11);
+    for (let i = 0; i < 4; i++) await press(page.locator('.calc-key[data-key="C"]'));
+    await expect(page.locator('.calc-key[data-key="7"]')).toBeEnabled();
+  });
+
+  test('counted the wrong way round, she clears the numbers and counts again, so 15 lands on a blue dot', async ({ page, open, press, proof }) => {
+    await open('calculator.html');
+    const again = page.locator('.recount-btn');
+    const counted = page.locator('.dots-board .is-counted');
+    const places = function () {
+      return page.evaluate(function () {
+        return ['.count-btn', '.dots-board', '.calc', '.calc-screen'].map(function (part) {
+          const box = document.querySelector(part).getBoundingClientRect();
+          return [box.x, box.y, box.width, box.height].map(Math.round);
+        });
+      });
+    };
+    await expect(again).toBeHidden();
+    await type(page, press, ['9', '+', '9', '=']);
+    await landAnswer(page);
+    await expect(again).toBeHidden();
+    const before = await places();
+    const green = page.locator('.tray--result .dot:not(.dot--b)');
+    const blue = page.locator('.tray--result .dot--b');
+    await expect(green).toHaveCount(9);
+    for (let i = 0; i < 9; i++) await press(blue.nth(i));
+    for (let i = 0; i < 5; i++) await press(green.nth(i));
+    await expect(counted).toHaveCount(14);
+    await proof('fifteen-would-be-green');
+    await expect(again).toBeVisible();
+    expect(await places(), 'something moved to make room for the button').toEqual(before);
+    const [button, board] = [await again.boundingBox(), await page.locator('.dots-board').boundingBox()];
+    expect(button.y, 'the button lies over the dots').toBeGreaterThanOrEqual(board.y + board.height);
+    expect(button.width).toBeLessThan((await page.locator('.count-btn').boundingBox()).width);
+    await press(again);
+    await expect(counted).toHaveCount(0);
+    await expect(again).toBeHidden();
+    await expect(page.locator('.tray--result .dot')).toHaveCount(18);
+    expect((await page.locator('.calc-screen').innerText()).replace(/\s/g, '')).toBe('9+9=18');
+    for (let i = 0; i < 9; i++) await press(green.nth(i));
+    for (let i = 0; i < 6; i++) await press(blue.nth(i));
+    await expect(blue.nth(5)).toHaveText('15');
+    await proof('fifteen-is-blue');
+  });
+
+  test('counting again before the answer clears both numbers, even while 1 2 3 is counting', async ({ page, open, press }) => {
+    await standInVoice(page, 400);
+    await open('calculator.html');
+    await type(page, press, ['4', '+', '3']);
+    await press(page.locator('.tray--a .dot').first());
+    await press(page.locator('.tray--b .dot').first());
+    await expect(page.locator('.dots-board .is-counted')).toHaveCount(2);
+    await press(page.locator('.recount-btn'));
+    await expect(page.locator('.dots-board .is-counted')).toHaveCount(0);
+    await press(page.locator('.count-btn'));
+    await playUntil(page, function () { return document.querySelectorAll('.is-counted').length >= 2; }, 6000);
+    await press(page.locator('.recount-btn'));
+    await page.clock.runFor(4000);
+    await expect(page.locator('.dots-board .is-counted'), 'it went on counting').toHaveCount(0);
+    expect((await page.locator('.calc-screen').innerText()).replace(/\s/g, '')).toBe('4+3');
   });
 
   test('Quiz has the same C, and lets her change a number', async ({ page, open, press, proof }) => {
