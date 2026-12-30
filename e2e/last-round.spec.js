@@ -21,7 +21,7 @@ const FINISHES = [
   ['spelling.html', 'read', function () { document.querySelector('.choice[data-word="' + WORDS[readTargetIndex] + '"]').click(); }],
   ['spelling.html', 'spell', function () { WORDS[spellTargetIndex].split('').forEach(pressLetter); }],
   ['spelling.html', 'freeplay', function () { WORDS[0].split('').forEach(pressLetter); }],
-  ['calculator.html', 'freeplay', function () { finish.sum(3); }],
+  ['calculator.html', 'freeplay', function () { finish.sum(3); setTimeout(function () { document.querySelector('.count-btn').click(); }, 6000); }],
   ['calculator.html', 'quiz', function () { finish.sum(Number(document.querySelector('.make-goal__num').textContent)); }],
   ['memory.html', null, function () { completeMemoryLevel(); }],
   ['animal-friends.html', 'food', function () { finishRound(); }],
@@ -111,6 +111,58 @@ atEverySize(function (test) {
       expect(await page.evaluate(inBed), 'the cheer is not cut short').toBe(false);
       await playUntil(page, inBed, LONGEST_PARTY_MS);
     });
+  });
+
+  async function answerInTheLastRound(page, open, press, sum) {
+    await openWithAMinuteLeft(page, open, press, 'calculator.html', 'freeplay');
+    await page.clock.fastForward(61000);
+    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    for (const key of sum) await press(page.locator('.calc-key[data-key="' + key + '"]'));
+    await playUntil(page, function () { return !document.querySelector('.calc-key[data-key="+"]').disabled; }, 9000);
+  }
+
+  test('a sum finished in the last round leaves her its dots to count, and counting them all ends it', async ({ page, open, press, proof }) => {
+    await answerInTheLastRound(page, open, press, '9+8=');
+    const dots = page.locator('.tray--result .dot');
+    await expect(dots).toHaveCount(17);
+    for (let i = 0; i < 17; i++) {
+      await page.clock.fastForward(5000);
+      expect(await page.evaluate(inBed), 'bedtime came after ' + i + ' dots').toBe(false);
+      await press(dots.nth(i));
+    }
+    await expect(dots.last()).toHaveText('17');
+    await proof('counted-in-the-last-round');
+    await page.clock.runFor(4000);
+    await press(page.locator('.recount-btn'));
+    await page.clock.runFor(8000);
+    expect(await page.evaluate(inBed), 'she had started to count again').toBe(false);
+    await press(page.locator('.count-btn'));
+    await playUntil(page, function () { return document.querySelectorAll('.tray--result .is-counted').length === 17; }, 20000);
+    await page.clock.runFor(5000);
+    expect(await page.evaluate(inBed), 'the cheer is cut short').toBe(false);
+    await playUntil(page, inBed, 3000);
+  });
+
+  test('an answer she leaves alone in the last round ends a minute after her last touch', async ({ page, open, press }) => {
+    await answerInTheLastRound(page, open, press, '2+3=');
+    await press(page.locator('.tray--result .dot').first());
+    await page.clock.fastForward(55000);
+    expect(await page.evaluate(inBed)).toBe(false);
+    await page.clock.fastForward(6000);
+    expect(await page.evaluate(inBed)).toBe(true);
+  });
+
+  test('the last round has one sum: going on from its answer ends it, and so does an answer with no dots', async ({ page, open, press }) => {
+    await answerInTheLastRound(page, open, press, '2+3=');
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(inBed)).toBe(false);
+    await press(page.locator('.calc-key[data-key="+"]'));
+    expect(await page.evaluate(inBed)).toBe(true);
+    await page.evaluate(function () { sessionStorage.clear(); });
+    await openWithAMinuteLeft(page, open, press, 'calculator.html', 'freeplay');
+    await page.clock.fastForward(61000);
+    for (const key of '5-5=') await press(page.locator('.calc-key[data-key="' + key + '"]'));
+    await playUntil(page, inBed, 9000);
   });
 
   test('in free play, where there is nothing to finish, a last round is a minute long', { tag: '@after-push' }, async ({ page, open, press }) => {

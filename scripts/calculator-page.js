@@ -23,6 +23,7 @@ const QUIZ_HINT_IDLE_MS = 12000;
 // maximum, in case the speech doesn't report back.
 const ANSWER_REST_MS = 350;
 const ANSWER_HOLD_MAX_MS = 4500;
+const COUNTED_REST_MS = 6000;
 
 // Where Quiz sits on its ladder: three clean rounds climb a rung, two with
 // a miss drop one, a round she only got after the hint passes through. Read
@@ -844,6 +845,7 @@ function buildDotsBoard(options) {
     clear: clear,
     setRings: setRings,
     clearCounting: clearCounting,
+    allCounted: allCounted,
     cancel: cancel
   };
 }
@@ -882,7 +884,7 @@ function buildStage(modClass) {
 
 function enterFreeplay() {
   const ui = buildStage('calc-stage--play');
-  const board = buildDotsBoard(countingVoice());
+  const board = buildDotsBoard(countingVoice(endOnceCounted));
   ui.side.appendChild(board.el);
   ui.side.appendChild(board.countRow);
 
@@ -890,6 +892,8 @@ function enterFreeplay() {
     getRules: function() { return FREE_RULES; },
     wayOnAfterAnswer: function() { return CALC_OP_KEYS; },
     onPress: function(key, prev, next) {
+      clearTimeout(countedTimer);
+      if (calcPhase(prev) === 'done' && answer && answer.open && session.endsHere()) return;
       board.onPress(key, prev, next);
       speakKey(key, next);
       if (key === CALC_CLEAR_KEY) {
@@ -907,6 +911,13 @@ function enterFreeplay() {
   });
   ui.stage.appendChild(calc.el);
   let answer = null;
+  let countedTimer = null;
+
+  function endOnceCounted() {
+    clearTimeout(countedTimer);
+    if (calcPhase(calc.getState()) !== 'done' || !board.allCounted()) return;
+    countedTimer = window.setTimeout(session.endsHere, COUNTED_REST_MS);
+  }
 
   function dropAnswer() {
     if (answer) clearTimeout(answer.timer);
@@ -914,14 +925,16 @@ function enterFreeplay() {
   }
 
   function showAnswer(total) {
-    const shown = { timer: null, landed: false, said: false };
+    const shown = { timer: null, landed: false, said: false, open: false };
     answer = shown;
     calc.setLocked(true);
     function goOnWhenSeenAndHeard() {
       if (answer !== shown || !shown.landed || !shown.said) return;
       clearTimeout(shown.timer);
       shown.timer = window.setTimeout(function() {
-        if (!session.endsHere()) calc.setLocked(false);
+        if (total === 0 && session.endsHere()) return;
+        shown.open = true;
+        calc.setLocked(false);
       }, ANSWER_REST_MS);
     }
     board.resolve(function() {
@@ -945,6 +958,7 @@ function enterFreeplay() {
   return {
     calc: calc,
     teardown: function() {
+      clearTimeout(countedTimer);
       dropAnswer();
       board.cancel();
       cancelSpeech();
