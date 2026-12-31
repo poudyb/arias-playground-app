@@ -57,7 +57,8 @@ function plural(count, word) {
 }
 
 function renderSummary(boardEl, stats) {
-  const body = createIntroBody(stats.puzzlesDone === 0 ? 'Fit the pieces to make a picture!' : 'You finished ' + plural(stats.puzzlesDone, 'picture') + '!');
+  if (!stats.puzzlesDone) return;
+  const body = createIntroBody('You finished ' + plural(stats.puzzlesDone, 'picture') + '!');
   // For the grown-up: how the rounds change, which she is never told.
   appendBodyNote(body, 'Now on pictures with ' + TANGRAM_LEVELS[ladder.getRung()].about + '. ' +
     'Two in a row without much trouble move her up; two hard ones move her back.');

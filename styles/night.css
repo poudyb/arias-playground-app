@@ -355,9 +355,6 @@
 
   :root .session-end-card .session-end-sub,
   :root .score-section__body,
-  :root .score-section--muted .score-section__body {
-    color: var(--night-muted);
-  }
 
   :root .score-section {
     background: var(--night-card);

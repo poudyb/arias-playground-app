@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
-const { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS } = require('../shared/bedtime.js');
+const { bedtimeLines, bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS } = require('../shared/bedtime.js');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -12,6 +12,12 @@ function memoryStorage() {
     setItem: function (key, value) { kept.set(key, String(value)); }
   };
 }
+
+test('only an evening ends with sweet dreams', () => {
+  const at = (hour) => bedtimeLines(new Date(2026, 11, 30, hour, 30).getTime());
+  [18, 20, 23, 0, 4].forEach((hour) => assert.deepStrictEqual(at(hour), { headsUp: 'Almost bedtime!', goodbye: 'Sweet dreams!' }));
+  [5, 9, 13, 17].forEach((hour) => assert.doesNotMatch(Object.values(at(hour)).join(' '), /nap|bed|dream/i));
+});
 
 test('the same deadline always puts the same three friends to bed, with the little one in the middle', () => {
   const deadline = 1786530000000;

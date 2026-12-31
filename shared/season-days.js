@@ -50,7 +50,7 @@ function eachYear(fromMonth, fromDay, toMonth, toDay) {
 // `days(year)` is the first and the last day, as day numbers. The first season
 // in the list that has today in it is the one.
 // One day a year everything is blue and about the number 15, the games as well.
-const BLUE_FIFTEEN_DAY = { key: 'blue-fifteen-day', days: eachYear(4, 10, 4, 10) };
+const BLUE_FIFTEEN_DAY = { key: 'blue-fifteen-day', sky: ['#06155a', '#071f72', '#0b3fa5', '#2389cd'], days: eachYear(4, 10, 4, 10) };
 
 const SEASONS = [
   // Before Easter, which it often falls in.
@@ -58,17 +58,21 @@ const SEASONS = [
   // Christmas with fireworks over it, on New Year's Eve and New Year's Day.
   { key: 'new-year', wears: 'christmas', days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
   // The twelfth day of Christmas is January 5, counting Christmas Day as one.
-  { key: 'christmas', days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } },
-  { key: 'valentines', days: eachYear(2, 7, 2, 14) },
+  { key: 'christmas', sky: ['#081937', '#0b254d', '#1a4677', '#6390b8'], days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } },
+  { key: 'valentines', sky: ['#210e35', '#201046', '#4b306a', '#9c5179'], days: eachYear(2, 7, 2, 14) },
   // Before Easter, so that an early Easter leaves it its own day.
-  { key: 'st-patricks', days: eachYear(3, 11, 3, 17) },
+  { key: 'st-patricks', sky: ['#021e2b', '#04373e', '#075450', '#2b7764'], days: eachYear(3, 11, 3, 17) },
   // From Palm Sunday through the Sunday after Easter.
-  { key: 'easter', days: function(year) { return [easterOf(year) - 7, easterOf(year) + 7]; } },
-  { key: 'fourth-of-july', days: eachYear(6, 28, 7, 4) },
-  { key: 'halloween', days: eachYear(10, 15, 10, 31) },
+  { key: 'easter', sky: ['#102340', '#04295b', '#224978', '#7987ac'], days: function(year) { return [easterOf(year) - 7, easterOf(year) + 7]; } },
+  { key: 'fourth-of-july', sky: ['#091932', '#112957', '#1e3465', '#6170a4'], days: eachYear(6, 28, 7, 4) },
+  { key: 'halloween', sky: ['#1a112b', '#361836', '#3a204d', '#653a66'], days: eachYear(10, 15, 10, 31) },
   // From the week before through that Saturday. Advent is never sooner than the day after.
-  { key: 'thanksgiving', days: function(year) { return [thanksgivingOf(year) - 10, thanksgivingOf(year) + 2]; } }
+  { key: 'thanksgiving', sky: ['#19182b', '#383049', '#4a344d', '#83544a'], days: function(year) { return [thanksgivingOf(year) - 10, thanksgivingOf(year) + 2]; } }
 ];
+
+function skyOf(key) {
+  return SEASONS.find(function(season) { return season.key === key; }).sky;
+}
 
 function seasonOn(date) {
   const today = dayNumber(date.getFullYear(), date.getMonth() + 1, date.getDate());
@@ -97,6 +101,15 @@ function seasonToShow(date, search, storage) {
 
 let seasonPainting = null;
 
+function whenPaintingArrives(then) {
+  if (seasonPainting.complete) {
+    window.setTimeout(then, 0);
+    return;
+  }
+  seasonPainting.addEventListener('load', then);
+  seasonPainting.addEventListener('error', then);
+}
+
 if (typeof document !== 'undefined') {
   const season = seasonToShow(new Date(), window.location.search, window.sessionStorage);
   if (season) {
@@ -107,6 +120,8 @@ if (typeof document !== 'undefined') {
     if (document.documentElement.hasAttribute('data-painted')) {
       seasonPainting = new Image();
       seasonPainting.src = 'assets/' + (found.wears || season) + '.webp';
+      const sky = skyOf(found.wears || season);
+      document.documentElement.style.background = 'linear-gradient(' + sky[0] + ', ' + sky[2] + ') fixed';
     }
   }
 }

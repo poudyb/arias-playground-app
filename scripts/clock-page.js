@@ -311,13 +311,12 @@ function buildModeBody(intro, struggled, struggledLabel, note) {
 }
 
 function renderSummary(board, stats) {
-  if (stats.usedMatch) {
+  const matched = stats.matchSuccesses > 0;
+  const quizzed = stats.quizCorrect > 0 || stats.quizWrong > 0;
+  const wentNext = stats.nextCorrect > 0 || stats.nextWrong > 0;
+  if (matched) {
     const rung = matchRung(matchLadder.getRung());
-    const intro = stats.matchSuccesses > 0
-      ? 'You matched the clock ' + stats.matchSuccesses + ' ' + (stats.matchSuccesses === 1 ? 'time' : 'times') + '!'
-      : rung.filled
-        ? "Take away the lines that don't belong to match the clock!"
-        : 'Tap segments to match the clock!';
+    const intro = 'You matched the clock ' + stats.matchSuccesses + ' ' + (stats.matchSuccesses === 1 ? 'time' : 'times') + '!';
     const body = createIntroBody(intro);
     // How far up the ladder she is, in words: the only place it is ever
     // spelled out. She just meets a board that behaves differently.
@@ -326,10 +325,8 @@ function renderSummary(board, stats) {
   }
 
   // Each mode's rung, in words, is the only place it is ever spelled out.
-  if (stats.usedQuiz) {
-    const intro = stats.quizCorrect === 0 && stats.quizWrong === 0
-      ? 'You opened Quiz - listen and pick the time next time!'
-      : 'Quiz: ' + stats.quizCorrect + ' correct' + (stats.quizWrong ? ', ' + stats.quizWrong + ' ' + (stats.quizWrong === 1 ? 'oops tap' : 'oops taps') : '') + '.';
+  if (quizzed) {
+    const intro = 'Quiz: ' + stats.quizCorrect + ' correct' + (stats.quizWrong ? ', ' + stats.quizWrong + ' ' + (stats.quizWrong === 1 ? 'oops tap' : 'oops taps') : '') + '.';
     const label = stats.quizCorrect > 0 ? 'These took an extra try (you got them!):' : 'These were tricky:';
     appendScoreSection(board, {
       icon: '❓',
@@ -338,10 +335,8 @@ function renderSummary(board, stats) {
     });
   }
 
-  if (stats.usedNext) {
-    const intro = stats.nextCorrect === 0 && stats.nextWrong === 0
-      ? 'You opened Next - pick the time that comes next!'
-      : 'Next: ' + stats.nextCorrect + ' correct' + (stats.nextWrong ? ', ' + stats.nextWrong + ' ' + (stats.nextWrong === 1 ? 'oops tap' : 'oops taps') : '') + '.';
+  if (wentNext) {
+    const intro = 'Next: ' + stats.nextCorrect + ' correct' + (stats.nextWrong ? ', ' + stats.nextWrong + ' ' + (stats.nextWrong === 1 ? 'oops tap' : 'oops taps') : '') + '.';
     appendScoreSection(board, {
       icon: '⏭️',
       title: 'Next',
@@ -352,9 +347,9 @@ function renderSummary(board, stats) {
 
   const modes = [];
   if (stats.usedWatch) modes.push('Watch');
-  if (stats.usedMatch) modes.push('Match');
-  if (stats.usedQuiz) modes.push('Quiz');
-  if (stats.usedNext) modes.push('Next');
+  if (matched) modes.push('Match');
+  if (quizzed) modes.push('Quiz');
+  if (wentNext) modes.push('Next');
   if (modes.length > 0) {
     appendScoreSection(board, {
       icon: '🎯',

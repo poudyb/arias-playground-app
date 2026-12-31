@@ -28,18 +28,6 @@ function appendScoreSection(board, options) {
   board.appendChild(sec);
 }
 
-function appendMutedSection(board, options) {
-  const { modClass, icon, title, body } = options;
-  const sec = document.createElement('div');
-  sec.className = 'score-section score-section--muted ' + (modClass || '');
-  sec.appendChild(createScoreTitle(icon, title));
-  const b = document.createElement('div');
-  b.className = 'score-section__body';
-  b.textContent = body;
-  sec.appendChild(b);
-  board.appendChild(sec);
-}
-
 function createPillWrap(items, renderPill) {
   const wrap = document.createElement('div');
   wrap.className = 'score-pill-wrap';

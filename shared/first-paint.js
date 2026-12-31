@@ -1,10 +1,14 @@
-function waitForWholePage() {
-  const wait = document.createElement('link');
-  wait.rel = 'expect';
-  wait.href = '#page-ready';
-  wait.setAttribute('blocking', 'render');
-  document.head.appendChild(wait);
+const pageRoot = document.documentElement;
+const opensFromSavedCopy = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
+
+function showPage() {
+  pageRoot.classList.remove('is-opening');
 }
 
-const opensFromSavedCopy = !!(navigator.serviceWorker && navigator.serviceWorker.controller);
-if (opensFromSavedCopy) waitForWholePage();
+if (opensFromSavedCopy || !pageRoot.hasAttribute('data-cards-first')) {
+  pageRoot.classList.add('is-opening');
+  document.addEventListener('DOMContentLoaded', function() {
+    if (opensFromSavedCopy && seasonPainting) whenPaintingArrives(showPage);
+    else showPage();
+  });
+}

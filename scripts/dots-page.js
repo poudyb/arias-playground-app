@@ -38,14 +38,9 @@ const ladders = {
   letters: createLadderProgression({ storageKey: 'ariaDotsLettersLadder', rungs: DOT_LEVELS.length, promoteAfter: 2, demoteAfter: 2 })
 };
 
-function addSummary(boardEl, kind, icon, title, done, mixedUp, used) {
-  if (!used) {
-    appendMutedSection(boardEl, { icon: icon, title: title, body: 'Not played this time.' });
-    return;
-  }
-  const body = createIntroBody(done === 0
-    ? 'Follow the dots to find the picture!'
-    : 'You drew ' + done + ' picture' + (done === 1 ? '' : 's') + '!');
+function addSummary(boardEl, kind, icon, title, done, mixedUp) {
+  if (!done && !mixedUp.length) return;
+  const body = createIntroBody('You drew ' + done + ' picture' + (done === 1 ? '' : 's') + '!');
   // For the grown-up: how the rounds change, which she is never told.
   appendBodyNote(body, 'Now on ' + DOT_LEVELS[ladders[kind].getRung()].about + '. ' +
     'Two in a row without much trouble move her up; two hard ones move her back.');
@@ -63,8 +58,8 @@ const session = createTimedSession({
   normalizeStats: normalizeDotsStats,
   stopGame: stopDots,
   renderSummary: function(boardEl, stats) {
-    addSummary(boardEl, 'numbers', '🔢', 'Numbers', stats.numbersDone, stats.numbersMixedUp, stats.usedNumbers);
-    addSummary(boardEl, 'letters', '🔤', 'ABC', stats.lettersDone, stats.lettersMixedUp, stats.usedLetters);
+    addSummary(boardEl, 'numbers', '🔢', 'Numbers', stats.numbersDone, stats.numbersMixedUp);
+    addSummary(boardEl, 'letters', '🔤', 'ABC', stats.lettersDone, stats.lettersMixedUp);
     cancelSpeech();
   }
 });
@@ -91,7 +86,10 @@ const board = createPlayCanvas(canvasEl, {
 
 // Canvas text doesn't load a page's font by itself.
 if (document.fonts && document.fonts.load) {
-  document.fonts.load('700 40px ' + letterFont).then(function() { board.wake(); }, function() {});
+  document.fonts.load('700 40px ' + letterFont).then(function() {
+    Object.keys(labelMiddles).forEach(function(label) { delete labelMiddles[label]; });
+    board.wake();
+  }, function() {});
 }
 
 // ---- The board --------------------------------------------------------------------
@@ -251,6 +249,16 @@ function drawDots(ctx) {
   });
 }
 
+const labelMiddles = {};
+
+function labelMiddle(ctx, label, size) {
+  if (!(label in labelMiddles)) {
+    const ink = ctx.measureText(label);
+    labelMiddles[label] = (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 / size;
+  }
+  return labelMiddles[label] * size;
+}
+
 function drawDot(ctx, i, x, y, r) {
   const mark = picture.marks[i];
   const step = mark.turn > 0.5 ? i : stepOn(i);
@@ -276,12 +284,12 @@ function drawDot(ctx, i, x, y, r) {
   ctx.fill();
   ctx.stroke();
   const label = dotLabel(mode, step);
-  ctx.font = '700 ' + r * (label.length > 1 ? 1.08 : 1.3) + 'px ' + letterFont;
+  const size = r * (label.length > 1 ? 1.08 : 1.3);
+  ctx.font = '700 ' + size + 'px ' + letterFont;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  const ink = ctx.measureText(label);
   ctx.fillStyle = filled && isDark(dotColor(step)) ? '#ffffff' : '#263238';
-  ctx.fillText(label, 0, (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2);
+  ctx.fillText(label, 0, labelMiddle(ctx, label, size));
   ctx.restore();
 }
 

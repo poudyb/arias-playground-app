@@ -662,10 +662,6 @@ body {
     background: linear-gradient(135deg, #0b1422 0%, #16243a 100%);
     color: #e0f2ff;
   }
-.score-section--muted .score-section__body {
-    color: #b0bec5;
-    font-weight: 500;
-  }
 .score-section__header {
     display: flex;
     align-items: center;

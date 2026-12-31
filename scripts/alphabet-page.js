@@ -65,18 +65,9 @@ function applyCasePairing() {
 }
 
 function renderSummary(board, stats) {
-  if (caseLevel() > 0) {
-    appendScoreSection(board, {
-      icon: '🔡',
-      title: 'Lowercase',
-      body: 'Reading big-and-small pairs for: ' +
-        pairedLetters().map(function(ch) { return ch.toLowerCase(); }).join(' ') + '.'
-    });
-  }
   renderThreeModeSummary(board, stats, buildModeSummaryConfig({
     freeplay: {
       countField: SYMBOL_CONFIG.freeplayStatField,
-      emptyMessage: SYMBOL_CONFIG.summary.freeplayEmpty,
       countMessage: SYMBOL_CONFIG.summary.freeplayCount
     },
     quiz: {
@@ -84,8 +75,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'Nice work - ' + info.correct + ' quiz ' + (info.correct === 1 ? 'round' : 'rounds') + ' solved!';
         }
-        if (info.struggled.length > 0) return 'You were practicing - keep going next time!';
-        return SYMBOL_CONFIG.summary.quizEmpty;
+        return 'You were practicing - keep going next time!';
       },
       struggledLabel: SYMBOL_CONFIG.summary.quizStruggled,
       renderPill: function(pill, value) { pill.textContent = value; }
@@ -95,8 +85,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'You caught the target ' + info.correct + ' ' + (info.correct === 1 ? 'time' : 'times') + '!';
         }
-        if (info.struggled.length > 0) return 'You were chasing - nice effort!';
-        return SYMBOL_CONFIG.summary.chaseEmpty;
+        return 'You were chasing - nice effort!';
       },
       perfectMessage: 'No mix-ups - sharp tapping! 🎯',
       struggledLabel: function(info) {
@@ -107,6 +96,14 @@ function renderSummary(board, stats) {
       renderPill: function(pill, value) { pill.textContent = value; }
     }
   }));
+  if (board.childElementCount && caseLevel() > 0) {
+    appendScoreSection(board, {
+      icon: '🔡',
+      title: 'Lowercase',
+      body: 'Reading big-and-small pairs for: ' +
+        pairedLetters().map(function(ch) { return ch.toLowerCase(); }).join(' ') + '.'
+    });
+  }
   cancelSpeech();
 }
 

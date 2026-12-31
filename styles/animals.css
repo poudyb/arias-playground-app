@@ -398,10 +398,6 @@ body.chase-active {
 .score-section__title {
     color: #1b5e20;
   }
-.score-section--muted .score-section__body {
-    color: #555;
-    font-weight: 500;
-  }
 .score-pills {
     display: flex;
     flex-wrap: wrap;

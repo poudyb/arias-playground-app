@@ -342,10 +342,6 @@ body.chase-active {
 .score-section--chase {
     background: linear-gradient(135deg, #c5e1a5 0%, #aed581 100%);
   }
-.score-section--muted .score-section__body {
-    color: #555;
-    font-weight: 500;
-  }
 .score-section__head {
     display: flex;
     align-items: center;

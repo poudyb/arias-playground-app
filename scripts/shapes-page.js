@@ -22,7 +22,6 @@ function renderSummary(board, stats) {
   renderThreeModeSummary(board, stats, buildModeSummaryConfig({
     freeplay: {
       countField: 'freeShapes',
-      emptyMessage: 'You opened Free Play - next time, tap shapes to hear colors and names! 🔷',
       countMessage: function(count) {
         return 'You explored shapes ' + count + ' ' + (count === 1 ? 'time' : 'times') + '! 🔷';
       }
@@ -32,8 +31,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'Nice work - ' + info.correct + ' quiz ' + (info.correct === 1 ? 'round' : 'rounds') + ' solved!';
         }
-        if (info.struggled.length > 0) return 'You were practicing - keep going next time!';
-        return 'You opened Quiz - match the voice to the shape next time! 🧩';
+        return 'You were practicing - keep going next time!';
       },
       struggledLabel: function(info) {
         return info.correct > 0
@@ -47,8 +45,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'You caught the target ' + info.correct + ' ' + (info.correct === 1 ? 'time' : 'times') + '!';
         }
-        if (info.struggled.length > 0) return 'You were chasing - nice effort!';
-        return 'You opened Chase - tap the moving shape next time! 🎯';
+        return 'You were chasing - nice effort!';
       },
       perfectMessage: 'No mix-ups - sharp tapping! 🎯',
       struggledLabel: function(info) {
@@ -69,13 +66,8 @@ function plural(count, word) {
 }
 
 function renderSortSummary(board, stats) {
-  if (!stats.visitedSort) {
-    appendMutedSection(board, { modClass: 'score-section--sort', icon: '📦', title: 'Shape Sorter', body: COMMON_NOT_VISITED });
-    return;
-  }
-  const body = createIntroBody(stats.sortBoards === 0
-    ? 'Drop each block in its hole next time!'
-    : 'You filled the toy box ' + plural(stats.sortBoards, 'time') + '!');
+  if (!stats.sortBoards && !stats.sortHard.length) return;
+  const body = createIntroBody('You filled the toy box ' + plural(stats.sortBoards, 'time') + '!');
   appendBodyNote(body, 'Now on boxes with ' + SORT_LEVELS[sortLadder.getRung()].about + '. ' +
     'Two in a row without much trouble move her up; two hard ones move her back.');
   if (stats.sortHard.length) {
@@ -91,13 +83,8 @@ function renderHuntShapePill(pill, shape) {
 }
 
 function renderHuntSummary(board, stats) {
-  if (!stats.visitedHunt) {
-    appendMutedSection(board, { modClass: 'score-section--hunt', icon: '🔍', title: 'Shape Hunt', body: COMMON_NOT_VISITED });
-    return;
-  }
-  const body = createIntroBody(stats.huntFinds === 0
-    ? 'Find the shapes hiding in the pictures next time!'
-    : 'You found ' + plural(stats.huntFinds, 'shape') + ' in the pictures!');
+  if (!stats.huntFinds && !stats.huntStruggled.length) return;
+  const body = createIntroBody('You found ' + plural(stats.huntFinds, 'shape') + ' in the pictures!');
   appendBodyNote(body, 'Now finding ' + HUNT_LEVELS[huntLadder.getRung()].about + '. ' +
     'Two in a row without much trouble move her up; two hard ones move her back.');
   if (stats.huntStruggled.length) {

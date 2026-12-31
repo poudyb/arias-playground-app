@@ -874,7 +874,7 @@
         const u = Math.min(w, h) * 0.075;
         YARD.forEach(function(p, i) { kit.bits[i % kit.bits.length](c, w * p[0], h * (top + (1 - top) * p[1]) + u * (0.4 - hop(i)), u, t); });
       },
-      shore: function(c, w, y, u, t, night, waveAt) {
+      shore: function(c, w, y, u, night) {
         const k = water(night);
         c.fillStyle = k.hills[1];
         c.beginPath();
@@ -884,6 +884,8 @@
         c.fill();
         [[0.045, 0.7], [0.09, 0.86], [0.24, 0.6], [0.28, 0.48], [0.88, 0.6], [0.965, 0.82]].forEach(function(p, i) { kit.tree(c, w * p[0], y - u * 0.12, u * p[1], i, night ? 0.4 : 0.06, k.hills[1]); });
         cottage(c, w * 0.16, y - u * 0.24, u * 0.66, night, kit.house);
+      },
+      afloat: function(c, w, y, u, t, night, waveAt) {
         [[0.37, 0.5, 0], [0.8, 0.6, 1], [0.6, 0.38, 2]].forEach(function(f, i) {
           const x = w * f[0] + Math.sin(t * 0.16 + i * 2) * u * 0.5;
           c.save();
@@ -899,8 +901,11 @@
           kit.charm(c, f * s * 0.72, s * (0.075 - f * f * 0.12), s * 0.052, i, t);
         }
       },
-      seabed: function(c, w, y, u, t) {
-        kit.sea.forEach(function(p) { p[1](c, w * p[0], y + u * 0.14, u * p[2], t); });
+      seabed: function(c, w, y, u) {
+        kit.sea.forEach(function(p) { p[1](c, w * p[0], y + u * 0.14, u * p[2]); });
+      },
+      seabedInMotion: function(c, w, y, u, t) {
+        (kit.seaInMotion || []).forEach(function(p) { p[1](c, w * p[0], y + u * 0.14, u * p[2], t); });
       },
       tint: kit.tint,
       emblem: kit.emblem,
@@ -959,7 +964,7 @@
 
   SEASON_LOOKS.valentines = dress({
     panorama: {
-      sky: ['#210e35', '#201046', '#4b306a', '#9c5179'],
+      sky: skyOf('valentines'),
       ground: ['#775087', '#6f497a', '#502451', '#2f153b'],
       metal: '#efb4ac',
       lights: [[0.06, 0.707, 0.044], [0.113, 0.541, 0.026], [0.154, 0.669, 0.025], [0.111, 0.966, 0.014]]
@@ -1048,7 +1053,7 @@
 
   SEASON_LOOKS['st-patricks'] = dress({
     panorama: {
-      sky: ['#021e2b', '#04373e', '#075450', '#2b7764'],
+      sky: skyOf('st-patricks'),
       ground: ['#286941', '#22614c', '#104641', '#072d35'],
       metal: '#efbf67',
       lights: [[0.083, 0.465, 0.061], [0.077, 0.598, 0.013], [0.897, 0.759, 0.029]]
@@ -1127,7 +1132,7 @@
 
   SEASON_LOOKS.easter = dress({
     panorama: {
-      sky: ['#102340', '#04295b', '#224978', '#7987ac'],
+      sky: skyOf('easter'),
       ground: ['#516f35', '#507344', '#244f55', '#18385a'],
       metal: '#b4c9ec',
       lights: [[0.061, 0.48, 0.02, '#fff3be'], [0.043, 0.654, 0.008, '#fffacd'], [0.929, 0.356, 0.017, '#ffe3bc']]
@@ -1204,7 +1209,7 @@
 
   SEASON_LOOKS['fourth-of-july'] = dress({
     panorama: {
-      sky: ['#091932', '#112957', '#1e3465', '#6170a4'],
+      sky: skyOf('fourth-of-july'),
       ground: ['#273f75', '#2a4170', '#192e59', '#0d2046'],
       metal: '#d8b489',
       lights: [[0.092, 0.36, 0.045], [0.03, 0.65, 0.022], [0.107, 0.644, 0.016], [0.774, 0.75, 0.01], [0.805, 0.714, 0.011]]
@@ -1268,7 +1273,8 @@
       flag(c, 0, -r * 1.62, r * 0.34, t);
     },
     charm: function(c, x, y, r, i) { A.star(c, x, y, r * 1.1, ['#ff5a64', '#ffffff', '#5f9bff'][i % 3]); },
-    sea: [[0.25, function(c, x, y, u, t) { smallFlag(c, x, y, u, t); }, 0.95], [0.62, function(c, x, y, u) { A.star(c, x, y - u * 0.45, u * 0.5, '#ffd54f'); }, 0.55], [0.665, function(c, x, y, u) { A.star(c, x, y - u * 0.4, u * 0.5, '#ff5a64'); }, 0.4], [0.58, function(c, x, y, u) { A.star(c, x, y - u * 0.4, u * 0.5, '#5f9bff'); }, 0.36]],
+    seaInMotion: [[0.25, smallFlag, 0.95]],
+    sea: [[0.62, function(c, x, y, u) { A.star(c, x, y - u * 0.45, u * 0.5, '#ffd54f'); }, 0.55], [0.665, function(c, x, y, u) { A.star(c, x, y - u * 0.4, u * 0.5, '#ff5a64'); }, 0.4], [0.58, function(c, x, y, u) { A.star(c, x, y - u * 0.4, u * 0.5, '#5f9bff'); }, 0.36]],
     tint: { stone: ['#ffffff', '#7fa050'], berry: '#e0404d', flowers: ['#e0404d', '#5f8fe8'], card: ['#4169bd', '#2b4c9b', '#182c61'], shelf: ['#d8323f', '#2b4c9b'] },
     emblem: function(c) { A.star(c, 0, 0.06, 1.02, '#ffffff'); A.star(c, 0, 0.06, 0.74, '#e0404d'); }
   });
@@ -1318,7 +1324,7 @@
 
   SEASON_LOOKS.halloween = dress({
     panorama: {
-      sky: ['#1a112b', '#361836', '#3a204d', '#653a66'],
+      sky: skyOf('halloween'),
       ground: ['#65412f', '#58354a', '#41234c', '#211432'],
       metal: '#d2845f',
       lights: [[0.045, 0.63, 0.041], [0.104, 0.41, 0.041], [0.892, 0.14, 0.067, '#ffecb8'], [0.886, 0.8, 0.054, '#ff982f'], [0.161, 0.605, 0.035]]
@@ -1411,7 +1417,7 @@
 
   SEASON_LOOKS.thanksgiving = dress({
     panorama: {
-      sky: ['#19182b', '#383049', '#4a344d', '#83544a'],
+      sky: skyOf('thanksgiving'),
       ground: ['#9f5e32', '#935032', '#613444', '#372133'],
       metal: '#d7a454',
       lights: [[0.554, 0.762, 0.046, '#ffee91'], [0.19, 0.82, 0.018], [0.129, 0.669, 0.016]]
@@ -1517,7 +1523,7 @@
 
   SEASON_LOOKS['blue-fifteen-day'] = dress({
     panorama: {
-      sky: ['#06155a', '#071f72', '#0b3fa5', '#2389cd'],
+      sky: skyOf('blue-fifteen-day'),
       ground: ['#97c9ff', '#2a79d6', '#0549b2', '#071955'],
       metal: '#76bdff',
       lights: [[0.11, 0.76, 0.05, '#fef3cd'], [0.107, 0.55, 0.033, '#fff9ed'], [0.877, 0.198, 0.023, '#b9eeff'], [0.849, 0.28, 0.02, '#b9eeff']]

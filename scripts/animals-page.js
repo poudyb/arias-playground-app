@@ -23,7 +23,6 @@ function renderSummary(board, stats) {
   renderThreeModeSummary(board, stats, buildModeSummaryConfig({
     freeplay: {
       countField: 'freeAnimals',
-      emptyMessage: 'You opened Free Play - next time, tap lots of animals to hear every sound! 🌿',
       countMessage: function(count) {
         return 'You tapped animals ' + count + ' ' + (count === 1 ? 'time' : 'times') + '! 🌿';
       }
@@ -33,8 +32,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'Nice work - ' + info.correct + ' quiz ' + (info.correct === 1 ? 'round' : 'rounds') + ' solved!';
         }
-        if (info.struggled.length > 0) return 'You were practicing - keep going next time!';
-        return 'You opened Quiz - match sounds to animals next time! 🧩';
+        return 'You were practicing - keep going next time!';
       },
       struggledLabel: function(info) {
         return info.correct > 0
@@ -48,8 +46,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'You caught the target ' + info.correct + ' ' + (info.correct === 1 ? 'time' : 'times') + '!';
         }
-        if (info.struggled.length > 0) return 'You were chasing - nice effort!';
-        return 'You opened Chase - tap the moving animal next time! 🎯';
+        return 'You were chasing - nice effort!';
       },
       perfectMessage: 'No mix-ups - sharp tapping! 🎯',
       struggledLabel: function(info) {

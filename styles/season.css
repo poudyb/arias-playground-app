@@ -1,6 +1,7 @@
 /* What shared/season.js puts on a page for a holiday. Every page links this last.
    All of it hangs off <html data-season>, so on an ordinary day none of it applies,
    and none of it ever takes a tap. */
+:root[data-season][data-painted] body { background: transparent; }
 .season-layer, .season-ledges, .season-pile { pointer-events: none; }
 .season-scene, .season-air, .season-front { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
 .season-scene, .season-air { z-index: -1; }

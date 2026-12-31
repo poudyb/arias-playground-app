@@ -1169,9 +1169,7 @@ function enterQuiz() {
 // ---- Summary, modes, page ------------------------------------------------------
 
 function freePlaySummary(stats) {
-  const body = createIntroBody(stats.playSums > 0
-    ? 'You did ' + stats.playSums + ' ' + (stats.playSums === 1 ? 'sum' : 'sums') + ' on the calculator!'
-    : 'You opened Free Play - press a number, plus or minus, and another number next time!');
+  const body = createIntroBody('You did ' + stats.playSums + ' ' + (stats.playSums === 1 ? 'sum' : 'sums') + ' on the calculator!');
   if (stats.playSeen.length > 0) {
     appendBodyNote(body, 'Some you tried:').style.fontWeight = '600';
     body.appendChild(createPillWrap(stats.playSeen, function(pill, text) { pill.textContent = text; }));
@@ -1180,9 +1178,7 @@ function freePlaySummary(stats) {
 }
 
 function quizSummary(stats) {
-  const intro = stats.quizCorrect === 0
-    ? 'You opened Quiz - make the number with the calculator next time!'
-    : 'Quiz: ' + stats.quizCorrect + ' made' + (stats.quizCarried ? ', ' + stats.quizCarried + ' by carrying on from an answer' : '') + '.';
+  const intro = 'Quiz: ' + stats.quizCorrect + ' made' + (stats.quizCarried ? ', ' + stats.quizCarried + ' by carrying on from an answer' : '') + '.';
   const body = createIntroBody(intro);
   // Where she is on the ladder, in words: the only place it is ever said.
   appendBodyNote(body, makeRung(makeLadder.getRung()).note);
@@ -1194,10 +1190,10 @@ function quizSummary(stats) {
 }
 
 function renderSummary(boardEl, stats) {
-  if (stats.usedFreeplay) {
+  if (stats.playSums) {
     appendScoreSection(boardEl, { modClass: 'score-section--free', icon: '🧮', title: 'Free Play', body: freePlaySummary(stats) });
   }
-  if (stats.usedQuiz) {
+  if (stats.quizCorrect || stats.quizStruggled.length) {
     appendScoreSection(boardEl, { modClass: 'score-section--quiz', icon: '🎯', title: 'Quiz', body: quizSummary(stats) });
   }
   cancelSpeech();

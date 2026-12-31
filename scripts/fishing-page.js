@@ -71,14 +71,14 @@ const ladder = createLadderProgression({
 });
 
 function renderSummary(boardEl, stats) {
-  appendScoreSection(boardEl, {
-    icon: '🎣', title: 'Free Play',
-    body: createIntroBody(stats.freeCaught === 0
-      ? 'Drop the hook in and see who bites!'
-      : 'You caught ' + stats.freeCaught + (stats.freeCaught === 1 ? ' thing!' : ' things!'))
-  });
-  if (stats.usedCatch) {
-    const body = createIntroBody(stats.wishesDone === 0 ? 'Listen, then catch the right fish!' : 'You found the right fish ' + stats.wishesDone + (stats.wishesDone === 1 ? ' time!' : ' times!'));
+  if (stats.freeCaught) {
+    appendScoreSection(boardEl, {
+      icon: '🎣', title: 'Free Play',
+      body: createIntroBody('You caught ' + stats.freeCaught + (stats.freeCaught === 1 ? ' thing!' : ' things!'))
+    });
+  }
+  if (stats.wishesDone || stats.wishesHard.length) {
+    const body = createIntroBody('You found the right fish ' + stats.wishesDone + (stats.wishesDone === 1 ? ' time!' : ' times!'));
     // For the grown-up: how the rounds change, which she is never told.
     appendBodyNote(body, 'Now on ' + FISHING_LEVELS[ladder.getRung()].about + '. ' +
       'Three right the first time move her up; three with a wrong fish move her back.');
@@ -87,8 +87,6 @@ function renderSummary(boardEl, stats) {
       body.appendChild(createPillWrap(stats.wishesHard, function(pill, words) { pill.textContent = words; }));
     }
     appendScoreSection(boardEl, { icon: '👂', title: 'Catch It', body: body });
-  } else {
-    appendMutedSection(boardEl, { icon: '👂', title: 'Catch It', body: 'Not played this time.' });
   }
   cancelSpeech();
 }
@@ -1050,8 +1048,15 @@ function drawSky(ctx) {
     drawCloud(ctx, ((i * 0.31 * span + clock * 7 * (0.6 + (i % 3) * 0.3)) % span) - r * 2.5, h * (0.2 + (i * 0.37 % 1) * 0.42), r, night ? 'rgba(170, 180, 230, 0.3)' : null);
   }
   SEASON.passBy(ctx, w, h * 0.42, sea.unit * 0.5, clock);
+  board.drawStill('shore', { top: sea.top - sea.unit * 1.5, bottom: sea.top + sea.unit * 0.6 }, night, drawShore);
+  if (SEASON.afloat) SEASON.afloat(ctx, w, sea.top, sea.unit, clock, night, waveAt);
+}
+
+function drawShore(ctx) {
+  const night = nightQuery.matches;
+  const w = sea.w;
   if (SEASON.shore) {
-    SEASON.shore(ctx, w, sea.top, sea.unit, clock, night, waveAt);
+    SEASON.shore(ctx, w, sea.top, sea.unit, night);
     return;
   }
   // A far island.
@@ -1062,12 +1067,19 @@ function drawSky(ctx) {
   ctx.fill();
 }
 
+const SURFACE_STEPS = 90;
+let surface = [];
+
+function stepSurface() {
+  surface = Array.from({ length: SURFACE_STEPS + 1 }, function(_, i) {
+    const x = i / SURFACE_STEPS * sea.w;
+    return [x, sea.top + waveAt(x)];
+  });
+}
+
 function traceSurface(ctx, lift) {
   ctx.beginPath();
-  for (let i = 0; i <= 90; i++) {
-    const x = i / 90 * sea.w;
-    ctx[i ? 'lineTo' : 'moveTo'](x, sea.top + waveAt(x) + lift);
-  }
+  surface.forEach(function(p, i) { ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1] + lift); });
 }
 
 function drawWater(ctx) {
@@ -1099,6 +1111,21 @@ function drawFloor(ctx) {
   const w = sea.w;
   const h = sea.h;
   const u = sea.unit;
+  board.drawStill('seabed', { top: sea.floor - u * 2.4, bottom: h }, night, drawSeabed);
+  const weeds = night ? ['#1d5a45', '#1b6058', '#2f6b4a'] : ['#2e9e5b', '#00a08a', '#66bb6a'];
+  drawWeed(ctx, w * 0.05, sea.floor + u * 0.1, u * 1.9, clock, weeds[0]);
+  drawWeed(ctx, w * 0.95, sea.floor + u * 0.1, u * 2.3, clock, weeds[1]);
+  drawWeed(ctx, w * 0.87, sea.floor + u * 0.1, u * 1.2, clock, weeds[2]);
+  drawWeed(ctx, w * 0.42, sea.floor + u * 0.05, u * 1, clock, weeds[2]);
+  if (SEASON.seabedInMotion) SEASON.seabedInMotion(ctx, w, sea.floor, u, clock);
+  drawHill(ctx, w, h, sea.floor + u * 0.06, u * 0.08, 3.4, night ? '#6d7c8c' : '#ffe0a6');
+}
+
+function drawSeabed(ctx) {
+  const night = nightQuery.matches;
+  const w = sea.w;
+  const h = sea.h;
+  const u = sea.unit;
   drawHill(ctx, w, h, sea.floor - u * 0.22, u * 0.13, 1, night ? '#5c6b7d' : '#f0c27b');
   // Rocks and coral.
   [[0.13, 0.42, '#78909c'], [0.2, 0.26, '#90a4ae'], [0.68, 0.34, '#78909c']].forEach(function(rock) {
@@ -1123,13 +1150,7 @@ function drawFloor(ctx) {
     }
     ctx.stroke();
   });
-  const weeds = night ? ['#1d5a45', '#1b6058', '#2f6b4a'] : ['#2e9e5b', '#00a08a', '#66bb6a'];
-  drawWeed(ctx, w * 0.05, sea.floor + u * 0.1, u * 1.9, clock, weeds[0]);
-  drawWeed(ctx, w * 0.95, sea.floor + u * 0.1, u * 2.3, clock, weeds[1]);
-  drawWeed(ctx, w * 0.87, sea.floor + u * 0.1, u * 1.2, clock, weeds[2]);
-  drawWeed(ctx, w * 0.42, sea.floor + u * 0.05, u * 1, clock, weeds[2]);
-  if (SEASON.seabed) SEASON.seabed(ctx, w, sea.floor, u, clock, night);
-  drawHill(ctx, w, h, sea.floor + u * 0.06, u * 0.08, 3.4, night ? '#6d7c8c' : '#ffe0a6');
+  if (SEASON.seabed) SEASON.seabed(ctx, w, sea.floor, u, night);
 }
 
 function drawBoat(ctx) {
@@ -1374,6 +1395,7 @@ function drawFrame(ctx, w, h, dt) {
   stepBits(dt);
   if (catchShow) stepShow(dt);
   if (mode === 'catch') stepBucket(dt);
+  stepSurface();
 
   drawSky(ctx);
   drawBoat(ctx);

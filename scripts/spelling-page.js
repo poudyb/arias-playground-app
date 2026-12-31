@@ -80,18 +80,16 @@ function sayAgainAfterMiss() {
 }
 
 function renderSummary(board, stats) {
-  appendScoreSection(board, {
-    modClass: 'score-section--free',
-    icon: '✏️',
-    title: 'Free Play',
-    body: stats.freeWords > 0
-      ? 'You spelled ' + stats.freeWords + ' ' + (stats.freeWords === 1 ? 'word' : 'words') + '! 🎉'
-      : 'You opened Free Play - tap letters to build words next time!'
-  });
-  if (stats.usedQuiz || stats.quizCorrect > 0) {
-    const body = createIntroBody(stats.quizCorrect > 0
-      ? 'You found ' + stats.quizCorrect + ' ' + (stats.quizCorrect === 1 ? 'picture' : 'pictures') + '!'
-      : 'You opened Quiz - match the word to its picture next time!');
+  if (stats.freeWords > 0) {
+    appendScoreSection(board, {
+      modClass: 'score-section--free',
+      icon: '✏️',
+      title: 'Free Play',
+      body: 'You spelled ' + stats.freeWords + ' ' + (stats.freeWords === 1 ? 'word' : 'words') + '! 🎉'
+    });
+  }
+  if (stats.quizCorrect > 0) {
+    const body = createIntroBody('You found ' + stats.quizCorrect + ' ' + (stats.quizCorrect === 1 ? 'picture' : 'pictures') + '!');
     // How much help she is on, in words: the only place it is ever spelled out.
     appendBodyNote(body, quizRung(quizLadder.getRung()).note);
     appendScoreSection(board, {
@@ -101,11 +99,9 @@ function renderSummary(board, stats) {
       body: body
     });
   }
-  if (stats.usedRead || stats.readCorrect > 0) {
-    const body = createIntroBody(stats.readCorrect > 0
-      ? 'You read ' + stats.readCorrect + ' ' + (stats.readCorrect === 1 ? 'word' : 'words') + '!' +
-        (stats.readWrong ? ' (' + stats.readWrong + ' ' + (stats.readWrong === 1 ? 'oops tap' : 'oops taps') + ')' : '')
-      : 'You opened Read It - pick the word that matches the picture next time!');
+  if (stats.readCorrect > 0 || stats.readWrong > 0) {
+    const body = createIntroBody('You read ' + stats.readCorrect + ' ' + (stats.readCorrect === 1 ? 'word' : 'words') + '!' +
+        (stats.readWrong ? ' (' + stats.readWrong + ' ' + (stats.readWrong === 1 ? 'oops tap' : 'oops taps') + ')' : ''));
     appendBodyNote(body, readRung(readLadder.getRung()).note);
     appendScoreSection(board, {
       modClass: 'score-section--read',
@@ -114,14 +110,12 @@ function renderSummary(board, stats) {
       body: body
     });
   }
-  if (stats.usedSpell || stats.spellCorrect > 0) {
+  if (stats.spellCorrect > 0) {
     appendScoreSection(board, {
       modClass: 'score-section--spell',
       icon: '✏️',
       title: 'Spell It',
-      body: stats.spellCorrect > 0
-        ? 'You spelled ' + stats.spellCorrect + ' ' + (stats.spellCorrect === 1 ? 'word' : 'words') + ' from pictures!'
-        : 'You opened Spell It - sound out the word next time!'
+      body: 'You spelled ' + stats.spellCorrect + ' ' + (stats.spellCorrect === 1 ? 'word' : 'words') + ' from pictures!'
     });
   }
   cancelSpeech();

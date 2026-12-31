@@ -1,8 +1,9 @@
 const { atEverySize, drawLess, playUntil, standInVoice, expect } = require('./play');
 
-const GOODNIGHT = 'Sweet dreams!';
+const GOODNIGHT = 'All done! Bye-bye!';
+const LAST_ROUND = 'Last one!';
 const HUSH = 'Shh!';
-const HEADS_UP = 'Almost nap time!';
+const HEADS_UP = 'Almost all done!';
 
 async function playFor(page, openFromHome, minutes) {
   await page.goto('/index.html');
@@ -59,7 +60,13 @@ atEverySize(function (test) {
     await expect(page.locator('#play-timer')).toHaveText('Last round');
     await expect(page.locator('#session-end-overlay')).toBeHidden();
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
+    await page.clock.runFor(1500);
+    const timesSaid = async function () { return (await said(page)).filter(function (line) { return line === LAST_ROUND; }).length; };
+    expect(await timesSaid(), 'the voice says it is the last one, once').toBe(1);
     await proof('last-round');
+    await page.locator('#play-timer').dispatchEvent('pointerdown');
+    await page.clock.runFor(700);
+    expect(await timesSaid(), 'and says it again when she touches it').toBe(2);
 
     await page.clock.runFor(20000);
     await expect(page.locator('#session-end-overlay')).toBeHidden();

@@ -82,6 +82,8 @@ function createAudioFeedback() {
     return ctx.resume();
   }
 
+  window.addEventListener('load', function() { window.setTimeout(ensureAudioCtx, 0); });
+
   function getAudioCtx() {
     const ctx = ensureAudioCtx();
     const resumed = resumeAudioCtx(ctx);

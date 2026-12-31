@@ -59,17 +59,14 @@ const LEARNING_SYMBOLS_CONFIG = {
   touchHint: 'Tap any number!',
   keyboardHint: 'Press any number!',
   summary: {
-    freeplayEmpty: 'You opened Free Play - next time, tap lots of numbers to count along! 🔢',
     freeplayCount: function(count) {
       return 'You explored ' + count + ' ' + (count === 1 ? 'number' : 'numbers') + '! 🔢';
     },
-    quizEmpty: 'You opened Quiz - try solving number puzzles next time! 🧩',
     quizStruggled: function(info) {
       return info.correct > 0
         ? 'These numbers took an extra try (you got them!):'
         : 'These numbers needed another try:';
-    },
-    chaseEmpty: 'You opened Chase - tap the right number next time! 🎯'
+    }
   },
   speakItem: function(item) {
     return NUMBER_WORDS[item] || item;

@@ -388,7 +388,6 @@ body {
 .score-section--quiz { background: linear-gradient(135deg, #90caf9 0%, #64b5f6 100%); }
 .score-section--read { background: linear-gradient(135deg, #ce93d8 0%, #ba68c8 100%); }
 .score-section--spell { background: linear-gradient(135deg, #a5d6a7 0%, #81c784 100%); }
-.score-section--muted .score-section__body { color: #555; font-weight: 500; }
 .score-section__header {
   display: flex;
   align-items: center;

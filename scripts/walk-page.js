@@ -53,14 +53,11 @@ function plural(count, word) {
 }
 
 function freePlaySummary(stats) {
-  if (stats.freeSteps + stats.freeJumps === 0) return 'You opened Free Play - tap an arrow to walk next time!';
   return 'You took ' + plural(stats.freeSteps, 'step') + ' and jumped ' + plural(stats.freeJumps, 'time') + '!';
 }
 
 function walkSummary(stats) {
-  const body = createIntroBody(stats.walkFriends === 0
-    ? 'Tap the arrows to walk to a friend!'
-    : 'You walked to ' + plural(stats.walkFriends, 'friend') + '!');
+  const body = createIntroBody('You walked to ' + plural(stats.walkFriends, 'friend') + '!');
   // For the grown-up: how the boards change, which she is never told.
   appendBodyNote(body, 'Now on boards with ' + WALK_LEVELS[ladder.getRung()].about + '. ' +
     'A board where no more than one press went nowhere moves her up; two messy boards in a row move her back' +
@@ -72,10 +69,10 @@ function walkSummary(stats) {
 }
 
 function renderSummary(boardEl, stats) {
-  if (stats.usedFreeplay) {
+  if (stats.freeSteps || stats.freeJumps) {
     appendScoreSection(boardEl, { icon: '🌳', title: 'Free Play', body: freePlaySummary(stats) });
   }
-  if (stats.usedWalk) {
+  if (stats.walkFriends) {
     appendScoreSection(boardEl, { icon: '🐾', title: 'Walk It', body: walkSummary(stats) });
   }
   cancelSpeech();

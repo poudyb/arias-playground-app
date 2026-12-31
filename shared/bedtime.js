@@ -3,9 +3,8 @@ const BEDTIME_FRIENDS = ['pig', 'rabbit', 'cat', 'dog', 'sheep', 'bear', 'fox', 
 const BEDTIME_CAPS = [['#7986cb', '#ffffff'], ['#4db6ac', '#fff59d'], ['#f06292', '#ffffff']];
 const BEDTIME_QUILT = ['#f48fb1', '#90caf9', '#ffe082', '#a5d6a7'];
 const BEDTIME_HEADS_UP_MS = 60 * 1000;
-const BEDTIME_GOODNIGHT_LINE = 'Sweet dreams!';
+const BEDTIME_EVENING = [18, 5];
 const BEDTIME_HUSH_LINE = 'Shh!';
-const BEDTIME_HEADS_UP_LINE = 'Almost nap time!';
 const BEDTIME_CARD_AT = 5;
 const BEDTIME_HUSH_REST_S = 30;
 const BEDTIME_STIR_S = 1.1;
@@ -14,6 +13,13 @@ const BEDTIME_PEEK_S = 4;
 const BEDTIME_GRIN_S = 0.9;
 const BEDTIME_ROOM = { width: 1000, height: 760 };
 const BEDTIME_SMALLEST_SCALE = 0.15;
+
+function bedtimeLines(endsAt) {
+  const hour = new Date(endsAt).getHours();
+  return hour >= BEDTIME_EVENING[0] || hour < BEDTIME_EVENING[1]
+    ? { headsUp: 'Almost bedtime!', goodbye: 'Sweet dreams!' }
+    : { headsUp: 'Almost all done!', goodbye: 'All done! Bye-bye!' };
+}
 
 function bedtimeFriends(seed) {
   let s = Math.abs(Math.floor(seed)) % 2147483646 + 1;
@@ -563,7 +569,7 @@ function createBedtime() {
     layout(s);
     if (show) setTimeout(function () { overlay.classList.remove('is-tucking-in'); }, BEDTIME_CARD_AT * 1000);
     if (firstTime && speechUnlocked) {
-      setTimeout(function () { speakText(BEDTIME_GOODNIGHT_LINE, { queue: true }); }, 3600);
+      setTimeout(function () { speakText(bedtimeLines(endsAt).goodbye, { queue: true }); }, 3600);
     }
     s.resizer = new ResizeObserver(relayout);
     s.resizer.observe(overlay);
@@ -586,6 +592,7 @@ function createBedtime() {
     if (peeking || !bedtimeNeedsHeadsUp(bedtimeNotes(window.localStorage, deadline.endsAt), deadline, left)) return;
     noteBedtime(window.localStorage, deadline.endsAt, 'warned');
     const friend = friendsFor(deadline.endsAt)[0];
+    const line = bedtimeLines(deadline.endsAt).headsUp;
     const canvas = document.createElement('canvas');
     canvas.className = 'bedtime-peek';
     canvas.setAttribute('aria-hidden', 'true');
@@ -600,9 +607,9 @@ function createBedtime() {
     canvas.addEventListener('pointerdown', function(event) {
       event.preventDefault();
       grinAt = (performance.now() - start) / 1000;
-      speakText(BEDTIME_HEADS_UP_LINE);
+      speakText(line);
     });
-    setTimeout(function () { speakText(BEDTIME_HEADS_UP_LINE, { queue: true }); }, 700);
+    setTimeout(function () { speakText(line, { queue: true }); }, 700);
     function draw(now) {
       const t = (now - start) / 1000;
       if (t > BEDTIME_PEEK_S) {
@@ -634,5 +641,5 @@ function createBedtime() {
 const BEDTIME = typeof document === 'undefined' ? null : createBedtime();
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS };
+  module.exports = { bedtimeLines, bedtimeFriends, bedtimeNotes, noteBedtime, bedtimeNeedsHeadsUp, bedtimeStage, bedtimeScale, BEDTIME_FRIENDS, BEDTIME_HEADS_UP_MS };
 }

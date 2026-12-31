@@ -68,10 +68,8 @@ function keep(key, value) {
 // ---- For the grown-up ----------------------------------------------------------------
 
 function renderSummary(boardEl, stats) {
-  if (stats.usedLetters) {
-    const body = createIntroBody(stats.lettersDone === 0
-      ? 'Pick a marker and write a letter!'
-      : 'You wrote ' + stats.lettersDone + ' letter' + (stats.lettersDone === 1 ? '' : 's') + '!');
+  if (stats.lettersDone || stats.lettersHard.length) {
+    const body = createIntroBody('You wrote ' + stats.lettersDone + ' letter' + (stats.lettersDone === 1 ? '' : 's') + '!');
     // How much help each letter comes with, which she is never told.
     const own = Object.keys(book).filter(function(key) { return book[key].own; });
     if (own.length) {
@@ -89,15 +87,11 @@ function renderSummary(boardEl, stats) {
       body.appendChild(createPillWrap(stats.lettersHard, function(pill, key) { pill.textContent = key; }));
     }
     appendScoreSection(boardEl, { icon: '✏️', title: 'Letters', body: body });
-  } else {
-    appendMutedSection(boardEl, { icon: '✏️', title: 'Letters', body: 'Not played this time.' });
   }
-  if (stats.usedWords) {
-    const body = createIntroBody(stats.wordsWritten.length === 0 ? 'Trace every letter to write a word!' : 'You wrote these words!');
-    if (stats.wordsWritten.length) body.appendChild(createPillWrap(stats.wordsWritten, function(pill, word) { pill.textContent = word; }));
+  if (stats.wordsWritten.length) {
+    const body = createIntroBody('You wrote these words!');
+    body.appendChild(createPillWrap(stats.wordsWritten, function(pill, word) { pill.textContent = word; }));
     appendScoreSection(boardEl, { icon: '📖', title: 'Words', body: body });
-  } else {
-    appendMutedSection(boardEl, { icon: '📖', title: 'Words', body: 'Not played this time.' });
   }
   cancelSpeech();
 }

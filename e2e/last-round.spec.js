@@ -92,7 +92,46 @@ async function openWithAMinuteLeft(page, open, press, game, mode) {
   if (await button.count()) await press(button);
 }
 
+let sizes = 0;
+
 atEverySize(function (test) {
+  if (sizes++ === 0) {
+    test('the rundown says nothing about what she did not play', { tag: '@core' }, async ({ page, open }) => {
+      const games = Array.from(new Set(FINISHES.map(function ([game]) { return game; })));
+      for (const game of games) {
+        await page.evaluate(function () {
+          localStorage.setItem('ariaPortalPlayTimer', JSON.stringify({ endsAt: Date.now() - 1000, limitMinutes: 2 }));
+        });
+        await open(game);
+        await expect(page.locator('body'), game).toHaveClass(/session-ended/);
+        await expect(page.locator('.score-section'), game).toHaveCount(0);
+        await expect(page.locator('.session-end-sub'), game).toBeHidden();
+      }
+    });
+  }
+
+  test('the last-round badge covers neither Home nor a mode button', { tag: '@core' }, async ({ page, open, proof }) => {
+    for (const size of [null, { width: 390, height: 664 }]) {
+      if (size) await page.setViewportSize(size);
+      for (const game of Array.from(new Set(FINISHES.map(function ([game]) { return game; })))) {
+        await page.evaluate(function () {
+          localStorage.setItem('ariaPortalPlayTimer', JSON.stringify({ endsAt: Date.now() + 500, limitMinutes: 1 }));
+        });
+        await open(game);
+        await page.clock.runFor(1100);
+        await expect(page.locator('#play-timer'), game).toHaveClass(/is-last/);
+        expect(await page.evaluate(function () {
+          const badge = document.getElementById('play-timer').getBoundingClientRect();
+          return Array.from(document.querySelectorAll('.mode-btn, #link-home')).filter(function (el) {
+            const r = el.getBoundingClientRect();
+            return r.right > badge.left && r.left < badge.right && r.bottom > badge.top && r.top < badge.bottom;
+          }).map(function (el) { return el.textContent.trim(); });
+        }), game).toEqual([]);
+      }
+      await proof('last-round-badge-' + (size ? 'phone' : 'here'));
+    }
+  });
+
   FINISHES.forEach(function ([game, mode, finishIt]) {
     test('she finishes what she is on, cheers and all, before the friends go to bed, ' + game + ' ' + (mode || ''), { tag: '@after-push' }, async ({ page, open, press }) => {
       await openWithAMinuteLeft(page, open, press, game, mode);

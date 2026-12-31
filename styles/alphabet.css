@@ -283,10 +283,6 @@ body.grid-shown .celebration-emoji {
     gap: 0.4rem;
     margin-bottom: 0.35rem;
   }
-.score-section--muted .score-section__body {
-    color: #555;
-    font-weight: 500;
-  }
 .score-pills {
     display: flex;
     flex-wrap: wrap;

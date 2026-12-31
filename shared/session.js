@@ -1,5 +1,8 @@
 const LEFT_ALONE_MS = 60 * 1000;
 const LAST_ROUND_TOUCHES = ['pointerdown', 'pointerup', 'keydown'];
+const LAST_ROUND = { text: 'Last round', line: 'Last one!' };
+const LAST_MINUTE = { text: 'Last minute', line: 'One more minute!' };
+const LAST_ROUND_GLOW_PX = 14;
 const SUMMARY_COLUMNS = [1, 2, 3];
 const SUMMARY_EASY_TO_READ = 0.8;
 
@@ -38,6 +41,7 @@ function createTimedSession(options) {
   let stats = defaultStats();
   let lastTimerText = '';
   let lastPlayedAt = 0;
+  let lastRoundHeard = false;
 
   function shouldTrackStats() {
     return playLimitEndsAt != null && !sessionEnded;
@@ -105,12 +109,45 @@ function createTimedSession(options) {
     return minutes + ':' + (remainder < 10 ? '0' : '') + remainder;
   }
 
+  function isEndless() {
+    return document.querySelector('.mode-btn.active[data-endless]') != null;
+  }
+
   function onTouch() {
-    if (!document.querySelector('.mode-btn.active[data-endless]')) lastPlayedAt = Date.now();
+    if (!isEndless()) lastPlayedAt = Date.now();
+  }
+
+  function sayLastRound() {
+    const utterance = speakText((isEndless() ? LAST_MINUTE : LAST_ROUND).line);
+    if (!utterance) return;
+    const generation = speechGeneration;
+    onSaid(utterance, 'end', function() {
+      if (generation === speechGeneration) lastRoundHeard = true;
+    });
+  }
+
+  function placeLastRound() {
+    const home = document.getElementById('link-home').getBoundingClientRect();
+    const modes = document.getElementById('mode-buttons');
+    const wide = timerEl.offsetWidth + LAST_ROUND_GLOW_PX * 2;
+    const from = home.right;
+    const to = modes ? modes.getBoundingClientRect().left : window.innerWidth;
+    const middle = window.innerWidth / 2;
+    const fits = to - from >= wide;
+    const left = fits ? Math.min(Math.max(middle, from + wide / 2), to - wide / 2) : middle;
+    const under = Math.max(home.bottom, modes ? modes.getBoundingClientRect().bottom : 0) + LAST_ROUND_GLOW_PX;
+    timerEl.style.left = left + 'px';
+    timerEl.style.top = fits ? '' : under + 'px';
   }
 
   function stepLastRound() {
-    showTimerText('Last round');
+    showTimerText((isEndless() ? LAST_MINUTE : LAST_ROUND).text);
+    if (!timerEl.classList.contains('is-last')) {
+      timerEl.classList.add('is-last');
+      timerEl.addEventListener('pointerdown', sayLastRound);
+    }
+    placeLastRound();
+    if (!lastRoundHeard && !activeUtterance) sayLastRound();
     if (Date.now() - Math.max(playLimitEndsAt, lastPlayedAt) >= LEFT_ALONE_MS) onSessionTimeUp();
   }
 
@@ -133,7 +170,7 @@ function createTimedSession(options) {
     document.body.classList.add('session-ended');
 
     if (timerEl) {
-      timerEl.classList.remove('is-visible');
+      timerEl.classList.remove('is-visible', 'is-last');
       timerEl.textContent = '';
       lastTimerText = '';
     }
@@ -141,6 +178,7 @@ function createTimedSession(options) {
     if (boardEl) {
       boardEl.innerHTML = '';
       renderSummary(boardEl, stats);
+      overlayEl.querySelector('.session-end-sub').hidden = !boardEl.childElementCount;
     }
     if (overlayEl) {
       new ResizeObserver(function() { fitSummary(overlayEl); }).observe(overlayEl);

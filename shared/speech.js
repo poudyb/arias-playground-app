@@ -226,6 +226,19 @@ const SPEECH_START_TIMEOUT_MS = 2000;
 //
 // A replacing request also cancels queued words that haven't started yet.
 let speechGeneration = 0;
+let afterThisTap = null;
+
+function interruptAfterPaint() {
+  const lines = afterThisTap = [];
+  const takeOver = function() {
+    if (afterThisTap !== lines) return;
+    afterThisTap = null;
+    stopVoices();
+    lines.forEach(function(say) { say(); });
+  };
+  if (document.hidden) window.setTimeout(takeOver, 0);
+  else window.requestAnimationFrame(function() { window.setTimeout(takeOver, 0); });
+}
 
 function speakText(text, options = {}) {
   const { rate = 0.9, pitch = 1, queue = false } = options;
@@ -233,7 +246,11 @@ function speakText(text, options = {}) {
   const ahead = queue && activeUtterance && !activeUtterance.__settled ? activeUtterance : null;
   if (!queue) {
     if (activeUtterance && activeUtterance.text === text) return null;
-    if (activeUtterance) stopVoices();
+    if (activeUtterance && speechUnlocked) interruptAfterPaint();
+    else {
+      afterThisTap = null;
+      if (activeUtterance) stopVoices();
+    }
     speechGeneration += 1;
   }
   const generation = speechGeneration;
@@ -269,6 +286,10 @@ function speakText(text, options = {}) {
 
   function go() {
     if (generation !== speechGeneration) return;
+    if (afterThisTap) {
+      afterThisTap.push(go);
+      return;
+    }
     handToVoice(utterance);
     if (ahead && !ahead.__settled && ahead.__onSettle) ahead.__onSettle.push(armDropWatch);
     else armDropWatch();
@@ -294,6 +315,7 @@ function cryOut(shouts) {
 
 function cancelSpeech() {
   speechGeneration += 1;
+  afterThisTap = null;
   if (!activeUtterance) return;
   stopVoices();
   activeUtterance = null;

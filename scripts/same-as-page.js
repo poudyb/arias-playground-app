@@ -24,12 +24,11 @@ let delayedNextTimer = null;
 function renderSummary(board, stats) {
   const correct = stats.matchCorrect;
   const wrong = stats.matchWrong;
+  if (!correct && !wrong) return;
   appendScoreSection(board, {
     icon: '🧩',
     title: 'Matches',
-    body: correct === 0 && wrong === 0
-      ? 'Tap the picture that looks just like the one on top!'
-      : 'Nice matching - ' + correct + ' correct' + (wrong ? ', ' + wrong + ' ' + (wrong === 1 ? 'oops tap' : 'oops taps') : '') + '!'
+    body: 'Nice matching - ' + correct + ' correct' + (wrong ? ', ' + wrong + ' ' + (wrong === 1 ? 'oops tap' : 'oops taps') : '') + '!'
   });
 
   const modes = [];

@@ -7,8 +7,10 @@
 //
 // On an old iPad that can't keep up, it draws fewer pixels rather than fewer
 // frames.
-const SLOW_FRAME_MS = 30;
-const SLOW_FRAMES = 40;
+const SLOW_FRAME_MS = 22;
+const FRAMES_JUDGED = 20;
+const SLOW_FRAMES = 12;
+const SHARPNESS_KEY = 'ariaPlaySharpness';
 
 function createPlayCanvas(canvas, options) {
   const ctx = canvas.getContext('2d');
@@ -17,8 +19,10 @@ function createPlayCanvas(canvas, options) {
   let frame = null;
   let last = 0;
   let stopped = true;
-  let sharp = Math.min(2, window.devicePixelRatio || 1);
+  let sharp = Math.min(2, window.devicePixelRatio || 1, Number(sessionStorage.getItem(SHARPNESS_KEY)) || 2);
   let slow = 0;
+  let judged = 0;
+  const layers = {};
 
   function measure() {
     const rect = canvas.getBoundingClientRect();
@@ -35,11 +39,16 @@ function createPlayCanvas(canvas, options) {
 
   function run(now) {
     frame = null;
-    slow = now - last > SLOW_FRAME_MS ? slow + 1 : Math.max(0, slow - 2);
-    if (slow > SLOW_FRAMES && sharp > 1) {
-      sharp = Math.max(1, sharp * 0.75);
+    judged += 1;
+    if (now - last > SLOW_FRAME_MS) slow += 1;
+    if (judged === FRAMES_JUDGED) {
+      if (slow >= SLOW_FRAMES && sharp > 1) {
+        sharp = Math.max(1, sharp * 0.75);
+        sessionStorage.setItem(SHARPNESS_KEY, sharp);
+        measure();
+      }
+      judged = 0;
       slow = 0;
-      measure();
     }
     const dt = Math.max(0.001, Math.min(0.05, (now - last) / 1000));
     last = now;
@@ -51,6 +60,23 @@ function createPlayCanvas(canvas, options) {
     if (frame != null || stopped) return;
     last = performance.now();
     frame = requestAnimationFrame(run);
+  }
+
+  function drawStill(name, box, version, paint) {
+    const top = Math.floor(box.top * sharp);
+    const tall = Math.ceil(box.bottom * sharp) - top;
+    const wide = canvas.width;
+    const drawnFor = [top, tall, wide, sharp, version].join(' ');
+    const layer = layers[name] = layers[name] || { canvas: document.createElement('canvas'), drawnFor: null };
+    if (layer.drawnFor !== drawnFor) {
+      layer.drawnFor = drawnFor;
+      layer.canvas.width = wide;
+      layer.canvas.height = tall;
+      const c = layer.canvas.getContext('2d');
+      c.setTransform(sharp, 0, 0, sharp, 0, -top);
+      paint(c);
+    }
+    ctx.drawImage(layer.canvas, 0, top / sharp, wide / sharp, tall / sharp);
   }
 
   new ResizeObserver(function() {
@@ -71,6 +97,7 @@ function createPlayCanvas(canvas, options) {
       frame = null;
     },
     wake: wake,
+    drawStill: drawStill,
     size: function() { return { w: w, h: h }; },
     at: function(event) {
       const rect = canvas.getBoundingClientRect();

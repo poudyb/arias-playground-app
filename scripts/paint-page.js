@@ -114,20 +114,18 @@ function savePaintBox() {
 }
 
 function renderSummary(boardEl, stats) {
-  const free = createIntroBody(stats.mixes === 0
-    ? 'Pour two paints in the bowl and stir!'
-    : 'You mixed ' + plural(stats.mixes, 'color') + '!');
-  if (stats.mixNew.length) {
-    appendBodyNote(free, 'New in the paint box:');
-    free.appendChild(createPillWrap(stats.mixNew, function(pill, name) { pill.textContent = name; }));
+  if (stats.mixes) {
+    const free = createIntroBody('You mixed ' + plural(stats.mixes, 'color') + '!');
+    if (stats.mixNew.length) {
+      appendBodyNote(free, 'New in the paint box:');
+      free.appendChild(createPillWrap(stats.mixNew, function(pill, name) { pill.textContent = name; }));
+    }
+    appendBodyNote(free, 'The paint box holds ' + Object.keys(paintBox).length + ' of ' + PAINTS.length + ' colors.');
+    appendScoreSection(boardEl, { icon: '🎨', title: 'Free Play', body: free });
   }
-  appendBodyNote(free, 'The paint box holds ' + Object.keys(paintBox).length + ' of ' + PAINTS.length + ' colors.');
-  appendScoreSection(boardEl, { icon: '🎨', title: 'Free Play', body: free });
 
-  if (stats.usedMake) {
-    const make = createIntroBody(stats.makeCorrect === 0
-      ? 'Mix the color they ask for!'
-      : 'You made ' + plural(stats.makeCorrect, 'color') + ' somebody asked for!');
+  if (stats.makeCorrect || stats.makeStruggled.length) {
+    const make = createIntroBody('You made ' + plural(stats.makeCorrect, 'color') + ' somebody asked for!');
     // For the grown-up: how the rounds change, which she is never told.
     appendBodyNote(make, 'Now on ' + PAINT_LEVELS[ladder.getRung()].about + '. ' +
       'Two rounds in a row with no paint that didn’t belong move her up; two with one move her back.');
@@ -136,8 +134,6 @@ function renderSummary(boardEl, stats) {
       make.appendChild(createPillWrap(stats.makeStruggled, function(pill, name) { pill.textContent = name; }));
     }
     appendScoreSection(boardEl, { icon: '🖌️', title: 'Make It', body: make });
-  } else {
-    appendMutedSection(boardEl, { icon: '🖌️', title: 'Make It', body: 'Not played this time.' });
   }
   cancelSpeech();
 }

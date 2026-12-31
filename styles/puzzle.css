@@ -210,7 +210,6 @@ body {
     margin-bottom: 0.35rem;
   }
 .score-section__title { color: var(--accent-ink); }
-.score-section--muted { opacity: 0.8; }
 .score-pill-wrap { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.45rem; }
 .score-pill {
     padding: 0.1rem 0.6rem;

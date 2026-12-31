@@ -17,9 +17,8 @@ function faceDownSentence(rung) {
 }
 
 function renderSummary(board, stats) {
-  const body = createIntroBody(stats.matches === 0
-    ? 'Tap two that are the same next time!'
-    : matchedSentence(stats.matches, stats.boards));
+  if (!stats.matches) return;
+  const body = createIntroBody(matchedSentence(stats.matches, stats.boards));
   const rung = MEMORY_LADDER[savedMemoryLevelIdx()];
   // For the grown-up: how the boards move, which she is never told.
   appendBodyNote(body, 'Now on boards of ' + (rung.pairs * 2) + ' cards, ' + faceDownSentence(rung) + '. ' +

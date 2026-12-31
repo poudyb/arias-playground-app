@@ -12,7 +12,6 @@ function createSubheading(text) {
   return sub;
 }
 
-const COMMON_NOT_VISITED = 'Not played this time.';
 const COMMON_PERFECT_QUIZ = 'Every answer right the first time! ⭐';
 
 function buildModeSummaryConfig(options) {
@@ -22,14 +21,12 @@ function buildModeSummaryConfig(options) {
       modClass: 'score-section--free',
       icon: '🎨',
       title: 'Free Play',
-      notVisitedMessage: COMMON_NOT_VISITED,
       ...freeplay
     },
     quiz: {
       modClass: 'score-section--quiz',
       icon: '🧠',
       title: 'Quiz',
-      notVisitedMessage: COMMON_NOT_VISITED,
       perfectMessage: COMMON_PERFECT_QUIZ,
       ...quiz
     },
@@ -37,7 +34,6 @@ function buildModeSummaryConfig(options) {
       modClass: 'score-section--chase',
       icon: '🏃',
       title: 'Chase',
-      notVisitedMessage: COMMON_NOT_VISITED,
       ...chase
     }
   };
@@ -46,21 +42,7 @@ function buildModeSummaryConfig(options) {
 function renderThreeModeSummary(board, stats, options) {
   const { freeplay, quiz, chase } = options;
 
-  if (!stats.visitedFreeplay) {
-    appendMutedSection(board, {
-      modClass: freeplay.modClass,
-      icon: freeplay.icon,
-      title: freeplay.title,
-      body: freeplay.notVisitedMessage
-    });
-  } else if (stats[freeplay.countField] === 0) {
-    appendScoreSection(board, {
-      modClass: freeplay.modClass,
-      icon: freeplay.icon,
-      title: freeplay.title,
-      body: createTextElement('span', freeplay.emptyMessage)
-    });
-  } else {
+  if (stats[freeplay.countField] > 0) {
     appendScoreSection(board, {
       modClass: freeplay.modClass,
       icon: freeplay.icon,
@@ -70,13 +52,11 @@ function renderThreeModeSummary(board, stats, options) {
   }
 
   renderChallengeMode(board, stats, {
-    visitedField: 'visitedQuiz',
     correctField: 'quizCorrect',
     struggledField: 'quizStruggled',
     ...quiz
   });
   renderChallengeMode(board, stats, {
-    visitedField: 'visitedChase',
     correctField: 'chaseCorrect',
     struggledField: 'chaseStruggled',
     ...chase
@@ -84,17 +64,8 @@ function renderThreeModeSummary(board, stats, options) {
 }
 
 function renderChallengeMode(board, stats, options) {
-  const { visitedField, correctField, struggledField } = options;
-
-  if (!stats[visitedField]) {
-    appendMutedSection(board, {
-      modClass: options.modClass,
-      icon: options.icon,
-      title: options.title,
-      body: options.notVisitedMessage
-    });
-    return;
-  }
+  const { correctField, struggledField } = options;
+  if (!stats[correctField] && !stats[struggledField].length) return;
 
   const body = document.createElement('div');
   const intro = createTextElement('div', options.message({

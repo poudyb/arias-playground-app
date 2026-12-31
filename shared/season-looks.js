@@ -166,7 +166,7 @@ const SEASON_LOOKS = (function() {
 
   // The far shore, and a few floes on the water in front of it. The page draws its
   // water over their feet.
-  function winterShore(c, w, y, u, t, night, waveAt) {
+  function winterShore(c, w, y, u, night) {
     const k = WINTER[night ? 'night' : 'day'];
     A.mountains(c, w, y + 6, u * 0.85, 21, k.far, k.cap);
     c.fillStyle = k.hills[1];
@@ -177,6 +177,9 @@ const SEASON_LOOKS = (function() {
     c.fill();
     [[0.045, 0.6], [0.085, 0.75], [0.24, 0.5], [0.275, 0.4], [0.88, 0.5], [0.965, 0.7]].forEach(function(p) { A.pine(c, w * p[0], y - u * 0.1, u * p[1], { green: k.green, snowColor: k.snow }); });
     A.cabin(c, w * 0.155, y - u * 0.2, u * 0.62, night);
+  }
+
+  function winterFloes(c, w, y, u, t, night, waveAt) {
     [[0.36, 0.5, 0], [0.8, 0.62, 1], [0.6, 0.34, 2]].forEach(function(f, i) {
       const x = w * f[0] + Math.sin(t * 0.16 + i * 2) * u * 0.5;
       const at = y + waveAt(x);
@@ -207,7 +210,7 @@ const SEASON_LOOKS = (function() {
     }
   }
 
-  function winterSeabed(c, w, y, u, t, night) {
+  function winterSeabed(c, w, y, u, night) {
     A.candyCane(c, w * 0.245, y + u * 0.1, u * 0.85, -0.16);
     A.candyCane(c, w * 0.275, y + u * 0.13, u * 0.6, 0.2);
     A.pine(c, w * 0.62, y + u * 0.12, u * 1.15, { green: night ? '#1a6148' : '#17855a', snow: false, angel: true, lights: CHRISTMAS_BULBS });
@@ -220,7 +223,7 @@ const SEASON_LOOKS = (function() {
       confetti: ['#e02b3c', '#1f9d55', '#ffd54f', '#ffffff', '#7cc8ff'],
       confettiPicture: function(c) { A.snowflake(c, 0, 0, 0.92, '#8fc7ee', 0, 0.3); A.snowflake(c, 0, 0, 0.88, '#ffffff', 0, 0.18); },
       panorama: {
-        sky: ['#081937', '#0b254d', '#1a4677', '#6390b8'],
+        sky: skyOf('christmas'),
         ground: ['#8bafe1', '#658ac1', '#254779', '#112747'],
         lights: [[0.11, 0.75, 0.048], [0.058, 0.76, 0.026], [0.137, 0.63, 0.026], [0.915, 0.31, 0.052],
           [0.891, 0.59, 0.02], [0.942, 0.47, 0.019], [0.868, 0.73, 0.021], [0.956, 0.57, 0.018], [0.969, 0.76, 0.02]]
@@ -299,6 +302,7 @@ const SEASON_LOOKS = (function() {
       yard: yard,
       yardSpots: YARD,
       shore: winterShore,
+      afloat: winterFloes,
       boat: winterBoat,
       seabed: winterSeabed,
       frost: 4,

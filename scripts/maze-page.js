@@ -51,9 +51,8 @@ function plural(count, word) {
 }
 
 function renderSummary(boardEl, stats) {
-  const body = createIntroBody(stats.mazeFriends === 0
-    ? 'Tap the grass to walk to a friend!'
-    : 'You walked to ' + plural(stats.mazeFriends, 'friend') + '!');
+  if (!stats.mazeFriends) return;
+  const body = createIntroBody('You walked to ' + plural(stats.mazeFriends, 'friend') + '!');
   // For the grown-up: how the boards change, which she is never told.
   appendBodyNote(body, 'Now on boards with ' + MAZE_LEVELS[ladder.getRung()].about + '. ' +
     'She walks in a straight line to wherever she taps, and stops with a bump at a hedge or pond in the way' +

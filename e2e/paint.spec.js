@@ -73,7 +73,10 @@ atEverySize(function (test) {
     await expect(page.locator('#wish-recipe .paint-sum__drop')).toHaveCount(2);
     await proof('recipe');
     const recipe = await page.evaluate(function () { return paintRecipe(goal); });
-    for (const key of recipe) await press(page.locator('.paint-shelf [data-paint="' + key + '"]'));
+    for (const key of recipe) {
+      await press(page.locator('.paint-shelf [data-paint="' + key + '"]'));
+      await page.clock.runFor(120);
+    }
     const hasLanded = function () { return poured.length === 2 && !!pour && pour.flow >= 1; };
     for (let i = 0; i < 100 && !await page.evaluate(hasLanded); i++) await page.clock.runFor(40);
     expect(await page.evaluate(hasLanded), 'the second paint lands').toBe(true);

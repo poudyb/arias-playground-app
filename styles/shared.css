@@ -60,6 +60,40 @@ html { -webkit-tap-highlight-color: transparent; }
   display: block;
 }
 
+#play-timer.is-visible.is-last {
+  padding: 8px 20px;
+  background: #ffd54f;
+  color: #4e342e;
+  font-size: 20px;
+  white-space: nowrap;
+  pointer-events: auto;
+  touch-action: none;
+  animation: last-round-bounce 1.2s ease-in-out infinite;
+}
+
+#play-timer.is-last::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 999px;
+  box-shadow: 0 0 0 5px #fff59d, 0 0 26px 12px #ffb300;
+  animation: last-round-glow 1.2s ease-in-out infinite;
+}
+
+@keyframes last-round-bounce {
+  50% { transform: translateX(-50%) scale(1.12); }
+}
+
+@keyframes last-round-glow {
+  50% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #play-timer.is-visible.is-last,
+  #play-timer.is-last::before { animation: none; }
+}
+
 body.session-ended {
   pointer-events: none;
 }
@@ -393,3 +427,5 @@ body.session-ended #session-end-overlay {
     padding: 0.25rem 0.5rem 0.5rem;
   }
 }
+
+.is-opening body { visibility: hidden; }

@@ -51,15 +51,12 @@ GAMES.forEach(function(game) {
 
 function renderSummary(boardEl, stats) {
   [
-    { game: 'homes', icon: '🏡', title: 'Homes', used: stats.usedHomes, n: stats.homesFound, hard: stats.homesHard, none: 'Take the animals home!', did: 'You took ', done: [' animal home!', ' animals home!'] },
-    { game: 'food', icon: '🥕', title: 'Food', used: stats.usedFood, n: stats.friendsFed, hard: stats.foodHard, none: 'Find what the animals like to eat!', did: 'You fed ', done: [' animal!', ' animals!'] },
-    { game: 'babies', icon: '🐣', title: 'Babies', used: stats.usedBabies, n: stats.babiesFound, hard: stats.babiesHard, none: 'Help the babies find their mommies!', did: 'You helped ', done: [' baby find its mommy!', ' babies find their mommies!'] }
+    { game: 'homes', icon: '🏡', title: 'Homes', n: stats.homesFound, hard: stats.homesHard, did: 'You took ', done: [' animal home!', ' animals home!'] },
+    { game: 'food', icon: '🥕', title: 'Food', n: stats.friendsFed, hard: stats.foodHard, did: 'You fed ', done: [' animal!', ' animals!'] },
+    { game: 'babies', icon: '🐣', title: 'Babies', n: stats.babiesFound, hard: stats.babiesHard, did: 'You helped ', done: [' baby find its mommy!', ' babies find their mommies!'] }
   ].forEach(function(part) {
-    if (!part.used) {
-      appendMutedSection(boardEl, { icon: part.icon, title: part.title, body: 'Not played this time.' });
-      return;
-    }
-    const body = createIntroBody(part.n === 0 ? part.none : part.did + part.n + part.done[part.n === 1 ? 0 : 1]);
+    if (!part.n && !part.hard.length) return;
+    const body = createIntroBody(part.did + part.n + part.done[part.n === 1 ? 0 : 1]);
     // How the rounds change, which she is never told.
     appendBodyNote(body, 'Now on ' + FRIEND_LEVELS[part.game][ladders[part.game].getRung()].about + '. ' +
       'Two rounds with no slips move her up; two with several move her back.' +

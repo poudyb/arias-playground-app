@@ -19,7 +19,6 @@ function renderSummary(board, stats) {
   renderThreeModeSummary(board, stats, buildModeSummaryConfig({
     freeplay: {
       countField: 'freeColors',
-      emptyMessage: 'You opened Free Play - tap colors to hear their names next time!',
       countMessage: function(count) {
         return 'You tapped colors ' + count + ' ' + (count === 1 ? 'time' : 'times') + '!';
       }
@@ -29,8 +28,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'Nice work - ' + info.correct + ' quiz ' + (info.correct === 1 ? 'round' : 'rounds') + ' solved!';
         }
-        if (info.struggled.length > 0) return 'You were practicing - keep going next time!';
-        return 'You opened Quiz - tap the color you hear next time!';
+        return 'You were practicing - keep going next time!';
       },
       struggledLabel: function(info) {
         return info.correct > 0
@@ -44,8 +42,7 @@ function renderSummary(board, stats) {
         if (info.correct > 0) {
           return 'You caught the target ' + info.correct + ' ' + (info.correct === 1 ? 'time' : 'times') + '!';
         }
-        if (info.struggled.length > 0) return 'You were chasing - nice effort!';
-        return 'You opened Chase - tap the moving color next time!';
+        return 'You were chasing - nice effort!';
       },
       perfectMessage: 'Sharp tapping! 🎯',
       struggledLabel: function(info) {
