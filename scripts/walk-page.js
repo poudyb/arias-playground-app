@@ -14,8 +14,9 @@ const WALK_LADDER_KEY = 'ariaWalkLadder';
 const PICTURES = GARDEN_PICTURES;
 const CONFETTI_HEX = ['#558b2f', '#9ccc65', '#ffca28', '#e53935', '#1e88e5', '#8e24aa', '#ff9800', '#26c6da'];
 
-const MOVE_MS = { step: 380, over: 620, onto: 620, hop: 500, blocked: 420, edge: 420, meet: 420 };
-const PIECE_ANIMATIONS = ['is-stepping', 'is-jumping', 'is-hopping', 'is-bumping', 'is-cheering', 'shake'];
+const MOVE_MS = { step: 380, over: 620, onto: 620, up: 620, drop: 620, climb: 800, teeter: 480, hop: 500, blocked: 420, edge: 420, meet: 420 };
+const CLIMB_STEP_MS = 200;
+const PIECE_ANIMATIONS = ['is-stepping', 'is-jumping', 'is-hopping', 'is-bumping', 'is-teetering', 'is-clambering', 'is-dropping', 'is-cheering', 'shake'];
 
 let mode = null;
 let avatar = loadGardenAvatar();
@@ -28,6 +29,7 @@ let other = null;
 let otherEl = null;
 let telling = false;
 let locked = false;
+let nextPress = null;
 let wasted = 0;
 let hinted = false;
 let lastPress = 'none';
@@ -36,6 +38,7 @@ let lastBoardKey = null;
 let lastFriendKey = null;
 let boardSerial = 0;
 let moveTimer = null;
+let climbTimer = null;
 let introTimer = null;
 let cheerTimer = null;
 let nextTimer = null;
@@ -106,8 +109,18 @@ const hint = createHintNudge({
 function hintLine(action) {
   if (other && action !== 'jump') return friendLine();
   if (action !== 'jump') return 'Tap the arrow to walk!';
-  const front = state.pos + (state.facing === 'left' ? -1 : 1);
-  return board.things[front] === 'stump' ? 'Jump up!' : 'Jump over it!';
+  const result = walkMove(board, state, 'jump').result;
+  switch (result) {
+    case 'climb':
+      return 'Climb up!';
+    case 'onto':
+    case 'up':
+      return 'Jump up!';
+    case 'over':
+      return 'Jump over it!';
+    default:
+      throw new Error('No hint for a jump that ends in: ' + result);
+  }
 }
 
 function friendLine() {
@@ -116,10 +129,12 @@ function friendLine() {
 
 function clearWalkTimers() {
   telling = false;
-  [moveTimer, introTimer, cheerTimer, nextTimer, pickerTimer].forEach(function(timer) {
+  nextPress = null;
+  [moveTimer, climbTimer, introTimer, cheerTimer, nextTimer, pickerTimer].forEach(function(timer) {
     if (timer != null) clearTimeout(timer);
   });
   moveTimer = null;
+  climbTimer = null;
   introTimer = null;
   cheerTimer = null;
   nextTimer = null;
@@ -130,7 +145,10 @@ function layoutRow() {
   const width = rowEl.clientWidth;
   const height = rowEl.clientHeight;
   const slot = width / board.things.length;
-  const sprite = Math.min(slot * 1.2, height * 0.46, 240);
+  const highest = board.floors ? Math.max.apply(null, board.floors.flat()) : 0;
+  const rise = board.floors && board.ladders.length > 0 ? 1.4 : 1.12;
+  const sprite = Math.min(slot * 1.2, height * 0.46, 240, height * 0.88 / (highest * rise + 1.05));
+  rowEl.style.setProperty('--rise', (sprite * rise) + 'px');
   rowEl.style.setProperty('--slot', slot + 'px');
   rowEl.style.setProperty('--sprite', sprite + 'px');
   rowEl.style.setProperty('--stump', (sprite * 0.42) + 'px');
@@ -163,9 +181,14 @@ function makePiece(picture, className, label) {
   return piece;
 }
 
-function placePiece(el, pos, facing, facesFront) {
+function liftAt(pos, level) {
+  if (level) return 'calc(var(--rise) * ' + level + ')';
+  return board.things[pos] === 'stump' ? 'var(--stump)' : '0px';
+}
+
+function placePiece(el, pos, level, facing, facesFront) {
   el.style.setProperty('--at', String(pos));
-  el.style.setProperty('--lift', board.things[pos] === 'stump' ? 'var(--stump)' : '0px');
+  el.style.setProperty('--lift', liftAt(pos, level));
   el.style.setProperty('--flip', facesFront || facing === 'right' ? '1' : '-1');
   el.style.setProperty('--dir', facing === 'left' ? '-1' : '1');
 }
@@ -179,6 +202,7 @@ function playPieceAnimation(el, className) {
 function renderBoard() {
   rowEl.innerHTML = '';
   layoutRow();
+  if (board.floors) drawPlatforms();
   board.things.forEach(function(thing, pos) {
     switch (thing) {
       case '':
@@ -205,22 +229,49 @@ function renderBoard() {
   otherEl = null;
   if (other) {
     otherEl = makePiece(other, 'walk-piece--friend', other.key);
-    placePiece(otherEl, board.other, board.other > board.start ? 'left' : 'right', other.facesFront);
+    placePiece(otherEl, board.other, 0, board.other > board.start ? 'left' : 'right', other.facesFront);
     otherEl.addEventListener('click', onOtherTap);
   }
   if (friend) {
     friendEl = makePiece(friend, 'walk-piece--friend', friend.key);
-    placePiece(friendEl, board.goal, board.goal > board.start ? 'left' : 'right', friend.facesFront);
+    placePiece(friendEl, board.goal, board.goalLevel, board.goal > board.start ? 'left' : 'right', friend.facesFront);
     friendEl.addEventListener('click', onFriendTap);
   }
 
   youEl = makePiece(avatar, 'walk-piece--you', 'You, the ' + avatar.name);
-  placePiece(youEl, state.pos, state.facing, false);
+  placePiece(youEl, state.pos, state.level, state.facing, false);
+  leanAtBrink();
 
   Object.keys(actionBtns).forEach(function(action) {
     actionBtns[action].classList.toggle('is-absent', !board.buttons.includes(action));
   });
 
+}
+
+function drawPlatforms() {
+  board.ladders.forEach(function(ladder) {
+    addThing('walk-ladder', ladder[0]).style.setProperty('--level', String(ladder[1]));
+  });
+  board.floors.forEach(function(floors, pos) {
+    floors.filter(function(level) { return level > 0; }).forEach(function(level) {
+      const goesOn = function(at) { return board.floors[at] != null && board.floors[at].includes(level); };
+      const ledge = addThing('walk-ledge', pos);
+      ledge.style.setProperty('--level', String(level));
+      ledge.classList.toggle('is-left', !goesOn(pos - 1));
+      ledge.classList.toggle('is-right', !goesOn(pos + 1));
+      addThing('walk-stone', pos).style.setProperty('--level', String(level));
+    });
+  });
+}
+
+function leanAtBrink() {
+  const lean = state.facing === 'left' ? -0.3 : 0.3;
+  youEl.style.setProperty('--nudge', state.brink ? 'calc(var(--slot) * ' + lean + ')' : '0px');
+}
+
+function playClimbSteps(left) {
+  audio.playStep();
+  climbTimer = left === 1 ? null : window.setTimeout(function() { playClimbSteps(left - 1); }, CLIMB_STEP_MS);
 }
 
 function pickFriend() {
@@ -332,9 +383,10 @@ function standBeside(approach) {
 }
 
 function showMove(result) {
-  const airborne = result === 'over' || result === 'onto';
+  const airborne = ['over', 'onto', 'up', 'drop'].includes(result);
+  youEl.classList.toggle('is-climbing', result === 'climb');
   youEl.classList.toggle('is-airborne', airborne);
-  placePiece(youEl, state.pos, state.facing, false);
+  placePiece(youEl, state.pos, state.level, state.facing, false);
   switch (result) {
     case 'step':
       playPieceAnimation(youEl, 'is-stepping');
@@ -342,8 +394,21 @@ function showMove(result) {
       break;
     case 'over':
     case 'onto':
+    case 'up':
       playPieceAnimation(youEl, 'is-jumping');
       audio.playHop();
+      break;
+    case 'drop':
+      playPieceAnimation(youEl, 'is-dropping');
+      audio.playHop();
+      break;
+    case 'climb':
+      playPieceAnimation(youEl, 'is-clambering');
+      playClimbSteps(MOVE_MS.climb / CLIMB_STEP_MS);
+      break;
+    case 'teeter':
+      playPieceAnimation(youEl, 'is-teetering');
+      audio.playSoftTone();
       break;
     case 'hop':
       playPieceAnimation(youEl, 'is-hopping');
@@ -389,17 +454,33 @@ function quietForHerTap() {
   cancelSpeech();
 }
 
+function rememberPress(action) {
+  const isStoppingAtEdge = youEl.classList.contains('is-teetering');
+  if (moveTimer != null && !isStoppingAtEdge && !atWalkGoal(board, state)) nextPress = action;
+}
+
+function playRememberedPress() {
+  const action = nextPress;
+  nextPress = null;
+  if (action) onAction(action);
+}
+
 function onAction(action) {
-  if (board == null || locked || !pickerEl.hidden || session.isSessionEnded()) return;
+  if (board == null || !pickerEl.hidden || session.isSessionEnded()) return;
   if (!board.buttons.includes(action)) return;
+  if (locked) {
+    rememberPress(action);
+    return;
+  }
   quietForHerTap();
 
   const before = state;
   const moved = walkMove(board, state, action);
   const wentNowhere = mode === 'walk' && isWalkPressWasted(board, before, moved);
-  const reached = mode === 'walk' && moved.pos === board.goal;
-  state = { pos: moved.pos, facing: moved.facing };
-  if (reached) standBeside(before.pos < board.goal ? 1 : -1);
+  const reached = mode === 'walk' && atWalkGoal(board, moved);
+  state = moved;
+  if (reached) standBeside(moved.facing === 'right' ? 1 : -1);
+  else leanAtBrink();
   showMove(moved.result);
 
   if (mode === 'freeplay') {
@@ -416,9 +497,13 @@ function onAction(action) {
   moveTimer = window.setTimeout(function() {
     moveTimer = null;
     if (serial !== boardSerial) return;
-    youEl.classList.remove('is-airborne');
-    if (reached) finishWalkBoard();
-    else locked = false;
+    youEl.classList.remove('is-airborne', 'is-teetering');
+    if (reached) {
+      finishWalkBoard();
+      return;
+    }
+    locked = false;
+    playRememberedPress();
   }, MOVE_MS[moved.result]);
 }
 

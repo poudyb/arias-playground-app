@@ -8,6 +8,26 @@ function boardOf(pattern, buttons) {
   return { things: parsed.things, start: parsed.start, goal: parsed.goal, buttons: buttons || walk.WALK_ACTIONS };
 }
 
+const GARDEN_LEVELS = walk.WALK_LEVELS.filter((level) => level.patterns);
+const PLATFORM_LEVELS = walk.WALK_LEVELS.map((level, idx) => ({ level, idx })).filter(({ level }) => level.platforms);
+const MIX = walk.WALK_LEVELS.length - 1;
+
+function dealAll(idx, lastKey) {
+  const boards = new Map();
+  for (let at = 0; at < 1; at += 0.01) {
+    const board = walk.buildWalkBoard(idx, sequence([at]), lastKey);
+    boards.set(board.key, board);
+  }
+  return [...boards.values()];
+}
+
+function everyPlatformBoard() {
+  return PLATFORM_LEVELS.flatMap(({ level, idx }) => {
+    const first = level.platforms + '0right';
+    return [...dealAll(idx), ...dealAll(idx, first)];
+  });
+}
+
 function sequence(values) {
   let i = 0;
   return function() { return values[i++ % values.length]; };
@@ -62,7 +82,7 @@ test('from a stump she walks off either side', () => {
 });
 
 test('every board on every rung can be finished with only the buttons that rung shows', () => {
-  walk.WALK_LEVELS.forEach((level, idx) => {
+  GARDEN_LEVELS.forEach((level, idx) => {
     level.patterns.forEach((pattern) => {
       level.sides.forEach((side) => {
         const key = side === 'left' ? walk.mirrorWalkPattern(pattern) : pattern;
@@ -94,7 +114,7 @@ test('the first board is the → button alone, with nothing in the way', () => {
 });
 
 test('a rung with something to jump always has the jump button', () => {
-  walk.WALK_LEVELS.forEach((level) => {
+  GARDEN_LEVELS.forEach((level) => {
     const needsJump = level.patterns.some((p) => /[LRTG]/.test(p));
     assert.ok(!needsJump || level.buttons.includes('jump'), level.about);
   });
@@ -179,8 +199,8 @@ test('the silent flash waits for more than one press that goes nowhere', () => {
 });
 
 test('with two animals, the other one stands apart from the friend and can never be stood on', () => {
-  const two = walk.WALK_LEVELS.map((_, idx) => idx).filter((idx) => walk.buildWalkBoard(idx, sequence([0])).other !== -1);
-  assert.deepStrictEqual(two, [walk.WALK_LEVELS.length - 2, walk.WALK_LEVELS.length - 1], 'they come after every other level');
+  const two = GARDEN_LEVELS.map((_, idx) => idx).filter((idx) => walk.buildWalkBoard(idx, sequence([0])).other !== -1);
+  assert.deepStrictEqual(two, [GARDEN_LEVELS.length - 2, GARDEN_LEVELS.length - 1], 'they come after every other garden level');
   two.forEach((idx) => {
     for (let at = 0; at < 1; at += 0.05) {
       const board = walk.buildWalkBoard(idx, sequence([at]));
@@ -190,4 +210,72 @@ test('with two animals, the other one stands apart from the friend and can never
       assert.deepStrictEqual(walk.walkMove(board, beside, toward), { pos: beside.pos, facing: toward, result: 'meet' });
     }
   });
+});
+
+test('ladders, then ledges, then drops come after the two animals, and a mix comes last', () => {
+  assert.deepStrictEqual(PLATFORM_LEVELS.map(({ level, idx }) => [idx, level.platforms]), [[8, 'ladders'], [9, 'ledges'], [10, 'drops']]);
+  assert.deepStrictEqual(walk.WALK_LEVELS[MIX].mix, [6, 7, 8, 9, 10]);
+});
+
+test('from anywhere she can get to on a platform board, there is still a way to the friend', () => {
+  const boards = everyPlatformBoard();
+  assert.strictEqual(new Set(boards.map((board) => board.key)).size, 18, 'three boards of each kind, both ways round');
+  boards.forEach((board) => {
+    const seen = new Set();
+    const queue = [walk.walkStartState(board)];
+    while (queue.length > 0) {
+      const state = queue.pop();
+      const key = JSON.stringify([state.pos, state.level, state.facing, state.brink]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      assert.ok(board.floors[state.pos].includes(state.level), board.key + ' has her in the air at ' + key);
+      assert.ok(Number.isFinite(walk.walkPlan(board, state).presses), board.key + ' traps her at ' + key);
+      walk.WALK_ACTIONS.forEach((action) => queue.push(walk.walkMove(board, state, action)));
+    }
+  });
+});
+
+test('at a drop the first press stops her at the edge, and the same way again drops her', () => {
+  const board = { floors: [[0, 1], [0, 1], [0], [0]], ladders: [], things: ['', '', '', ''], start: 0, startLevel: 1, goal: 3, goalLevel: 0, buttons: walk.WALK_ACTIONS };
+  const edge = { pos: 1, level: 1, facing: 'right', brink: false };
+  const stopped = walk.walkMove(board, edge, 'right');
+  assert.deepStrictEqual(stopped, { pos: 1, level: 1, facing: 'right', brink: true, result: 'teeter' });
+  assert.strictEqual(walk.isWalkPressWasted(board, edge, stopped), false, 'stopping at the edge is never held against her');
+  assert.strictEqual(walk.walkMove(board, stopped, 'left').result, 'step', 'she can turn back');
+  assert.strictEqual(walk.walkMove(board, stopped, 'jump').brink, true, 'a hop leaves her at the edge');
+  assert.deepStrictEqual(walk.walkMove(board, stopped, 'right'), { pos: 2, level: 0, facing: 'right', brink: false, result: 'drop' });
+});
+
+test('at the edge of a ledge, up leaps to the next one', () => {
+  const board = dealAll(9, 'ledges0right').find((option) => option.key === 'ledges1right');
+  const edge = { pos: 2, level: 1, facing: 'left', brink: false };
+  const stopped = walk.walkMove(board, edge, 'right');
+  assert.strictEqual(stopped.result, 'teeter');
+  assert.deepStrictEqual(walk.walkMove(board, stopped, 'jump'), { pos: 3, level: 2, facing: 'right', brink: false, result: 'onto' });
+});
+
+test('where there is a ladder, only the ladder goes up', () => {
+  const board = walk.buildWalkBoard(8, sequence([0]));
+  assert.strictEqual(walk.walkMove(board, { pos: 1, level: 0, facing: 'right', brink: false }, 'jump').result, 'hop');
+  assert.strictEqual(walk.walkMove(board, { pos: 3, level: 0, facing: 'right', brink: false }, 'jump').result, 'hop');
+  assert.deepStrictEqual(walk.walkMove(board, { pos: 2, level: 0, facing: 'right', brink: false }, 'jump'), { pos: 2, level: 1, facing: 'right', brink: false, result: 'climb' });
+});
+
+test('standing under the friend is not reaching the friend', () => {
+  const board = walk.buildWalkBoard(8, sequence([0]));
+  assert.strictEqual(walk.atWalkGoal(board, { pos: board.goal, level: 0 }), false);
+  assert.strictEqual(walk.atWalkGoal(board, { pos: board.goal, level: board.goalLevel }), true);
+});
+
+test('each kind of platform opens on its easiest board, and never repeats one', () => {
+  PLATFORM_LEVELS.forEach(({ level, idx }) => {
+    assert.deepStrictEqual(dealAll(idx, 'O..K..D').map((board) => board.key).sort(), [level.platforms + '0left', level.platforms + '0right']);
+    assert.ok(dealAll(idx, level.platforms + '0left').every((board) => !board.key.startsWith(level.platforms + '0')));
+  });
+});
+
+test('the mix deals every kind, and never the same kind twice in a row', () => {
+  const kindOf = (key) => key.replace(/[0-9](left|right)$/, '');
+  assert.strictEqual(dealAll(MIX).length, 14 + 18);
+  assert.ok(dealAll(MIX, 'drops1left').every((board) => kindOf(board.key) !== 'drops'));
 });

@@ -33,8 +33,34 @@ const WALK_LEVELS = [
   { buttons: ['left', 'right'], sides: ['right', 'left'], patterns: ['O..K..D', 'O...K..D', 'O..K...D'],
     about: '← and →, with an animal on each side and only the spoken name to say which' },
   { buttons: WALK_ACTIONS, sides: ['right', 'left'], patterns: ['O.R.K..D', 'O..K.R.D', 'O.L.K..D', 'O..K.L.D'],
-    about: 'all three buttons, with an animal on each side and a log or a rock on one of them' }
+    about: 'all three buttons, with an animal on each side and a log or a rock on one of them' },
+  { buttons: WALK_ACTIONS, sides: ['right', 'left'], platforms: 'ladders',
+    about: 'the friend up on a ledge and a ladder to find' },
+  { buttons: WALK_ACTIONS, sides: ['right', 'left'], platforms: 'ledges',
+    about: 'ledges to jump up onto, one after another' },
+  { buttons: WALK_ACTIONS, sides: ['right', 'left'], platforms: 'drops',
+    about: 'a ledge she has to drop off on purpose' },
+  { buttons: WALK_ACTIONS, sides: ['right', 'left'], mix: [6, 7, 8, 9, 10],
+    about: 'a mix of two animals, ladders, ledges and drops' }
 ];
+
+const PLATFORM_BOARDS = {
+  ladders: [
+    { floors: [[0], [0], [0, 1], [0, 1], [0, 1], [0, 1]], ladders: [[2, 0]], start: 0, startLevel: 0, goal: 5, goalLevel: 1 },
+    { floors: [[0], [0, 1], [0, 1], [0, 1], [0, 1], [0, 1]], ladders: [[1, 0]], start: 3, startLevel: 0, goal: 5, goalLevel: 1 },
+    { floors: [[0], [0, 1], [0, 1], [0, 1], [0, 1, 2], [0, 2], [0, 2]], ladders: [[1, 0], [4, 1]], start: 0, startLevel: 0, goal: 6, goalLevel: 2 }
+  ],
+  ledges: [
+    { floors: [[0], [0], [0, 1], [0, 1], [0, 1], [0, 1]], ladders: [], start: 0, startLevel: 0, goal: 5, goalLevel: 1 },
+    { floors: [[0, 1], [0, 1], [0, 1], [0, 2], [0, 2], [0, 2], [0]], ladders: [], start: 3, startLevel: 0, goal: 5, goalLevel: 2 },
+    { floors: [[0], [0, 1], [0, 1], [0, 1], [0, 2], [0, 2], [0, 2]], ladders: [], start: 0, startLevel: 0, goal: 6, goalLevel: 2 }
+  ],
+  drops: [
+    { floors: [[0, 1], [0, 1], [0, 1], [0], [0], [0]], ladders: [[1, 0]], start: 0, startLevel: 1, goal: 5, goalLevel: 0 },
+    { floors: [[0], [0, 1], [0, 1, 2], [0, 2], [0, 2], [0, 1], [0, 1]], ladders: [[1, 0], [2, 1]], start: 1, startLevel: 1, goal: 6, goalLevel: 1 },
+    { floors: [[0], [0, 1], [0, 1, 2], [0, 2], [0, 1], [0, 1]], ladders: [[1, 0], [2, 1]], start: 0, startLevel: 0, goal: 5, goalLevel: 1 }
+  ]
+};
 
 const WALK_FREE_GARDEN = 'K.L.T.R.';
 
@@ -72,31 +98,71 @@ function stepOf(facing) {
   return facing === 'left' ? -1 : 1;
 }
 
+function mirrorPlatformBoard(made) {
+  const end = made.floors.length - 1;
+  return Object.assign({}, made, {
+    floors: made.floors.slice().reverse(),
+    ladders: made.ladders.map(function(ladder) { return [end - ladder[0], ladder[1]]; }),
+    start: end - made.start,
+    goal: end - made.goal
+  });
+}
+
+function patternOptions(level, kind) {
+  return level.patterns.flatMap(function(pattern) {
+    return level.sides.map(function(side) {
+      const key = side === 'left' ? mirrorWalkPattern(pattern) : pattern;
+      return { key: key, picture: key, side: side, kind: kind, board: parseWalkPattern(key) };
+    });
+  });
+}
+
+function platformOptions(level, kind) {
+  return PLATFORM_BOARDS[level.platforms].flatMap(function(made, at) {
+    return level.sides.map(function(side) {
+      const placed = side === 'left' ? mirrorPlatformBoard(made) : made;
+      return {
+        key: level.platforms + at + side,
+        picture: level.platforms + at,
+        side: side,
+        kind: kind,
+        isEasiest: at === 0,
+        board: Object.assign({ things: placed.floors.map(function() { return ''; }), other: -1 }, placed)
+      };
+    });
+  });
+}
+
+function walkOptions(levelIdx) {
+  const level = WALK_LEVELS[levelIdx];
+  if (level.mix) return level.mix.flatMap(walkOptions);
+  return level.platforms ? platformOptions(level, levelIdx) : patternOptions(level, levelIdx);
+}
+
+function freshOptions(level, options, lastKey) {
+  const last = options.find(function(option) { return option.key === lastKey; });
+  if (level.platforms && !last) return options.filter(function(option) { return option.isEasiest; });
+  if (!last) return options;
+  return options.filter(function(option) {
+    return level.mix ? option.kind !== last.kind : option.picture !== last.picture;
+  });
+}
+
 // One board for the given rung. `lastKey` is the board before it, which is
 // never dealt twice in a row; `random` is injectable so tests can pin it.
 function buildWalkBoard(levelIdx, random, lastKey) {
   const rand = random || Math.random;
   const level = WALK_LEVELS[levelIdx];
-  const options = [];
-  level.patterns.forEach(function(pattern) {
-    level.sides.forEach(function(side) {
-      options.push({ pattern: side === 'left' ? mirrorWalkPattern(pattern) : pattern, side: side });
-    });
-  });
-  const fresh = options.filter(function(option) { return option.pattern !== lastKey; });
+  const options = walkOptions(levelIdx);
+  const fresh = freshOptions(level, options, lastKey);
   const pool = fresh.length > 0 ? fresh : options;
   const pick = pool[Math.floor(rand() * pool.length)];
-  const parsed = parseWalkPattern(pick.pattern);
-  return {
-    key: pick.pattern,
-    things: parsed.things,
-    start: parsed.start,
-    goal: parsed.goal,
-    other: parsed.other,
-    startFacing: parsed.other === -1 ? pick.side : rand() < 0.5 ? 'left' : 'right',
+  return Object.assign({}, pick.board, {
+    key: pick.key,
+    startFacing: pick.board.other === -1 ? pick.side : rand() < 0.5 ? 'left' : 'right',
     side: pick.side,
-    buttons: level.buttons.slice()
-  };
+    buttons: WALK_LEVELS[pick.kind].buttons.slice()
+  });
 }
 
 function buildFreeGarden() {
@@ -114,10 +180,15 @@ function buildFreeGarden() {
 }
 
 function walkStartState(board) {
-  return {
+  const state = {
     pos: board.start,
     facing: board.startFacing || walkFacingToward(board.start, board.goal)
   };
+  return board.floors ? Object.assign(state, { level: board.startLevel, brink: false }) : state;
+}
+
+function atWalkGoal(board, state) {
+  return state.pos === board.goal && (!board.floors || state.level === board.goalLevel);
 }
 
 function isJumpedOver(thing) {
@@ -138,9 +209,9 @@ function walkMove(board, state, action) {
   switch (action) {
     case 'left':
     case 'right':
-      return walkStep(board, state.pos, action);
+      return board.floors ? platformStep(board, state, action) : walkStep(board, state.pos, action);
     case 'jump':
-      return walkJump(board.things, state.pos, state.facing);
+      return board.floors ? platformJump(board, state) : walkJump(board.things, state.pos, state.facing);
     default:
       throw new Error('Unknown walk action: ' + action);
   }
@@ -167,14 +238,39 @@ function walkJump(things, pos, facing) {
   return { pos: pos, facing: facing, result: 'hop' };
 }
 
+function platformStep(board, state, facing) {
+  const target = state.pos + stepOf(facing);
+  const stay = { pos: state.pos, level: state.level, facing: facing, brink: false };
+  if (target < 0 || target >= board.floors.length) return Object.assign(stay, { result: 'edge' });
+  const landing = Math.max.apply(null, board.floors[target].filter(function(floor) { return floor <= state.level; }));
+  if (landing === state.level) return Object.assign(stay, { pos: target, result: 'step' });
+  if (state.brink && state.facing === facing) return Object.assign(stay, { pos: target, level: landing, result: 'drop' });
+  return Object.assign(stay, { brink: true, result: 'teeter' });
+}
+
+function platformJump(board, state) {
+  const up = state.level + 1;
+  const front = state.pos + stepOf(state.facing);
+  const land = function(pos, result) {
+    return { pos: pos, level: up, facing: state.facing, brink: false, result: result };
+  };
+  const atLadder = board.ladders.some(function(ladder) { return ladder[0] === state.pos && ladder[1] === state.level; });
+  if (atLadder) return land(state.pos, 'climb');
+  if (board.ladders.length === 0) {
+    if (board.floors[state.pos].includes(up)) return land(state.pos, 'up');
+    if (board.floors[front] && board.floors[front].includes(up)) return land(front, 'onto');
+  }
+  return Object.assign({}, state, { result: 'hop' });
+}
+
 function stateKey(state) {
-  return state.pos + state.facing;
+  return [state.pos, state.level, state.facing, state.brink].join();
 }
 
 // Shortest walk to the friend using only this board's buttons:
 // { presses, firstAction }, with presses Infinity when there is no way there.
 function walkPlan(board, state) {
-  if (state.pos === board.goal) return { presses: 0, firstAction: null };
+  if (atWalkGoal(board, state)) return { presses: 0, firstAction: null };
   const seen = {};
   seen[stateKey(state)] = true;
   let frontier = [{ state: state, firstAction: null }];
@@ -195,16 +291,17 @@ function pressOnceFrom(board, node, seen, next) {
   for (const action of board.buttons) {
     const moved = walkMove(board, node.state, action);
     const firstAction = node.firstAction || action;
-    if (moved.pos === board.goal) return firstAction;
+    if (atWalkGoal(board, moved)) return firstAction;
     if (!seen[stateKey(moved)]) {
       seen[stateKey(moved)] = true;
-      next.push({ state: { pos: moved.pos, facing: moved.facing }, firstAction: firstAction });
+      next.push({ state: moved, firstAction: firstAction });
     }
   }
   return null;
 }
 
 function isWalkPressWasted(board, before, after) {
+  if (after.result === 'teeter') return false;
   return walkPlan(board, after).presses >= walkPlan(board, before).presses;
 }
 
@@ -241,6 +338,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     WALK_ACTIONS,
     WALK_LEVELS,
+    PLATFORM_BOARDS,
     WALK_FREE_GARDEN,
     WALK_WASTED_FORGIVEN,
     WALK_STUCK_PRESSES,
@@ -250,6 +348,7 @@ if (typeof module !== 'undefined' && module.exports) {
     buildWalkBoard,
     buildFreeGarden,
     walkStartState,
+    atWalkGoal,
     walkMove,
     walkPlan,
     isWalkPressWasted,

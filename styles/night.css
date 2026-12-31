@@ -178,6 +178,15 @@
     border-top-color: #5b7a43;
   }
 
+  :root .walk-ledge {
+    background: linear-gradient(180deg, #6f8f55 0%, #66854d 45%, #6d5a52 46%, #5d4a43 100%);
+    border-top-color: #5b7a43;
+  }
+
+  :root .walk-ladder {
+    filter: brightness(0.8);
+  }
+
   :root .walk-controls {
     background: #7d8f6c;
   }

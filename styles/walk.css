@@ -130,7 +130,7 @@ body {
     transform: translateX(-50%);
   }
 .walk-stone {
-    bottom: calc(var(--slot) * -0.07);
+    bottom: calc(var(--rise, 0px) * var(--level, 0) - var(--slot) * 0.07);
     width: calc(var(--slot) * 0.62);
     height: calc(var(--slot) * 0.14);
     border-radius: 50%;
@@ -162,6 +162,33 @@ body {
     pointer-events: none;
     -webkit-user-drag: none;
   }
+.walk-ledge {
+    position: absolute;
+    left: calc(var(--slot) * var(--at));
+    bottom: calc(var(--rise) * var(--level) - var(--slot) * 0.2 + 4px);
+    width: calc(var(--slot) + 1px);
+    height: calc(var(--slot) * 0.2);
+    box-sizing: border-box;
+    border-top: 4px solid #7cb342;
+    background: linear-gradient(180deg, #9ccc65 0%, #8bc34a 45%, #a1887f 46%, #8d6e63 100%);
+  }
+.walk-ledge.is-left { border-radius: 14px 0 0 26px; }
+.walk-ledge.is-right { border-radius: 0 14px 26px 0; }
+.walk-ladder {
+    --rung: calc(var(--rise) / 5);
+    position: absolute;
+    z-index: 1;
+    left: calc(var(--slot) * (var(--at) + 0.5));
+    bottom: calc(var(--rise) * var(--level));
+    width: calc(var(--slot) * 0.42);
+    height: calc(var(--rise) + 14px);
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    border: solid #8d5a2b;
+    border-width: 0 7px;
+    border-radius: 5px 5px 0 0;
+    background: repeating-linear-gradient(0deg, transparent 0 calc(var(--rung) - 7px), #c98a4b calc(var(--rung) - 7px) var(--rung));
+  }
 .walk-piece {
     left: calc(var(--slot) * (var(--at) + 0.5) + var(--nudge, 0px));
     bottom: calc(var(--lift, 0px) - var(--sprite) * var(--feet, 0));
@@ -172,6 +199,9 @@ body {
   }
 .walk-piece.is-airborne {
     transition: left 0.62s linear, bottom 0.62s ease-in;
+  }
+.walk-piece.is-climbing {
+    transition: left 0.15s ease, bottom 0.8s linear;
   }
 .walk-piece__body {
     position: relative;
@@ -213,6 +243,9 @@ body {
 .walk-piece.is-jumping .walk-piece__body { animation: walk-jump 0.62s ease-out; }
 .walk-piece.is-hopping .walk-piece__body { animation: walk-hop 0.5s ease-out; }
 .walk-piece.is-bumping .walk-piece__body { animation: walk-bump 0.42s ease-out; }
+.walk-piece.is-teetering .walk-piece__body { animation: walk-teeter 0.48s ease-in-out; transform-origin: 50% 97%; }
+.walk-piece.is-clambering .walk-piece__body { animation: walk-clamber 0.4s ease-in-out 2; }
+.walk-piece.is-dropping .walk-piece__body { animation: walk-land 0.62s ease-in; transform-origin: bottom; }
 .walk-piece.is-cheering .walk-piece__body { animation: walk-cheer 0.9s ease-in-out 2; }
 .walk-piece.shake .walk-piece__body { animation: walk-shake 0.4s ease; }
 @keyframes walk-bob {
@@ -232,6 +265,21 @@ body {
     0%, 100% { transform: translateX(0) rotate(0); }
     30% { transform: translateX(calc(var(--dir, 1) * 9%)) rotate(calc(var(--dir, 1) * 4deg)); }
     55% { transform: translateX(calc(var(--dir, 1) * -5%)) rotate(calc(var(--dir, 1) * -2deg)); }
+  }
+@keyframes walk-teeter {
+    0%, 100% { transform: rotate(0); }
+    30% { transform: rotate(calc(var(--dir, 1) * 13deg)); }
+    60% { transform: rotate(calc(var(--dir, 1) * -7deg)); }
+    82% { transform: rotate(calc(var(--dir, 1) * 4deg)); }
+  }
+@keyframes walk-clamber {
+    0%, 50%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-6deg); }
+    75% { transform: rotate(6deg); }
+  }
+@keyframes walk-land {
+    0%, 70%, 100% { transform: scale(1); }
+    85% { transform: scale(1.1, 0.86); }
   }
 @keyframes walk-cheer {
     0%, 50%, 100% { transform: translateY(0) scale(1); }
@@ -358,6 +406,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .walk-piece,
     .walk-piece.is-airborne,
+    .walk-piece.is-climbing,
     .walk-piece img,
     .who-card {
       transition: none;
