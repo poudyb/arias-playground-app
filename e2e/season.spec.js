@@ -124,7 +124,7 @@ atEverySize(function (test) {
       await wear(page, 'index', season);
       if (season === 'blue-fifteen-day') await page.clock.runFor(5500);
       await proof('holiday-home');
-      const art = (season === 'new-year' ? 'christmas' : season) + '.webp';
+      const art = season + '.webp';
       const [response] = await Promise.all([page.waitForResponse('**/assets/' + art), open('write.html')]);
       expect(response.ok()).toBe(true);
       await press(page.locator('.marker--blue'));
@@ -232,10 +232,72 @@ atEverySize(function (test) {
     }
   });
 
+  test('at New Year a firework opens where she taps, and many at midnight', { tag: '@core' }, async ({ page, proof }) => {
+    await page.clock.setSystemTime(new Date('2026-12-31T23:50:00'));
+    await page.goto('/index.html');
+    await page.clock.runFor(700);
+    const inked = function (layer, box) {
+      return page.evaluate(function ([layer, box]) {
+        const canvas = document.querySelector(layer);
+        const [x, y, w, h] = box || [0, 0, canvas.width, canvas.height];
+        const pixels = canvas.getContext('2d').getImageData(x, y, w, h).data;
+        let n = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 60) n += 1;
+        return n;
+      }, [layer, box]);
+    };
+    const card = await page.locator('.game-tile').first().boundingBox();
+    const at = [Math.round(card.x + card.width / 2), Math.round(card.y + card.height / 2)];
+    const around = [at[0] - 40, at[1] - 40, 80, 80];
+    expect(await inked('.season-front', around)).toBe(0);
+    await page.evaluate(function ([x, y]) {
+      document.elementFromPoint(x, y).dispatchEvent(new PointerEvent('pointerdown', { clientX: x, clientY: y, bubbles: true }));
+    }, at);
+    await page.clock.runFor(400);
+    expect(await inked('.season-front', around)).toBeGreaterThan(100);
+    await proof('where-she-taps');
+    await page.clock.runFor(700);
+    expect(await inked('.season-front', around), 'gone from her card within a second or so').toBe(0);
+
+    const show = async function () {
+      let most = 0;
+      for (let i = 0; i < 8; i++) {
+        await page.clock.runFor(700);
+        most += await inked('.season-air');
+      }
+      return most;
+    };
+    const before = await show();
+    await page.clock.setSystemTime(new Date('2026-12-31T23:59:59'));
+    await page.clock.runFor(2500);
+    const after = await show();
+    await proof('midnight');
+    expect(after).toBeGreaterThan(before * 1.4);
+  });
+
+  test('at New Year no firework opens over a game she is playing', async ({ page }) => {
+    await page.addInitScript(function () { localStorage.setItem('ariaWalkAvatar', 'girl'); });
+    for (const name of ['walk', 'maze', 'fishing', 'animal-friends']) {
+      await wear(page, name, 'new-year');
+      await page.evaluate(function () {
+        window.strokesInFront = 0;
+        const stroke = CanvasRenderingContext2D.prototype.stroke;
+        CanvasRenderingContext2D.prototype.stroke = function () {
+          if (this.canvas.classList.contains('season-front')) window.strokesInFront += 1;
+          return stroke.apply(this, arguments);
+        };
+        document.body.dispatchEvent(new PointerEvent('pointerdown', { clientX: 300, clientY: 300, bubbles: true }));
+      });
+      await page.clock.runFor(300);
+      expect(await page.evaluate(function () { return strokesInFront; }), name).toBe(0);
+    }
+  });
+
   test('it comes and goes by the calendar', async ({ page }) => {
     for (const [day, season] of [
-      ['2026-11-28', 'thanksgiving'], ['2026-11-29', 'christmas'], ['2026-12-31', 'new-year'], ['2027-01-05', 'christmas'], ['2027-01-06', null],
-      ['2027-02-14', 'valentines'], ['2027-03-17', 'st-patricks'], ['2027-03-28', 'easter'], ['2027-07-04', 'fourth-of-july'], ['2027-10-31', 'halloween']
+      ['2026-11-28', 'thanksgiving'], ['2026-11-29', 'christmas'], ['2026-12-30', 'christmas'], ['2026-12-31', 'new-year'], ['2027-01-01', 'new-year'], ['2027-01-02', 'christmas'], ['2027-01-05', 'christmas'], ['2027-01-06', null],
+      ['2027-02-14', 'valentines'], ['2027-03-17', 'st-patricks'], ['2027-03-28', 'easter'], ['2027-07-04', 'fourth-of-july'], ['2027-10-31', 'halloween'],
+      ['2027-12-30', 'christmas'], ['2027-12-31', 'new-year'], ['2028-01-01', 'new-year'], ['2028-01-02', 'christmas']
     ]) {
       await page.clock.setSystemTime(new Date(day + 'T12:00:00'));
       await page.goto('/index.html');

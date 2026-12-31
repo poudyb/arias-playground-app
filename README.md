@@ -51,7 +51,7 @@ The whole app dresses up for a holiday by itself and goes back to normal after i
 
 | Holiday | From | Through | What goes on |
 | --- | --- | --- | --- |
-| New Year | December 31 | January 1 | Christmas, with fireworks over it |
+| New Year | December 31 | January 1 | friends in party hats, and fireworks that open where she taps |
 | Christmas | the first day of Advent | January 5, the twelfth day | snow that piles up on things |
 | Valentine's Day | February 7 | February 14 | roses climb along things, hearts float up and pop |
 | St. Patrick's Day | March 11 | March 17 | clovers sprout, coins bounce, someone is hiding |

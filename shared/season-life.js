@@ -397,6 +397,147 @@ const SEASON_LIFE = (function() {
     };
   }
 
+  const RINGS = [[1, 26, 0], [0.74, 20, 0], [0.48, 14, 1], [0.25, 8, 2]];
+
+  function blooms(kit, look) {
+    const snow = drift(kit, look);
+    const glow = kit.picture(128, function(c) {
+      const light = c.createRadialGradient(0.5, 0.5, 0, 0.5, 0.5, 0.5);
+      light.addColorStop(0, 'rgba(255, 246, 214, 0.9)');
+      light.addColorStop(0.3, 'rgba(255, 226, 190, 0.32)');
+      light.addColorStop(1, 'rgba(255, 220, 200, 0)');
+      c.fillStyle = light;
+      c.fillRect(0, 0, 1, 1);
+    });
+    const MOST = 7;
+    let open = [];
+    let year = new Date().getFullYear();
+    let wait = 0.6;
+    let turn = 0;
+    let party = 0;
+
+    function bloom(x, y, wide, o) {
+      const colors = kit.fireColors();
+      const first = Math.floor(Math.random() * colors.length);
+      open.push(Object.assign({ x: x, y: y, from: y, rise: 0, wide: wide, strength: 1, age: 0, long: 2.7, turn: Math.random(), colors: [colors[first], colors[(first + 2) % colors.length], '#fff1c9'] }, o));
+      if (open.length > MOST) open.shift();
+    }
+
+    function inTheSky(grand) {
+      const view = kit.view();
+      const high = kit.skyHeight();
+      const spot = look.fireworkSpots[turn % look.fireworkSpots.length];
+      turn += 1;
+      const size = Math.min(view.w * 0.16, high * 0.5) * between(0.75, 1.05) * (grand ? 1.3 : 1);
+      bloom(view.w * (spot[0] + between(-0.02, 0.02)), high * (spot[1] + between(-0.04, 0.04)), size, { rise: 0.8, from: high, sky: true });
+    }
+
+    function drawOne(c, p) {
+      if (p.age < p.rise) {
+        const u = 1 - Math.pow(1 - p.age / p.rise, 2);
+        const y = p.from + (p.y - p.from) * u;
+        c.globalAlpha = 0.75;
+        c.strokeStyle = '#ffe7b8';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(p.x, y + p.wide * 0.35 * (1 - u) + 5);
+        c.lineTo(p.x, y);
+        c.stroke();
+        return;
+      }
+      const v = (p.age - p.rise) / p.long;
+      const out = 1 - Math.pow(1 - Math.min(1, v * 1.5), 3);
+      const fade = Math.min(1, (1 - v) * 1.7) * p.strength;
+      const halo = p.wide * (0.7 + out * 0.75);
+      c.globalAlpha = 0.55 * p.strength * Math.pow(1 - v, 1.6);
+      c.drawImage(glow, p.x - halo, p.y - halo, halo * 2, halo * 2);
+      const ends = Math.max(1.3, Math.min(4.6, p.wide * 0.027));
+      RINGS.forEach(function(ring) {
+        const reach = p.wide * ring[0] * out;
+        const near = reach * Math.min(0.94, 0.5 + v * 0.6);
+        const sink = p.wide * 0.42 * v * v;
+        c.strokeStyle = c.fillStyle = p.colors[ring[2]];
+        c.lineWidth = ends * 0.8;
+        const lines = new Path2D();
+        const dots = new Path2D();
+        for (let i = 0; i < ring[1]; i++) {
+          const a = (i + p.turn + ring[0]) / ring[1] * TAU;
+          const cos = Math.cos(a);
+          const sin = Math.sin(a);
+          const x = p.x + cos * reach;
+          const y = p.y + sin * reach + sink;
+          lines.moveTo(p.x + cos * near, p.y + sin * near + sink * 0.6);
+          lines.lineTo(x, y);
+          dots.moveTo(x + ends, y);
+          dots.arc(x, y, ends, 0, TAU);
+        }
+        c.globalAlpha = fade * 0.75;
+        c.stroke(lines);
+        c.globalAlpha = fade * 0.2;
+        c.lineWidth = ends * 4;
+        c.stroke(lines);
+        c.globalAlpha = fade;
+        c.fill(dots);
+      });
+    }
+
+    function draw(c, sky) {
+      c.lineCap = 'round';
+      open.forEach(function(p) { if (!!p.sky === sky) drawOne(c, p); });
+      c.globalAlpha = 1;
+    }
+
+    return Object.assign({}, snow, {
+      fill: function() {
+        snow.fill();
+        if (!kit.still || !kit.hasBack) return;
+        open = [];
+        look.fireworkSpots.slice(0, 3).forEach(function(_, i) {
+          inTheSky(false);
+          open[i].age = 1.7 + i * 0.25;
+        });
+      },
+      step: function(dt, t) {
+        snow.step(dt, t);
+        open = open.filter(function(p) {
+          p.age += dt;
+          return p.age < p.rise + p.long;
+        });
+        const now = new Date().getFullYear();
+        if (now !== year) {
+          year = now;
+          party = 16;
+          wait = 0;
+        }
+        wait -= dt;
+        if (wait > 0 || !kit.hasBack) return;
+        inTheSky(party > 0);
+        party = Math.max(0, party - 1);
+        wait = party ? 0.7 : between(1.6, 2.9);
+      },
+      behind: function(c, t) {
+        draw(c, true);
+        snow.behind(c, t);
+        if (kit.roomy) snow.front(c, t);
+      },
+      front: function(c, t) {
+        if (!kit.roomy) snow.front(c, t);
+        draw(c, false);
+      },
+      touch: function(x, y) {
+        const view = kit.view();
+        const small = Math.min(view.w, view.h);
+        if (kit.sheltered) bloom(x, y, small * (kit.roomy ? 0.24 : 0.075), { long: kit.roomy ? 2.3 : 1.1 });
+        else if (kit.roomy) bloom(x, y, small * 0.24, { long: 0.95, strength: 0.5 });
+      },
+      cheer: function() {
+        if (!kit.roomy) return;
+        const view = kit.view();
+        [0.14, 0.86, 0.5].forEach(function(at) { bloom(view.w * at, view.h * between(0.2, 0.45), Math.min(view.w, view.h) * 0.2, {}); });
+      }
+    });
+  }
+
   // The wind and its leaves, and a turkey who takes a walk along the top of things.
   function harvest(kit, look) {
     const leaves = drift(kit, look);
@@ -1382,5 +1523,5 @@ const SEASON_LIFE = (function() {
     };
   }
 
-  return { drift: drift, harvest: harvest, hearts: hearts, gold: gold, spring: spring, rockets: rockets, haunting: haunting, party: party };
+  return { drift: drift, blooms: blooms, harvest: harvest, hearts: hearts, gold: gold, spring: spring, rockets: rockets, haunting: haunting, party: party };
 })();

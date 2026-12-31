@@ -55,8 +55,7 @@ const BLUE_FIFTEEN_DAY = { key: 'blue-fifteen-day', sky: ['#06155a', '#071f72', 
 const SEASONS = [
   // Before Easter, which it often falls in.
   BLUE_FIFTEEN_DAY,
-  // Christmas with fireworks over it, on New Year's Eve and New Year's Day.
-  { key: 'new-year', wears: 'christmas', days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
+  { key: 'new-year', wears: 'christmas', sky: ['#070f33', '#101d55', '#2f3f8c', '#8a78b8'], days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
   // The twelfth day of Christmas is January 5, counting Christmas Day as one.
   { key: 'christmas', sky: ['#081937', '#0b254d', '#1a4677', '#6390b8'], days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } },
   { key: 'valentines', sky: ['#210e35', '#201046', '#4b306a', '#9c5179'], days: eachYear(2, 7, 2, 14) },
@@ -119,8 +118,8 @@ if (typeof document !== 'undefined') {
     document.documentElement.setAttribute('data-season', found.wears || season);
     if (document.documentElement.hasAttribute('data-painted')) {
       seasonPainting = new Image();
-      seasonPainting.src = 'assets/' + (found.wears || season) + '.webp';
-      const sky = skyOf(found.wears || season);
+      seasonPainting.src = 'assets/' + season + '.webp';
+      const sky = skyOf(season);
       document.documentElement.style.background = 'linear-gradient(' + sky[0] + ', ' + sky[2] + ') fixed';
     }
   }

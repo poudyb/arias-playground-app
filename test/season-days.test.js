@@ -27,6 +27,9 @@ test('Christmas runs from the first day of Advent through the twelfth day of Chr
   assert.strictEqual(on('2026-12-31'), 'new-year');
   assert.strictEqual(on('2027-01-01'), 'new-year');
   assert.strictEqual(on('2027-01-02'), 'christmas');
+  ['2027-12-30', '2027-12-31', '2028-01-01', '2028-01-02'].forEach(function(day, i) {
+    assert.strictEqual(on(day), i % 3 ? 'new-year' : 'christmas', day);
+  });
   assert.strictEqual(on('2027-01-05'), 'christmas');
   assert.strictEqual(on('2027-01-06'), null);
   assert.notStrictEqual(on('2027-11-27'), 'christmas');

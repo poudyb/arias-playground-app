@@ -1468,12 +1468,50 @@
 
   // ---- New Year ------------------------------------------------------------------------------------------------------------
 
-  // Christmas isn't over yet, so it is Christmas with fireworks.
+  const NEW_YEAR_COLORS = ['#ffd772', '#ff8fb4', '#7fe3e0', '#b79bff', '#8fe39a', '#ff9d73'];
+
+  function coneHat(c) {
+    c.save();
+    c.beginPath();
+    c.moveTo(-0.44, 0.02);
+    c.lineTo(0, -1.05);
+    c.lineTo(0.44, 0.02);
+    c.quadraticCurveTo(0, 0.16, -0.44, 0.02);
+    c.closePath();
+    outlined(c, '#ffcf4d', '#b0632a');
+    c.clip();
+    [['#ff7ea8', -0.02], ['#5fd3d6', -0.36], ['#a88bf5', -0.7]].forEach(function(band) {
+      A.shape(c, [[-0.6, band[1]], [0.6, band[1] - 0.2], [0.6, band[1] - 0.05], [-0.6, band[1] + 0.15]], band[0]);
+    });
+    c.restore();
+    A.dot(c, 0, -1.05, 0.18, '#ff7ea8');
+    A.dot(c, 0.03, -1.02, 0.12, '#ffb6ce');
+  }
+
   SEASON_LOOKS['new-year'] = Object.assign({}, SEASON_LOOKS.christmas, {
-    willows: true,
-    confetti: ['#ffd54f', '#ffffff', '#ff4b55', '#4aa8ff', '#c18bff'],
-    fireworks: [['#ffd782', '#d3edff', '#ffbd72'], ['#c77216', '#347ed7', '#b75a43']]
+    panorama: {
+      sky: skyOf('new-year'),
+      ground: ['#7f93cf', '#5a6fb2', '#26376f', '#101c47'],
+      lights: [[0.944, 0.598, 0.045], [0.983, 0.65, 0.04], [0.956, 0.686, 0.04], [0.036, 0.66, 0.035], [0.125, 0.64, 0.028], [0.194, 0.775, 0.026], [0.089, 0.497, 0.026]],
+      widest: 0.27,
+      restless: [[0.0296, 0.3780, 0.7], [0.0428, 0.3771, 0.7], [0.0089, 0.4498], [0.0195, 0.4498], [0.0077, 0.4843], [0.0195, 0.4871], [0.0839, 0.4572, 0.7], [0.0770, 0.4959], [0.0770, 0.5433], [0.0895, 0.5433], [0.0577, 0.5032], [0.1357, 0.5511, 0.7], [0.1493, 0.5511, 0.7], [0.0444, 0.5511, 0.7], [0.0368, 0.5971], [0.0540, 0.5999], [0.1179, 0.6008, 0.7], [0.1114, 0.6390], [0.0798, 0.6768, 0.7]],
+      calm: [[0.0368, 0.7205], [0.0114, 0.6031], [0.1255, 0.6938], [0.1114, 0.7505], [0.1515, 0.7284], [0.1639, 0.7749], [0.1880, 0.6842, 0.7], [0.1832, 0.7238], [0.0543, 0.7215]]
+    },
+    confetti: NEW_YEAR_COLORS.concat('#ffffff'),
+    confettiPicture: function(c) { A.star(c, 0, 0.05, 0.98, '#ffd772'); },
+    lights: Object.assign({}, SEASON_LOOKS.christmas.lights, { colors: NEW_YEAR_COLORS.slice(0, 5) }),
+    fall: Object.assign({}, SEASON_LOOKS.christmas.fall, { behind: 34, front: 14 }),
+    life: 'blooms',
+    overHome: true,
+    fireworks: null,
+    blooms: [NEW_YEAR_COLORS, ['#e08a00', '#d8437a', '#0f9aa0', '#7a52d6', '#d95f33']],
+    windowColors: ['#a775ff', '#8f62ff', '#5fe6d2', '#b78cff', '#9a6bff', '#ff86d6', '#a775ff', '#ffffff'],
+    fireworkSpots: [[0.27, 0.44], [0.73, 0.42], [0.2, 0.3], [0.79, 0.27], [0.32, 0.26], [0.68, 0.62], [0.25, 0.64]],
+    visitor: { first: 9, every: 48, takes: 22, size: 0.11, wide: 1.4, draw: balloon(['#ff8fb4', '#ffd772', '#b79bff'], function(c) { A.star(c, 0, -106, 20, '#fff6da'); }, bearAboard) },
+    hat: coneHat,
+    hatLift: 0.14
   });
+
   // ---- The blue day ----------------------------------------------------------------------------------------------------
 
   const DEEP_BLUES = ['#1e78ff', '#3f8dff', '#0f5fe0', '#57a4ff', '#2b6bf0'];
