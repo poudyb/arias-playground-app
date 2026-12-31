@@ -473,9 +473,11 @@ const SEASON_LIFE = (function() {
         }
         c.globalAlpha = fade * 0.75;
         c.stroke(lines);
-        c.globalAlpha = fade * 0.2;
-        c.lineWidth = ends * 4;
-        c.stroke(lines);
+        [[2.6, 0.16], [4.4, 0.09]].forEach(function(haze) {
+          c.globalAlpha = fade * haze[1] * Math.pow(1 - v, 2);
+          c.lineWidth = ends * haze[0];
+          c.stroke(lines);
+        });
         c.globalAlpha = fade;
         c.fill(dots);
       });
