@@ -1,4 +1,5 @@
 const { SIZES, test, standInVoice, expect } = require('./play');
+const { SCREENS, spillsOn } = require('./shape');
 
 test.use(SIZES['ipad-landscape']);
 
@@ -163,4 +164,28 @@ test('A press while she is still moving is played next, and none is left over fo
   await press(arrow(page, 'right'));
   await page.clock.runFor(4000);
   expect(await page.evaluate(function () { return state.pos === board.start && !locked; })).toBe(true);
+});
+
+test('Ladders, ledges and drops: nobody stands behind a button, on any board or screen', async ({ page, open, press }) => {
+  test.setTimeout(60000);
+  await dealLevel({ page, open, press }, LADDERS);
+  const boards = await page.evaluate(function (levels) {
+    return levels.flatMap(function (level) { return walkOptions(level).map(function (option) { return { level: level, key: option.key }; }); });
+  }, [LADDERS, LEDGES, DROPS]);
+  expect(boards).toHaveLength(18);
+  const found = [];
+  for (const [screen, size] of Object.entries(SCREENS)) {
+    await page.setViewportSize({ width: size[0], height: size[1] });
+    for (const { level, key } of boards) {
+      await page.evaluate(function (wanted) {
+        const option = walkOptions(wanted.level).find(function (made) { return made.key === wanted.key; });
+        board = Object.assign({}, option.board, { key: option.key, startFacing: option.side, side: option.side, buttons: WALK_ACTIONS });
+        other = null;
+        state = walkStartState(board);
+        renderBoard();
+      }, { level: level, key: key });
+      found.push(...await spillsOn({ [screen]: size }, page, key));
+    }
+  }
+  expect(found).toEqual([]);
 });

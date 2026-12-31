@@ -22,10 +22,10 @@ function hardestLevels() {
 }
 
 async function lookForSpills() {
+  await new Promise(function (done) { new ResizeObserver(done).observe(document.body); });
   document.getAnimations().forEach(function (motion) {
     if (motion instanceof CSSTransition) motion.finish();
   });
-  await new Promise(function (done) { new ResizeObserver(done).observe(document.body); });
   const shows = function (el) { return el.checkVisibility({ opacityProperty: true, visibilityProperty: true }); };
   const nameOf = function (el) { return el.id || el.className || el.tagName; };
   const draws = function (el) {

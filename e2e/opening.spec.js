@@ -38,7 +38,10 @@ atEverySize(function (test) {
     await expect(page.locator('html')).toHaveClass(/season-on/);
     expect(await isShown(page)).toBe(false);
     letGo();
-    await expect.poll(function () { return isShown(page); }).toBe(true);
+    await expect.poll(async function () {
+      await page.clock.runFor(20);
+      return isShown(page);
+    }).toBe(true);
     await proof('home-opens-painted');
   });
 
