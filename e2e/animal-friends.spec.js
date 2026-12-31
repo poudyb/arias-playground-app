@@ -424,8 +424,11 @@ atEverySize(function (test) {
 
   test('The home page keeps two groups of games with a line between', async ({ page, proof }) => {
     await page.goto('/index.html');
-    await expect(page.locator('#games .game-tile')).toHaveCount(13);
-    await expect(page.locator('#games-below .game-tile')).toHaveCount(5);
+    const above = await page.locator('#games .game-tile').last().boundingBox();
+    const line = await page.locator('.game-divider').boundingBox();
+    const below = await page.locator('#games-below .game-tile').first().boundingBox();
+    expect(above.y + above.height, 'the line is under the first group').toBeLessThanOrEqual(line.y);
+    expect(line.y + line.height, 'the line is over the second group').toBeLessThanOrEqual(below.y);
     await page.locator('.game-divider').scrollIntoViewIfNeeded();
     await page.locator('#games-below').scrollIntoViewIfNeeded();
     await proof('two-groups');
