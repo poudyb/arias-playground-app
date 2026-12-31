@@ -43,7 +43,7 @@ atEverySize(function (test) {
     await expect(page.locator('#picture-name')).toHaveText(await page.evaluate(function () { return picture.figure.name; }));
     await proof('awake');
     // Then the next picture comes out by itself.
-    await playUntil(page, function () { return !alive.isOn() && picture.stage === 'draw' && picture.at === 0; }, 9000);
+    await playUntil(page, function () { return !alive.isOn() && picture.stage === 'draw' && picture.at === 0; }, 12000);
   });
 
   test('ABC: tapping works too, and a wrong letter shakes without an X', async ({ page, open, press, proof }) => {
@@ -121,8 +121,7 @@ atEverySize(function (test) {
       expect(await isStillThere(), 'it left while she was tapping, after ' + second + ' s').toBe(true);
       if (second === 6) await proof('tapped');
     }
-    await page.clock.runFor(3000);
-    expect(await isStillThere(), 'it stayed after she stopped').toBe(false);
+    await playUntil(page, function () { return picture !== finished; }, 12000);
   });
 
   test('Numbers: a wrong number is said to the end before the hint says which to find', async ({ page, open }) => {
@@ -203,6 +202,35 @@ atEverySize(function (test) {
       return out;
     });
     expect(new Set(names).size).toBe(names.length);
+  });
+
+  test('every kind of picture finishes its act, then rests where it ended before the next one', async ({ page, open }) => {
+    await openDots(page, open, 'numbers', 1);
+    await page.clock.runFor(500);
+    const seen = await page.evaluate(function () {
+      board.stop();
+      const w = canvasEl.clientWidth;
+      const h = canvasEl.clientHeight;
+      const figure = dotFigure(DOT_PICTURES[0], { x: 0, y: 0, w: 100, h: 100 });
+      const middle = function () { const box = alive.box(); return (box.left + box.right) / 2; };
+      return Object.keys(ALIVE_ACTS).map(function (act) {
+        alive.start(Object.assign({}, figure, { act: act }), { x: w * 0.3, y: h * 0.2, scale: Math.min(w, h) / 200 });
+        const middles = [];
+        while (!alive.isOver() && middles.length < 600) {
+          alive.step(1 / 30, w, h);
+          middles.push(middle());
+        }
+        const resting = middles.slice(-55);
+        const slid = Math.max.apply(null, resting) - Math.min.apply(null, resting);
+        alive.stop();
+        return { act: act, seconds: middles.length / 30 - 1.2, slid: slid / w };
+      });
+    });
+    seen.forEach(function (one) {
+      expect(one.seconds, one.act + ' left too soon').toBeGreaterThanOrEqual(5.9);
+      expect(one.seconds, one.act + ' stayed too long').toBeLessThan(8.3);
+      expect(one.slid, one.act + ' was still going when it should rest').toBeLessThan(0.02);
+    });
   });
 
   test('a picture she taps on its way off the edge comes back in to do its trick', async ({ page, open }) => {

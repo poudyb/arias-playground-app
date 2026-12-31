@@ -17,9 +17,9 @@
 
 const ALIVE_MELT_SECONDS = 0.9;
 const ALIVE_ACT_SECONDS = {
-  swim: 4.6, fly: 4.9, flutter: 5.7, hop: 5, walk: 5, sail: 5.2, drive: 4.6, launch: 5.2, float: 5.7, dance: 6.2, cozy: 3.8, sparkle: 4
+  swim: 5, fly: 5.3, flutter: 6, hop: 5, walk: 5.4, sail: 5.6, drive: 5, launch: 5.6, float: 6, dance: 6, cozy: 4, sparkle: 4
 };
-const ALIVE_TAP_SECONDS = 1.6;
+const ALIVE_REST_SECONDS = 2;
 const ALIVE_NOISE_AT = { cat: 0.82, dog: 0.88, duck: 1.62 };
 const ALIVE_OPEN_SECONDS = 1;
 const ALIVE_INK = '#37474f';
@@ -245,13 +245,14 @@ const ALIVE_ACTS = {
   launch: function(t, c) {
     const shake = t < 1.2 ? aliveEase(t / 0.8) : Math.max(0.25, 1 - (t - 1.2) * 0.7);
     const up = aliveEase((t - 1) / 4.4);
+    const drift = up * (1 - aliveEase((t - 4.6) / 1));
     c.scroll(up);
     if (t < 5.6 && Math.random() < c.dt * 60) c.emit(t < 2 ? 'puff' : 'flame', c.feet(), { n: 1, spread: t < 1.4 ? 3 : 1 });
     if (t < 5.6 && Math.random() < c.dt * 50) c.emit('flame', c.feet(), { n: 1 });
     return {
-      x: Math.sin(t * 61) * c.size * 0.012 * shake + Math.sin(t * 1.6) * c.w * 0.05 * up,
+      x: Math.sin(t * 61) * c.size * 0.012 * shake + Math.sin(t * 1.6) * c.w * 0.05 * drift,
       y: -aliveEase((t - 1) / 1.2) * c.h * 0.24 + Math.sin(t * 1.9) * c.size * 0.04 * up,
-      turn: Math.sin(t * 1.6 + 1.4) * 0.12 * up,
+      turn: Math.sin(t * 1.6 + 1.4) * 0.12 * drift,
       sy: 1 + Math.max(0, Math.sin(Math.min(1, Math.max(0, t - 1) / 1.2) * Math.PI)) * 0.14,
       busy: 2.4
     };
@@ -268,16 +269,18 @@ const ALIVE_ACTS = {
   // Dancing on the spot, for things that wouldn't go anywhere.
   dance: function(t, c) {
     const beat = t * Math.PI * 1.7;
-    const bounce = Math.abs(Math.sin(beat));
+    const dancing = 1 - aliveEase((t - 5.4) / 0.6);
+    const bounce = Math.abs(Math.sin(beat)) * dancing;
+    const crouch = (1 - Math.abs(Math.sin(beat))) * dancing;
     c.once('beat' + Math.floor(t * 1.7), t < 5.6, function() { c.sound('boing'); });
     c.once('song', t > 0.4, function() { c.sound('twinkle'); });
     if (Math.random() < c.dt * 5) c.emit(Math.random() < 0.4 ? 'heart' : 'spark', c.anywhere(), { color: '#fff59d' });
     return {
-      x: Math.sin(beat / 2) * c.size * 0.12,
+      x: Math.sin(beat / 2) * c.size * 0.12 * dancing,
       y: -bounce * c.size * 0.16,
-      turn: Math.sin(beat / 2) * 0.2 + (t > 3.4 ? aliveEase((t - 3.4) / 1.1) * Math.PI * 2 : 0),
-      sx: 1 + (1 - bounce) * 0.06,
-      sy: 1 - (1 - bounce) * 0.09 + bounce * 0.05,
+      turn: Math.sin(beat / 2) * 0.2 * dancing + (t > 3.4 ? aliveEase((t - 3.4) / 1.1) * Math.PI * 2 : 0),
+      sx: 1 + crouch * 0.06,
+      sy: 1 - crouch * 0.09 + bounce * 0.05,
       busy: 1.4
     };
   },
@@ -906,7 +909,7 @@ function createComeAlive(audio) {
       done: {},
       bits: [],
       now: null,
-      tapped: -Infinity,
+      rested: 0,
       trick: 0,
       trickNo: 0,
       told: {},
@@ -987,6 +990,7 @@ function createComeAlive(audio) {
     const rest = restingAt(w, h);
     const began = show.act < 0;
     if (show.age > ALIVE_OPEN_SECONDS + 0.2 && !isPlayingWithHer()) show.act = show.act < 0 ? 0 : show.act + dt;
+    show.rested = show.act >= ALIVE_ACT_SECONDS[figure.act] && !isPlayingWithHer() ? show.rested + dt : 0;
     let pose = { x: 0, y: 0, turn: 0, busy: 1 };
     if (!show.now) show.now = Object.assign({ turn: 0, sx: 1, sy: 1 }, rest);
     if (show.act >= 0) {
@@ -1611,13 +1615,13 @@ function createComeAlive(audio) {
     if (!show || !show.now || show.age < ALIVE_OPEN_SECONDS) return false;
     const n = show.now;
     if (show.apart) {
-      show.tapped = show.age;
+      show.rested = 0;
       if (show.apart.age > 0.45) putBack();
       return true;
     }
     const middle = ALIVE_PLACES[show.figure.place].feet ? n.y - n.size * 0.4 : n.y;
     if (Math.hypot(x - n.x, y - middle) > n.size * 0.9) return false;
-    show.tapped = show.age;
+    show.rested = 0;
     if (show.figure.blocks) {
       knockDown([x, y]);
       return true;
@@ -1648,7 +1652,7 @@ function createComeAlive(audio) {
     isApart: function() { return !!show && !!show.apart; },
     // Until its scene has opened all the way, the board still shows around it.
     isOpen: function() { return !!show && show.age > ALIVE_OPEN_SECONDS + 0.1; },
-    isOver: function() { return !!show && !show.apart && !(show.trick > 0) && show.act > ALIVE_ACT_SECONDS[show.figure.act] && show.age - show.tapped > ALIVE_TAP_SECONDS; }
+    isOver: function() { return !!show && show.rested > ALIVE_REST_SECONDS; }
   };
 }
 

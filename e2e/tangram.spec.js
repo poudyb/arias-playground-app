@@ -91,7 +91,7 @@ atEverySize(function (test) {
     await page.clock.runFor(2800);
     await expect(page.locator('#picture-name')).toHaveText(await page.evaluate(function () { return puzzle.figure.name; }));
     await proof('awake');
-    await playUntil(page, function () { return !alive.isOn() && !puzzle.done; }, 9000);
+    await playUntil(page, function () { return !alive.isOn() && !puzzle.done; }, 12000);
   });
 
   test('with only the whole shape to go by, she turns the pieces first', async ({ page, open, proof }) => {
