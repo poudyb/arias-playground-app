@@ -43,7 +43,7 @@ const SEASON = (function() {
   const LEDGES = [
     ['.home-btn', 151], ['.mode-track', 101], ['.who-btn', 101], ['.who-card', 121], ['.session-end-card', 301],
     ['.game-tile', 5], ['.parent-panel', 5],
-    ['.grid-btn, .animal-tile, .shape-tile, .color-tile, .match-choice, .memory-card, .clock-face, .clock-option', 20],
+    ['.grid-btn, .animal-tile, .shape-tile, .color-tile, .opposite-tile, .match-choice, .memory-card, .clock-face, .clock-option', 20],
     ['.key, .choice, .calc, .dots-board, .hunt-stage, .paint-box, .paint-wash, .wish-card, .puzzle-btn', 20]
   ];
   const ANY_LEDGE = LEDGES.map(function(ledge) { return ledge[0]; }).join(', ');

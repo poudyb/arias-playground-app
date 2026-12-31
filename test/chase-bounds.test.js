@@ -89,3 +89,10 @@ test('an item wider than the arena settles instead of buzzing on both walls', ()
   bounceChaseOffWalls(e, 40, 600);
   assert.deepStrictEqual({ x: e.x, vx: e.vx }, first, 'stable across frames');
 });
+
+test('a chase kept below a line turns things back at the line', () => {
+  const e = { x: 100, y: 150, vx: 0, vy: -100, hitLeft: 0, hitTop: 10, hitRight: 60, hitBottom: 60 };
+  bounceChaseOffWalls(e, 800, 600, 200);
+  assert.strictEqual(e.y, 190);
+  assert.strictEqual(e.vy, 100);
+});

@@ -1,7 +1,7 @@
 const { atEverySize, expect } = require('./play');
 
 const GAMES = ['alphabet', 'numbers', 'animals', 'shapes', 'colors', 'same-as', 'memory', 'walk', 'maze', 'clock', 'spelling',
-  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends'];
+  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends', 'opposites'];
 
 function speakOnlyAsSafariDoes() {
   const voice = new EventTarget();

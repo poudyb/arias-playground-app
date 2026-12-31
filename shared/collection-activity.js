@@ -123,7 +123,7 @@ function getChaseTextInkBounds(el, w, h) {
 // every frame, buzzing against the edge instead of leaving it. Each axis tests
 // both walls in sequence rather than as an either/or, so content too big to fit
 // settles against one wall instead of alternating between them.
-function bounceChaseOffWalls(entry, width, height) {
+function bounceChaseOffWalls(entry, width, height, top = 0) {
   if (entry.x + entry.hitLeft < 0) {
     entry.x = -entry.hitLeft;
     entry.vx = Math.abs(entry.vx);
@@ -132,8 +132,8 @@ function bounceChaseOffWalls(entry, width, height) {
     entry.x = width - entry.hitRight;
     entry.vx = -Math.abs(entry.vx);
   }
-  if (entry.y + entry.hitTop < 0) {
-    entry.y = -entry.hitTop;
+  if (entry.y + entry.hitTop < top) {
+    entry.y = top - entry.hitTop;
     entry.vy = Math.abs(entry.vy);
   }
   if (entry.y + entry.hitBottom > height) {
@@ -160,6 +160,7 @@ function createCollectionActivity(options) {
     chaseItemWeight,
     quizItemWeight,
     chaseDifficultyMax = 15,
+    chaseTop = function() { return 0; },
     speakChase,
     gridQuizClass,
     thumbsDown,
@@ -169,6 +170,8 @@ function createCollectionActivity(options) {
     onFreeplayInteract,
     onQuizStart,
     onQuizRoundResolved,
+    onChaseStart,
+    onChaseCaught,
     onModeEnter,
     pageModes = {}
   } = options;
@@ -488,11 +491,13 @@ function createCollectionActivity(options) {
     const remaining = indices.filter(function(idx) { return idx !== targetIndex; });
     while (shuffled.length < count) {
       const pickedAt = pickWeighted(remaining, function(idx) {
-        return chaseItemWeight ? chaseItemWeight(pool[idx], chaseDifficulty) : 1;
+        return chaseItemWeight ? chaseItemWeight(pool[idx], chaseDifficulty, chaseTargetItem) : 1;
       });
       shuffled.push(remaining.splice(pickedAt, 1)[0]);
     }
 
+    if (onChaseStart) onChaseStart(chaseTargetItem);
+    const top = chaseTop();
     shuffled.forEach(function(idx, position) {
       const item = pool[idx];
       const el = createChaseElement(item, position);
@@ -516,7 +521,7 @@ function createCollectionActivity(options) {
       entry.hitBottom = bounds.bottom;
       // Placed by the full box, so an item never starts with content off-screen.
       entry.x = Math.random() * (window.innerWidth - entry.w);
-      entry.y = Math.random() * (window.innerHeight - entry.h);
+      entry.y = top + Math.random() * (window.innerHeight - top - entry.h);
       const angle = Math.random() * Math.PI * 2;
       entry.vx = Math.cos(angle) * params.speed;
       entry.vy = Math.sin(angle) * params.speed;
@@ -544,10 +549,11 @@ function createCollectionActivity(options) {
     if (!chasePaused) {
       const width = window.innerWidth;
       const height = window.innerHeight;
+      const top = chaseTop();
       chaseItems.forEach(function(entry) {
         entry.x += entry.vx * dt;
         entry.y += entry.vy * dt;
-        bounceChaseOffWalls(entry, width, height);
+        bounceChaseOffWalls(entry, width, height, top);
       });
 
       for (let i = 0; i < chaseItems.length; i++) {
@@ -617,6 +623,7 @@ function createCollectionActivity(options) {
       spawnConfetti({ colors: confetti.colors });
       showCelebrationEmojis();
       BLUE_FIFTEEN.met(targetKey);
+      if (onChaseCaught) onChaseCaught(chaseTarget());
       audio.playChime();
       chaseDifficulty = Math.min(chaseDifficulty + 1, chaseDifficultyMax);
       if (modeSessionKey) saveRoundState(modeSessionKey + ':chase', { difficulty: chaseDifficulty, targetKey: null });

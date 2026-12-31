@@ -1,7 +1,7 @@
 const { atEverySize, drawLess, expect } = require('./play');
 
 const PAGES = ['index', 'alphabet', 'numbers', 'animals', 'shapes', 'colors', 'same-as', 'memory', 'walk', 'maze', 'clock', 'spelling',
-  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends'];
+  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends', 'opposites'];
 const HOLIDAYS = ['christmas', 'new-year', 'valentines', 'st-patricks', 'easter', 'fourth-of-july', 'halloween', 'thanksgiving'];
 
 // They take turns: each of them is on every page at one size, and at every size on a

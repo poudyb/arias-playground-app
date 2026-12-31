@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Opposites — Aria's Playroom</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/opposites.css">
+<link rel="stylesheet" href="styles/mode-slider.css">
+<link rel="stylesheet" href="styles/night.css">
+<link rel="stylesheet" href="styles/season.css">
+<script src="shared/first-paint.js"></script>
+<script src="shared/season-days.js"></script>
+</head>
+<body>
+
+<div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="session-end-overlay" aria-modal="true" role="dialog" aria-labelledby="session-end-title" aria-hidden="true">
+  <div class="session-end-card">
+    <h2 id="session-end-title">Time's up!</h2>
+    <p class="session-end-sub">You did awesome - here's your scoreboard!</p>
+    <div class="session-end-stats" id="session-end-stats"></div>
+    <button type="button" class="grown-ups-btn" id="grown-ups">Grown-ups</button>
+  </div>
+</div>
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+<div id="mode-buttons">
+  <button type="button" class="mode-btn active" data-mode="quiz">Quiz</button>
+  <button type="button" class="mode-btn" data-mode="chase">Chase</button>
+  <button type="button" class="mode-btn" data-mode="freeplay" data-endless>Free Play</button>
+</div>
+
+<button type="button" class="opposite-ask" id="opposite-ask" aria-label="Hear which opposite to find again" hidden>
+  <span class="opposite-ask__card" id="opposite-asked"></span>
+  <svg class="opposite-ask__arrow" viewBox="0 0 60 40" aria-hidden="true"><path d="M20 4 L4 20 L20 36 V26 H40 V36 L56 20 L40 4 V14 H20 Z"/></svg>
+  <span class="opposite-ask__card opposite-ask__card--answer" id="opposite-answer"></span>
+</button>
+
+<main id="app-main">
+  <div class="opposite-grid" id="opposite-grid" aria-label="Opposites"></div>
+</main>
+
+<div id="chase-arena" aria-hidden="true"></div>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/season-art.js"></script>
+<script src="shared/season-looks.js"></script>
+<script src="shared/season-holidays.js"></script>
+<script src="shared/season-life.js"></script>
+<script src="shared/season.js"></script>
+<script src="shared/blue-fifteen.js"></script>
+<script src="data/opposites.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/stats.js"></script>
+<script src="shared/speech.js"></script>
+<script src="shared/summary.js"></script>
+<script src="shared/portal-storage.js"></script>
+<script src="shared/grown-ups.js"></script>
+<script src="shared/come-alive.js"></script>
+<script src="shared/critters.js"></script>
+<script src="shared/bedtime.js"></script>
+<script src="shared/session.js"></script>
+<script src="shared/mode-summary.js"></script>
+<script src="shared/hints.js"></script>
+<script src="shared/collection-activity.js"></script>
+<script src="shared/page-boot.js"></script>
+<script src="scripts/opposites-page.js"></script>
+<script src="shared/mode-slider.js"></script>
+</body>
+</html>

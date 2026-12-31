@@ -102,6 +102,17 @@
     background: var(--night-card);
   }
 
+  :root .opposite-tile,
+  :root .opposite-ask__card.is-filled,
+  :root .opposite-ask__card:not(.opposite-ask__card--answer),
+  :root .chase-opposite .opposite-svg {
+    background: var(--night-paper);
+    border-color: var(--night-rim);
+  }
+
+  :root .opposite-ask__arrow { fill: #80cbc4; }
+  :root .opposite-ask__card--answer:not(.is-filled) { border-color: #80cbc4; background: none; }
+
   :root .memory-card__back {
     border-color: var(--night-rim);
     filter: brightness(0.7);
@@ -309,6 +320,7 @@
   :root .game-tile--fishing .game-tile__label { color: #81d4fa; }
   :root .game-tile--friends .game-tile__label { color: #a5d6a7; }
   :root .game-tile--write .game-tile__label { color: #ffb74d; }
+  :root .game-tile--opposites .game-tile__label { color: #80cbc4; }
   :root .game-tile--same .game-tile__label { color: #80deea; }
   :root .game-tile--memory .game-tile__label { color: #f48fb1; }
   :root .game-tile--walk .game-tile__label { color: #c5e1a5; }

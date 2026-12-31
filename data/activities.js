@@ -12,6 +12,7 @@ const ACTIVITIES = [
   { id: 'walk', sessionKey: 'ariaWalkSession', statsKey: 'ariaWalkStats', defaultStats: function() { return createWalkStats(); } },
   { id: 'maze', sessionKey: 'ariaMazeSession', statsKey: 'ariaMazeStats', defaultStats: function() { return createMazeStats(); } },
   { id: 'write', sessionKey: 'ariaWritingSession', statsKey: 'ariaWritingStats', defaultStats: function() { return createWritingStats(); } },
+  { id: 'opposites', sessionKey: 'ariaOppositesSession', statsKey: 'ariaOppositesStats', defaultStats: function() { return createModeStats('freeOpposites'); } },
   { id: 'fishing', sessionKey: 'ariaFishingSession', statsKey: 'ariaFishingStats', defaultStats: function() { return createFishingStats(); } },
   { id: 'animal-friends', sessionKey: 'ariaFriendsSession', statsKey: 'ariaFriendsStats', defaultStats: function() { return createFriendsStats(); } },
   { id: 'paint', sessionKey: 'ariaPaintSession', statsKey: 'ariaPaintStats', defaultStats: function() { return createPaintStats(); } },

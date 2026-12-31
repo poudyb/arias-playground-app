@@ -1,7 +1,7 @@
 const { atEverySize, drawLess, expect } = require('./play');
 
 const PAGES = ['index', 'alphabet', 'numbers', 'animals', 'shapes', 'colors', 'same-as', 'memory', 'walk', 'maze', 'clock', 'spelling',
-  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends'];
+  'calculator', 'write', 'paint', 'tangram', 'dots', 'fishing', 'animal-friends', 'opposites'];
 const DAY = '?season=blue-fifteen-day';
 const PYRAMID = '.blue-fifteen';
 

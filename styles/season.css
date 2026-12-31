@@ -261,6 +261,7 @@
 [data-holiday="blue-fifteen-day"] .who-picker__title { color: #062a75; }
 [data-holiday="blue-fifteen-day"] .animal-tile,
 [data-holiday="blue-fifteen-day"] .shape-tile,
+[data-holiday="blue-fifteen-day"] .opposite-tile,
 [data-holiday="blue-fifteen-day"] .color-tile { background: linear-gradient(165deg, #ffffff 0%, #d8ebff 55%, #a3d0ff 100%); }
 [data-holiday="blue-fifteen-day"] .calc { background: linear-gradient(170deg, #2f7dff 0%, #0b3f99 75%); }
 [data-holiday="blue-fifteen-day"] .maze-hedge {

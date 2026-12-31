@@ -6,11 +6,13 @@ const FINISHES = [
   ['colors.html', 'quiz', function () { finish.rightTile(); }],
   ['animals.html', 'quiz', function () { finish.rightTile(); }],
   ['shapes.html', 'quiz', function () { finish.rightTile(); }],
+  ['opposites.html', 'quiz', function () { finish.rightTile(); }],
   ['alphabet.html', 'chase', function () { finish.chaseEach(); }],
   ['numbers.html', 'chase', function () { finish.chaseEach(); }],
   ['colors.html', 'chase', function () { finish.chaseEach(); }],
   ['animals.html', 'chase', function () { finish.chaseEach(); }],
   ['shapes.html', 'chase', function () { finish.chaseEach(); }],
+  ['opposites.html', 'chase', function () { finish.chaseEach(); }],
   ['shapes.html', 'sort', function () { sortBlocks.forEach(function (block) { seatSortBlock(block, block.hole); }); sortStage.wake(); }],
   ['shapes.html', 'hunt', function () { finishHuntRound(); }],
   ['same-as.html', null, function () { CHOICES[correctChoiceIdx].btn.click(); }],
@@ -50,7 +52,7 @@ async function openWithAMinuteLeft(page, open, press, game, mode) {
     window.finish = {
       rightTile: function () {
         const key = Object.keys(sessionStorage).find(function (key) { return key.endsWith(':quiz'); });
-        document.querySelectorAll('#touch-grid, .color-grid, .animal-grid, .shape-grid')[0].children[JSON.parse(sessionStorage.getItem(key)).targetIndex].click();
+        document.querySelectorAll('#touch-grid, .color-grid, .animal-grid, .shape-grid, .opposite-grid')[0].children[JSON.parse(sessionStorage.getItem(key)).targetIndex].click();
       },
       chaseEach: function () {
         const arena = document.getElementById('chase-arena');
