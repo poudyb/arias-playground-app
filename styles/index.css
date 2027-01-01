@@ -26,7 +26,7 @@ main {
 .special-card {
     position: absolute;
     top: 0.9rem;
-    right: calc(50% + clamp(11rem, 33vh, 14.5rem));
+    right: calc(50% + clamp(11rem, 33vh, 17rem));
     display: none;
     width: clamp(9rem, 17vw, 14rem);
     padding: 0.5rem 0.4rem 0.6rem;
@@ -39,7 +39,7 @@ main {
     -webkit-tap-highlight-color: transparent;
     animation: special-glow 1.6s ease-in-out infinite alternate;
   }
-:root[data-holiday="new-year"] .special-card[data-for="new-year"] { display: grid; }
+:root[data-specials~="countdown"] .special-card[data-special="countdown"] { display: grid; }
 .special-card__art { font-size: clamp(1.6rem, 3.4vw, 2.7rem); line-height: 1.15; white-space: nowrap; }
 .special-card__label { font-size: clamp(1rem, 1.9vw, 1.5rem); font-weight: 700; line-height: 1.15; }
 .special-card:active, .special-card.is-opening { transform: translateY(4px); }
@@ -947,8 +947,12 @@ main {
   .game-tile .game-tile__art--colors-dots, .game-tile .game-tile__art--same-pair, .game-tile .game-tile__art--memory { column-gap: 0.25rem; }
   .game-tile .game-tile__label { font-size: 0.7rem; line-height: 1.1; white-space: normal; }
 }
+@media (orientation: portrait) {
+  .special-card { right: calc(50% + 15.5rem); width: 8rem; }
+  .special-card__art { font-size: 1.5rem; }
+}
 @media (max-width: 43.99rem), (max-height: 30rem) {
-  .special-card { top: 0.6rem; right: auto; left: 0; width: 5.2rem; padding: 0.2rem; border-width: 3px; border-radius: 14px; }
+  .special-card { top: 0.4rem; right: auto; left: -0.3rem; width: 4.9rem; padding: 0.2rem; border-width: 3px; border-radius: 14px; }
   .special-card__art { font-size: 1.05rem; }
   .special-card__label { font-size: 0.75rem; }
 }

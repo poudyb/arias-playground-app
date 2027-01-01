@@ -1,17 +1,19 @@
 const { atEverySize, standInVoice, expect } = require('./play');
 
 atEverySize(function (test) {
-  test('the countdown is beside the title at New Year and nowhere else', { tag: '@core' }, async ({ page, press, proof }) => {
+  test('the countdown is beside the title around New Year, with a gap, and at no other time', { tag: '@core' }, async ({ page, press, proof }) => {
     await page.goto('/index.html?season=christmas');
     await expect(page.locator('.special-card')).toBeHidden();
-    await page.goto('/index.html?season=new-year');
+    await page.clock.setSystemTime(new Date('2026-12-30T17:00:00'));
+    await page.goto('/index.html?season=today');
     await page.clock.runFor(700);
+    await expect(page.locator('html')).toHaveAttribute('data-season', 'christmas');
     const card = await page.locator('.special-card').boundingBox();
     const title = await page.locator('.portal-title').boundingBox();
     const games = await page.locator('#games').boundingBox();
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.y).toBeGreaterThanOrEqual(0);
-    expect(card.x + card.width).toBeLessThanOrEqual(title.x + 2);
+    expect(card.x + card.width).toBeLessThan(title.x - 8);
     expect(card.y + card.height).toBeLessThanOrEqual(games.y);
     await proof('beside-the-title');
     await press(page.locator('.special-card'));

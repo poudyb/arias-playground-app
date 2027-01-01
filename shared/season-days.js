@@ -55,7 +55,7 @@ const BLUE_FIFTEEN_DAY = { key: 'blue-fifteen-day', sky: ['#06155a', '#071f72', 
 const SEASONS = [
   // Before Easter, which it often falls in.
   BLUE_FIFTEEN_DAY,
-  { key: 'new-year', wears: 'christmas', sky: ['#070f33', '#101d55', '#2f3f8c', '#8a78b8'], days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
+  { key: 'new-year', sky: ['#070f33', '#101d55', '#2f3f8c', '#8a78b8'], days: function(year) { return [dayNumber(year, 12, 31), dayNumber(year + 1, 1, 1)]; } },
   // The twelfth day of Christmas is January 5, counting Christmas Day as one.
   { key: 'christmas', sky: ['#081937', '#0b254d', '#1a4677', '#6390b8'], days: function(year) { return [firstOfAdvent(year), dayNumber(year + 1, 1, 5)]; } },
   { key: 'valentines', sky: ['#210e35', '#201046', '#4b306a', '#9c5179'], days: eachYear(2, 7, 2, 14) },
@@ -69,19 +69,28 @@ const SEASONS = [
   { key: 'thanksgiving', sky: ['#19182b', '#383049', '#4a344d', '#83544a'], days: function(year) { return [thanksgivingOf(year) - 10, thanksgivingOf(year) + 2]; } }
 ];
 
+const SPECIALS = [
+  { key: 'countdown', season: 'new-year', days: function(year) { return [dayNumber(year, 12, 30), dayNumber(year + 1, 1, 2)]; } }
+];
+
+function specialsOn(date, season) {
+  return SPECIALS.filter(function(special) { return special.season === season || runsOn(special, date); }).map(function(special) { return special.key; });
+}
+
+function runsOn(one, date) {
+  const today = dayNumber(date.getFullYear(), date.getMonth() + 1, date.getDate());
+  return [date.getFullYear(), date.getFullYear() - 1].some(function(year) {
+    const days = one.days(year);
+    return today >= days[0] && today <= days[1];
+  });
+}
+
 function skyOf(key) {
   return SEASONS.find(function(season) { return season.key === key; }).sky;
 }
 
 function seasonOn(date) {
-  const today = dayNumber(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  const found = SEASONS.find(function(season) {
-    // One that runs over New Year belongs to the year it began in.
-    return [date.getFullYear(), date.getFullYear() - 1].some(function(year) {
-      const days = season.days(year);
-      return today >= days[0] && today <= days[1];
-    });
-  });
+  const found = SEASONS.find(function(season) { return runsOn(season, date); });
   return found ? found.key : null;
 }
 
@@ -111,11 +120,10 @@ function whenPaintingArrives(then) {
 
 if (typeof document !== 'undefined') {
   const season = seasonToShow(new Date(), window.location.search, window.sessionStorage);
+  document.documentElement.setAttribute('data-specials', specialsOn(new Date(), season).join(' '));
   if (season) {
-    const found = SEASONS.find(function(one) { return one.key === season; });
     document.documentElement.setAttribute('data-holiday', season);
-    // The styles it goes by, which can be another season's.
-    document.documentElement.setAttribute('data-season', found.wears || season);
+    document.documentElement.setAttribute('data-season', season);
     if (document.documentElement.hasAttribute('data-painted')) {
       seasonPainting = new Image();
       seasonPainting.src = 'assets/' + season + '.webp';
@@ -127,5 +135,5 @@ if (typeof document !== 'undefined') {
 
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { BLUE_FIFTEEN_DAY, SEASONS, dayNumber, firstOfAdvent, easterOf, thanksgivingOf, seasonOn, seasonToShow };
+  module.exports = { BLUE_FIFTEEN_DAY, SEASONS, dayNumber, firstOfAdvent, easterOf, thanksgivingOf, seasonOn, seasonToShow, specialsOn };
 }

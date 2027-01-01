@@ -1488,27 +1488,92 @@
     A.dot(c, 0.03, -1.02, 0.12, '#ffb6ce');
   }
 
-  SEASON_LOOKS['new-year'] = Object.assign({}, SEASON_LOOKS.christmas, {
+  const PARTY_TREES = ['#8f7fe0', '#5fb9c9', '#d987c0', '#7a8fe6'];
+
+  function confettiPiece(color, isRound) {
+    return function(c) {
+      if (isRound) A.dot(c, 0, 0, 0.62, color);
+      else A.box(c, -0.8, -0.42, 1.6, 0.84, 0.16, color);
+    };
+  }
+
+  function partyBalloons(c, x, y, h, colors) {
+    colors.forEach(function(color, i) {
+      const top = [x + (i - (colors.length - 1) / 2) * h * 0.3, y - h * (i % 2 ? 1 : 0.78)];
+      A.line(c, [[x, y], top], '#fff3d6', h * 0.018);
+      A.dot(c, top[0], top[1] - h * 0.16, h * 0.15, color, h * 0.19);
+      A.dot(c, top[0] - h * 0.05, top[1] - h * 0.23, h * 0.035, 'rgba(255, 255, 255, 0.6)', h * 0.055);
+    });
+  }
+
+  function littleBalloons(first) {
+    return function(c, x, y, u) { partyBalloons(c, x, y, u * 0.9, [NEW_YEAR_COLORS[first], NEW_YEAR_COLORS[first + 2]]); };
+  }
+
+  function hatInGrass(c, x, y, u) {
+    A.at(c, x, y, u * 0.62, 0.12, function() { coneHat(c); });
+  }
+
+  SEASON_LOOKS['new-year'] = Object.assign(dress({
     panorama: {
       sky: skyOf('new-year'),
       ground: ['#7f93cf', '#5a6fb2', '#26376f', '#101c47'],
       lights: [[0.944, 0.598, 0.045], [0.983, 0.65, 0.04], [0.956, 0.686, 0.04], [0.036, 0.66, 0.035], [0.125, 0.64, 0.028], [0.194, 0.775, 0.026], [0.089, 0.497, 0.026]],
+      metal: '#ffe2a0',
       widest: 0.27,
       restless: [[0.0296, 0.3780, 0.7], [0.0428, 0.3771, 0.7], [0.0089, 0.4498], [0.0195, 0.4498], [0.0077, 0.4843], [0.0195, 0.4871], [0.0839, 0.4572, 0.7], [0.0770, 0.4959], [0.0770, 0.5433], [0.0895, 0.5433], [0.0577, 0.5032], [0.1357, 0.5511, 0.7], [0.1493, 0.5511, 0.7], [0.0444, 0.5511, 0.7], [0.0368, 0.5971], [0.0540, 0.5999], [0.1179, 0.6008, 0.7], [0.1114, 0.6390], [0.0798, 0.6768, 0.7]],
       calm: [[0.0368, 0.7205], [0.0114, 0.6031], [0.1255, 0.6938], [0.1114, 0.7505], [0.1515, 0.7284], [0.1639, 0.7749], [0.1880, 0.6842, 0.7], [0.1832, 0.7238], [0.0543, 0.7215]]
     },
     confetti: NEW_YEAR_COLORS.concat('#ffffff'),
     confettiPicture: function(c) { A.star(c, 0, 0.05, 0.98, '#ffd772'); },
-    lights: Object.assign({}, SEASON_LOOKS.christmas.lights, { colors: NEW_YEAR_COLORS.slice(0, 5) }),
-    fall: Object.assign({}, SEASON_LOOKS.christmas.fall, { behind: 34, front: 14 }),
+    bulbs: NEW_YEAR_COLORS.slice(0, 5),
+    wire: '#6a5aa8',
+    bulb: hung(function(c, color, on, i) {
+      if (i % 2) A.star(c, 0, 12, 10, color);
+      else { A.dot(c, 0, 12, 7.4, color); A.dot(c, -2.4, 9.4, 2, 'rgba(255, 255, 255, 0.7)'); }
+    }),
+    moods: {
+      day: { sky: ['#b9b4f2', '#dccdf7', '#ffe9ee'], cloud: 'rgba(255, 255, 255, 0.9)', hills: ['#c9c4f0', '#b9b5ea', '#a9a7e2', '#9a9ad9'] },
+      dusk: { sky: ['#1b1b5e', '#56409c', '#b567b4', '#ffb9a8'], cloud: 'rgba(200, 180, 240, 0.35)', hills: ['#6f64ae', '#6258a0', '#554d92', '#494284'] },
+      night: { sky: ['#070f33', '#1a2266', '#4a3c8f'], cloud: 'rgba(170, 180, 230, 0.2)', hills: ['#3b3a7c', '#33336f', '#2c2c62', '#252656'] }
+    },
+    heaven: ['#b9b4f2', '#ffeef2'],
+    tree: function(c, x, y, h, i, far, land) { tree(c, x, y, h, A.mix(PARTY_TREES[i % 4], land, far)); },
+    house: house('#fff1d6', '#7a52d6', '#ff8fb4', '#ffd772', function(c) { A.star(c, 0, -62, 9, '#ffd772'); }),
+    big: function(c, x, y, h, dim) {
+      const glows = [];
+      tree(c, x, y, h, dim ? '#5b4db0' : '#8f7fe0', function() {
+        [[-30, -60], [-15, -52], [2, -50], [18, -53], [32, -62], [-22, -82], [-4, -76], [14, -80]].forEach(function(p, i) { A.star(c, p[0], p[1], 5.4, NEW_YEAR_COLORS[i % 4]); });
+      });
+      if (dim) [[-0.22, 0.82], [0.02, 0.5], [0.3, 0.62]].forEach(function(p, i) { glows.push({ x: x + p[0] * h, y: y - p[1] * h, r: h * 0.04, color: NEW_YEAR_COLORS[i], blink: true }); });
+      partyBalloons(c, x - h * 0.42, y, h * 0.5, [NEW_YEAR_COLORS[1], NEW_YEAR_COLORS[0], NEW_YEAR_COLORS[2]]);
+      return glows;
+    },
+    buddy: function(c, x, y, h) { bear(c, x, y, h, '#c98f58', function() { partyBalloons(c, 24, -16, 44, [NEW_YEAR_COLORS[1], NEW_YEAR_COLORS[2]]); }, coneHat); },
+    post: function(c, x, y, h) { partyBalloons(c, x, y, h * 1.05, [NEW_YEAR_COLORS[3], NEW_YEAR_COLORS[0], NEW_YEAR_COLORS[1]]); },
+    bits: [littleBalloons(0), hatInGrass, littleBalloons(1), hatInGrass],
     life: 'blooms',
+    falls: { many: 12, size: [5, 9], speed: [26, 60], kinds: NEW_YEAR_COLORS.map(function(color, i) { return confettiPiece(color, i % 3 === 2); }) },
+    heapSize: 10,
+    heapDeep: 0.9,
+    visitor: { first: 9, every: 48, takes: 22, size: 0.11, wide: 1.4, draw: balloon(['#ff8fb4', '#ffd772', '#b79bff'], function(c) { A.star(c, 0, -106, 20, '#fff6da'); }, bearAboard) },
+    hat: coneHat,
+    tables: { tangram: ['#d6d0f5', '#231f52', '#b9b1ec', '#3a3478'], dots: ['#dcd8f8', '#211f50'], write: ['#5a49a8', '#211b52'], paint: ['#7a6bc4', '#282258'] },
+    trim: ['#fff1c9', '#b79bff'],
+    path: '#f4e3c8',
+    float: function(c, r, i) {
+      A.dot(c, 0, -r * 0.5, r * 0.62, NEW_YEAR_COLORS[i % 5]);
+      A.dot(c, -r * 0.2, -r * 0.74, r * 0.14, 'rgba(255, 255, 255, 0.65)');
+    },
+    charm: function(c, x, y, r, i) { A.star(c, x, y, r * 1.1, NEW_YEAR_COLORS[i % 4]); },
+    sea: [[0.25, function(c, x, y, u) { A.star(c, x, y - u * 0.45, u * 0.5, '#ffd772'); }, 0.7], [0.62, function(c, x, y, u) { A.star(c, x, y - u * 0.45, u * 0.5, '#ff8fb4'); }, 0.5], [0.665, function(c, x, y, u) { A.star(c, x, y - u * 0.4, u * 0.5, '#7fe3e0'); }, 0.4]],
+    tint: { stone: ['#ffffff', '#8b84d6'], berry: '#ffd772', flowers: ['#ff8fb4', '#ffd772'], card: ['#8f6fe6', '#6a45c4', '#3f2585'], shelf: ['#ff8fb4', '#7a52d6'] },
+    emblem: function(c) { A.star(c, 0, 0.06, 1.02, '#fff1c9'); A.star(c, 0, 0.06, 0.76, '#ffc94d'); }
+  }), {
     overHome: true,
-    fireworks: null,
     blooms: [NEW_YEAR_COLORS, ['#e08a00', '#d8437a', '#0f9aa0', '#7a52d6', '#d95f33']],
     windowColors: ['#a775ff', '#8f62ff', '#5fe6d2', '#b78cff', '#9a6bff', '#ff86d6', '#a775ff', '#ffffff'],
     fireworkSpots: [[0.27, 0.44], [0.73, 0.42], [0.2, 0.3], [0.79, 0.27], [0.32, 0.26], [0.68, 0.62], [0.25, 0.64]],
-    visitor: { first: 9, every: 48, takes: 22, size: 0.11, wide: 1.4, draw: balloon(['#ff8fb4', '#ffd772', '#b79bff'], function(c) { A.star(c, 0, -106, 20, '#fff6da'); }, bearAboard) },
-    hat: coneHat,
     hatLift: 0.14
   });
 

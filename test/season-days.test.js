@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { SEASONS, firstOfAdvent, easterOf, thanksgivingOf, dayNumber, seasonOn, seasonToShow } = require('../shared/season-days.js');
+const { SEASONS, firstOfAdvent, easterOf, thanksgivingOf, dayNumber, seasonOn, seasonToShow, specialsOn } = require('../shared/season-days.js');
 
 function on(day) {
   return seasonOn(new Date(day + 'T12:00:00'));
@@ -17,6 +17,15 @@ test('Advent starts on the right Sunday', function() {
     const days = dayNumber(year, 12, 25) - firstOfAdvent(year);
     assert.ok(days >= 22 && days <= 28, year + ' has four Sundays before Christmas');
   }
+});
+
+test('the countdown is there from December 30 through January 2, every year', function() {
+  const there = function(day) { return specialsOn(new Date(day + 'T12:00:00'), on(day)); };
+  ['2026', '2031'].forEach(function(year) {
+    const next = Number(year) + 1;
+    [year + '-12-30', year + '-12-31', next + '-01-01', next + '-01-02'].forEach(function(day) { assert.deepStrictEqual(there(day), ['countdown'], day); });
+    [year + '-12-29', next + '-01-03', next + '-07-04'].forEach(function(day) { assert.deepStrictEqual(there(day), [], day); });
+  });
 });
 
 test('Christmas runs from the first day of Advent through the twelfth day of Christmas', function() {
