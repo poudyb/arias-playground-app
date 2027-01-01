@@ -215,6 +215,17 @@ atEverySize(function (test) {
     await expect(page.locator('#link-home')).toBeHidden();
   });
 
+  test('light.html gives her one more minute even while she keeps picking colors', { tag: '@core' }, async ({ page, open, press }) => {
+    await openWithAMinuteLeft(page, open, press, 'light.html', null);
+    await page.clock.fastForward(61000);
+    await expect(page.locator('#play-timer')).toHaveText('One more minute');
+    await page.clock.fastForward(55000);
+    await press(page.locator('#wheel'));
+    await page.clock.fastForward(6000);
+    expect(await page.evaluate(inBed)).toBe(true);
+    await expect(page.locator('.score-section')).toHaveCount(1);
+  });
+
   test('in free play, where there is nothing to finish, a last round is a minute long', { tag: '@after-push' }, async ({ page, open, press }) => {
     await openWithAMinuteLeft(page, open, press, 'fishing.html', 'freeplay');
     await page.clock.fastForward(61000);

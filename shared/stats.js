@@ -30,6 +30,10 @@ function pushUniqueStruggle(arr, key) {
   if (!arr.includes(key)) arr.push(key);
 }
 
+function createLightStats() {
+  return { wheel: 0, presets: 0 };
+}
+
 function createModeStats(freeField) {
   return {
     [freeField]: 0,

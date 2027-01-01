@@ -2,61 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Color Light — Aria's Playroom</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<script src="shared/first-paint.js"></script>
+<script src="shared/season-days.js"></script>
 <link rel="stylesheet" href="styles/fonts.css">
-<style>
-body { margin:0; height:100dvh; display:grid; place-items:center; align-content:space-evenly; background:#161536; touch-action:none; user-select:none; -webkit-user-select:none; }
-svg { height:32dvh; filter:drop-shadow(0 0 4vmin currentColor); }
-#wheel { width:min(88vw,46dvh); aspect-ratio:1; border-radius:50%; position:relative; background:radial-gradient(closest-side,white,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red); }
-i { position:absolute; transform:translate(-50%,-50%); width:8%; aspect-ratio:1; border-radius:50%; border:4px solid white; box-shadow:0 1px 6px #333; pointer-events:none; }
-#choices { display:flex; gap:2vw; }
-button { width:min(13vw,11dvh); aspect-ratio:1; border-radius:50%; border:3px solid white; padding:0; }
-a { position:absolute; top:12px; left:14px; color:white; font:24px var(--font-ui); text-decoration:none; }
-</style>
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/light.css">
+<link rel="stylesheet" href="styles/night.css">
+<link rel="stylesheet" href="styles/season.css">
 </head>
-<body>
-<a href="index.html" aria-label="Back to games">←</a>
-<svg viewBox="0 0 180 200" fill="currentColor">
-<path d="M68 151C68 125 32 121 32 76a58 58 0 1 1 116 0c0 45-36 49-36 75Z"/>
-<g fill="none" stroke-linecap="round">
-<path d="M51 72Q53 49 75 40" stroke="white" stroke-width="10" opacity=".75"/>
-<path d="M70 155H110M72 168H108M83 181H97" stroke="#c9d4ee" stroke-width="11"/>
-<path d="M12 76h8M24 22l8 8M160 76h8M148 30l8-8M24 130l8-8M148 122l8 8" stroke="currentColor" stroke-width="7"/>
-</g>
-</svg>
-<div id="wheel"><i></i></div>
-<div id="choices"></div>
-<script>
-const wheel = document.querySelector('#wheel');
-function light(angle, radius) {
-  const degrees = angle * 180 / Math.PI;
-  document.body.style.color = 'hsl(' + degrees + ' 100% ' + (100 - 50 * radius) + '%)';
-  const marker = wheel.firstElementChild;
-  marker.style.left = 50 + Math.sin(angle) * radius * 50 + '%';
-  marker.style.top = 50 - Math.cos(angle) * radius * 50 + '%';
-}
-function pick(event) {
-  const box = wheel.getBoundingClientRect();
-  const x = (event.clientX - box.left) * 2 / box.width - 1;
-  const y = (event.clientY - box.top) * 2 / box.height - 1;
-  light(Math.atan2(x, -y), Math.min(1, Math.hypot(x, y)));
-}
-wheel.onpointerdown = event => {
-  wheel.setPointerCapture(event.pointerId);
-  pick(event);
-};
-wheel.onpointermove = event => {
-  if (wheel.hasPointerCapture(event.pointerId)) pick(event);
-};
-for (const [name, hue] of Object.entries({Red:0, Orange:32, Yellow:55, Green:128, Blue:216, Purple:280})) {
-  const button = document.createElement('button');
-  button.ariaLabel = name;
-  button.style.background = 'hsl(' + hue + ' 100% 50%)';
-  button.onclick = () => light(hue * Math.PI / 180, 1);
-  document.querySelector('#choices').append(button);
-}
-light(Math.PI / 3, 0.88);
-</script>
+<body data-endless>
+
+<div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<div id="session-end-overlay" aria-modal="true" role="dialog" aria-labelledby="session-end-title" aria-hidden="true">
+  <div class="session-end-card">
+    <h2 id="session-end-title">Time's up!</h2>
+    <p class="session-end-sub">Here are the lights you picked!</p>
+    <div class="session-end-stats" id="session-end-stats"></div>
+    <button type="button" class="grown-ups-btn" id="grown-ups">Grown-ups</button>
+  </div>
+</div>
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+
+<main id="app-main">
+  <button type="button" id="bulb" aria-label="Next color">
+    <svg aria-hidden="true" viewBox="0 0 180 200" fill="currentColor">
+      <path d="M68 151C68 125 32 121 32 76a58 58 0 1 1 116 0c0 45-36 49-36 75Z"/>
+      <g fill="none" stroke-linecap="round">
+      <path d="M51 72Q53 49 75 40" stroke="white" stroke-width="10" opacity=".75"/>
+      <path d="M70 155H110M72 168H108M83 181H97" stroke="#c9d4ee" stroke-width="11"/>
+      <path d="M12 76h8M24 22l8 8M160 76h8M148 30l8-8M24 130l8-8M148 122l8 8" stroke="currentColor" stroke-width="7"/>
+      </g>
+      </svg>
+  </button>
+  <div id="wheel" role="group" aria-label="Color wheel"><span id="marker"></span></div>
+  <div id="choices" role="group" aria-label="Colors"></div>
+</main>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/season-art.js"></script>
+<script src="shared/season-looks.js"></script>
+<script src="shared/season-holidays.js"></script>
+<script src="shared/season-life.js"></script>
+<script src="shared/season.js"></script>
+<script src="shared/blue-fifteen.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/stats.js"></script>
+<script src="shared/speech.js"></script>
+<script src="shared/summary.js"></script>
+<script src="shared/portal-storage.js"></script>
+<script src="shared/grown-ups.js"></script>
+<script src="shared/come-alive.js"></script>
+<script src="shared/critters.js"></script>
+<script src="shared/bedtime.js"></script>
+<script src="shared/session.js"></script>
+<script src="shared/page-boot.js"></script>
+<script src="scripts/light-page.js"></script>
 </body>
 </html>

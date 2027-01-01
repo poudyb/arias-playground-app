@@ -367,6 +367,12 @@ main {
       0 4px 0 #00695c,
       0 8px 16px rgba(0, 0, 0, 0.18);
   }
+.game-tile--light {
+  background: #302956;
+  border-color: #8877db;
+  box-shadow: 0 5px 0 #51448f;
+}
+.game-tile--light .game-tile__label, .game-tile--light .game-tile__hint { color: white; }
 .game-tile--dots {
     background: linear-gradient(145deg, #ede7f6 0%, #b39ddb 55%, #9575cd 100%);
     box-shadow:
@@ -958,14 +964,10 @@ main {
 }
 @media (max-height: 30rem) and (orientation: landscape) {
   .special-card { top: 0; left: 15rem; }
-  :root { --columns: 7; --picture: calc((100dvh - 5.5rem) / 3 - 2.3rem); }
+  :root { --columns: 8; --picture: calc((100dvh - 5.5rem) / 3 - 2.3rem); }
   .portal-header { text-align: left; margin-bottom: 1.1rem; }
   .parent-panel { position: absolute; top: -0.2rem; right: 0.6rem; }
   .parent-panel select { padding-block: 0.1rem; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(1) { grid-column: 7 / span 2; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(2) { grid-column: 6 / span 2; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(3) { grid-column: 5 / span 2; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(4) { grid-column: 4 / span 2; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(5) { grid-column: 3 / span 2; }
-  .game-grid .game-tile:nth-child(7n + 1):nth-last-child(6) { grid-column: 2 / span 2; }
+  .game-grid .game-tile:nth-child(8n + 1):nth-last-child(7) { grid-column: 2 / span 2; }
+  .game-grid .game-tile:nth-child(8n + 1):nth-last-child(5) { grid-column: 4 / span 2; }
 }

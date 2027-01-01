@@ -110,7 +110,7 @@ function createTimedSession(options) {
   }
 
   function isEndless() {
-    return document.querySelector('.mode-btn.active[data-endless]') != null;
+    return document.querySelector('body[data-endless], .mode-btn.active[data-endless]') != null;
   }
 
   function onTouch() {

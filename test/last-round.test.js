@@ -12,6 +12,7 @@ const games = readdirSync(ROOT).filter((file) => file.endsWith('.html') && read(
 test('every mode of every game is played to its end after time runs out, or says it has no end', () => {
   assert.ok(games.length > 10);
   const missing = games.flatMap((game) => {
+    if (/<body data-endless>/.test(read(game))) return [];
     const modes = [...read(game).matchAll(/class="mode-btn[^>]*data-mode="(\w+)"( data-endless)?/g)];
     const ending = modes.filter(([, , endless]) => !endless).map(([, mode]) => `['${game}', '${mode}',`);
     return (modes.length ? ending : [`['${game}', null,`]).filter((row) => !played.includes(row));

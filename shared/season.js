@@ -30,6 +30,7 @@ const SEASON = (function() {
     maze: {},
     write: {},
     paint: {},
+    light: {},
     tangram: {},
     dots: {},
     fishing: {},
