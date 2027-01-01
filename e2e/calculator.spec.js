@@ -18,6 +18,14 @@ async function landAnswer(page) {
 }
 
 atEverySize(function (test) {
+  test('Clear is red by day and by night', async ({ page, open }) => {
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme });
+      await open('calculator.html');
+      await expect(page.locator('.calc-key--clear')).toHaveCSS('background-color', 'rgb(229, 57, 53)');
+    }
+  });
+
   test('dark mode leaves no black circles behind moving dots', async ({ page, open, press, proof }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await open('calculator.html');

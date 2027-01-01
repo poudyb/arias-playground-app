@@ -22,6 +22,9 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Find out what Aria enjoys and clear the way to it. In Food, she enjoys the
   grown-up giving an animal too much, saying "All done!", the burp, and the extras
   flying back out. That may be a good intended experience in our game.
+- Never penalize what nobody told her not to do. In Food, an animal given extra eats
+  it all, gets rounder and rounder, burps itself back to size and leaves content. Ask one thing at a time, show the target, and move
+  on by itself when she's done, with no button to confirm.
 - Separately, align the most satisfying experience with the game's intended goal.
   A burp can be meant as the consequence of overfeeding and still be what Aria
   enjoys most. That is a
@@ -31,7 +34,8 @@ touch first and what she will expect it to do, then play the whole round that wa
   forbids making the burp a desirable outcome in our Food game.
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
-  "Too many!" and "Hooray! You did it!" stay, because she loves them. A picture that
+  "Hooray! You did it!" stays, because she loves it, and so does "Too many!", but only
+  after a burp, where circles or a number showed her how many. A picture that
   only shows what it is once she finishes it gets a whole sentence: "You made a rocket!"
 - Open on a goal she can see. Put Free Play last. Calculator and Spelling
   open on Free Play because the lit keys already guide her to a sum or a

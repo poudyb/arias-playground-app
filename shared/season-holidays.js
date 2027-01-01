@@ -1556,7 +1556,6 @@
     falls: { many: 12, size: [5, 9], speed: [26, 60], kinds: NEW_YEAR_COLORS.map(function(color, i) { return confettiPiece(color, i % 3 === 2); }) },
     heapSize: 10,
     heapDeep: 0.9,
-    visitor: { first: 9, every: 48, takes: 22, size: 0.11, wide: 1.4, draw: balloon(['#ff8fb4', '#ffd772', '#b79bff'], function(c) { A.star(c, 0, -106, 20, '#fff6da'); }, bearAboard) },
     hat: coneHat,
     tables: { tangram: ['#d6d0f5', '#231f52', '#b9b1ec', '#3a3478'], dots: ['#dcd8f8', '#211f50'], write: ['#5a49a8', '#211b52'], paint: ['#7a6bc4', '#282258'] },
     trim: ['#fff1c9', '#b79bff'],
@@ -1570,6 +1569,7 @@
     tint: { stone: ['#ffffff', '#8b84d6'], berry: '#ffd772', flowers: ['#ff8fb4', '#ffd772'], card: ['#8f6fe6', '#6a45c4', '#3f2585'], shelf: ['#ff8fb4', '#7a52d6'] },
     emblem: function(c) { A.star(c, 0, 0.06, 1.02, '#fff1c9'); A.star(c, 0, 0.06, 0.76, '#ffc94d'); }
   }), {
+    visitor: null,
     overHome: true,
     blooms: [NEW_YEAR_COLORS, ['#e08a00', '#d8437a', '#0f9aa0', '#7a52d6', '#d95f33']],
     windowColors: ['#a775ff', '#8f62ff', '#5fe6d2', '#b78cff', '#9a6bff', '#ff86d6', '#a775ff', '#ffffff'],

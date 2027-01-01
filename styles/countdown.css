@@ -85,6 +85,8 @@ body {
 }
 #count {
   display: block;
+  width: fit-content;
+  margin: auto;
   position: relative;
   top: -0.075em;
 }

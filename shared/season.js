@@ -217,6 +217,7 @@ const SEASON = (function() {
 
   function visit(c, w, y, size, t) {
     const v = look.visitor;
+    if (!v) return;
     if (!v || still) return;
     const u = ((t - v.first) % v.every) / v.takes;
     if (t < v.first || u > 1) return;
@@ -801,7 +802,7 @@ const SEASON = (function() {
     drawFireworks(c, view.w, skyHeight(), t);
     if (scene && scene.panes) shimmer(c, t);
     if (scene && scene.flight) visit(c, view.w, scene.flight.y, scene.flight.size, t);
-    else visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * look.visitor.size * (spot.visitor || 1), t);
+    else visit(c, view.w, view.h * 0.17, Math.min(view.w, view.h) * (look.visitor ? look.visitor.size : 0) * (spot.visitor || 1), t);
     life.behind(c, t);
     clearCaption(c);
   }

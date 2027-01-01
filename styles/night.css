@@ -276,7 +276,7 @@
     background: linear-gradient(180deg, #aeb6c2 0%, #c2c9d3 100%);
   }
 
-  :root .calc-key:not(:disabled) {
+  :root .calc-key:not(:disabled, .calc-key--clear) {
     background: #d9d2c0;
   }
 

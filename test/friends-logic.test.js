@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
   dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
 } = require('../shared/friends-logic.js');
 const { ANIMAL_FRIENDS, FRIEND_HOMES, FRIEND_FOODS } = require('../data/animal-friends.js');
@@ -114,8 +114,9 @@ test('food climbs to twenty: each new span first has frames to fill, then only a
 });
 
 test('every number she can hear has its word', function() {
+  assert.strictEqual(FRIEND_PLATES, Object.keys(FRIEND_FOODS).length);
   FRIEND_LEVELS.food.forEach(function(level, rung) {
-    const loudest = span(level)[1] + FRIEND_TOO_MANY - 1;
+    const loudest = span(level)[1] + FRIEND_PLATES;
     for (let n = 1; n <= loudest; n++) assert.ok(FRIEND_NUMBER_WORDS[n], n + ' at level ' + rung);
   });
   assert.strictEqual(FRIEND_NUMBER_WORDS[13], 'thirteen');
@@ -176,4 +177,13 @@ test('counting over lets even a slower voice finish each number before the next,
   });
   const twenty = countOverSteps(20).done;
   assert.ok(twenty < 10.5, 'twenty is counted over in ' + twenty.toFixed(1) + 's');
+});
+
+test('a recording that opens with the animal\'s name is played from after it', function() {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const recorded = fs.readdirSync(path.join(__dirname, '../assets/animals/sounds')).map(function(file) { return file.replace('.m4a', ''); });
+  const source = fs.readFileSync(path.join(__dirname, '../shared/come-alive.js'), 'utf8');
+  const skips = source.match(/const AFTER_ITS_NAME = \{([^}]*)\}/)[1];
+  recorded.forEach(function(key) { assert.match(skips, new RegExp('\\b' + key + ': [0-9]'), key + ' says its name twice'); });
 });

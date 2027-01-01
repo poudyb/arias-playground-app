@@ -14,13 +14,14 @@ const FRIEND_LEVELS = {
   ],
   food: [
     { about: 'animals with one well-known food', steps: [0], fresh: 5, many: 5, counts: [1] },
-    { about: 'counting out 2 or 3 for more animals', steps: [0, 1], fresh: 3, many: 5, counts: [2, 3] },
-    { about: 'counting out 2 to 4 of the right food', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3, 4] },
-    { about: 'counting out 3 to 5 of the right food', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] },
+    { about: 'the food of more animals', steps: [0, 1, 2], fresh: 3, many: 5, counts: [1] },
+    { about: 'counting out 2 or 3, all of one food', steps: [0, 1], fresh: 3, many: 5, counts: [2, 3] },
+    { about: 'counting out 2 to 4', steps: [0, 1, 2], fresh: 2, many: 5, counts: [2, 3, 4] },
+    { about: 'counting out 3 to 5', steps: [0, 1, 2], fresh: 3, many: 5, counts: [3, 4, 5] },
     { about: 'counting out 2 to 5 from a number, with no dots to fill', steps: [0, 1, 2], fresh: 3, many: 4, counts: [2, 3, 4, 5], number: true },
-    { about: 'counting out 6 to 10 of the right food, shown in a ten frame', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10] },
+    { about: 'counting out 6 to 10, shown in a ten frame', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10] },
     { about: 'counting out 6 to 10 from a number, with no ten frame to fill', steps: [0, 1, 2], fresh: 3, many: 4, counts: [6, 7, 8, 9, 10], number: true },
-    { about: 'counting out 11 to 20 of the right food, shown in two ten frames', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
+    { about: 'counting out 11 to 20, shown in two ten frames', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20] },
     { about: 'counting out 11 to 20 from a number, with no ten frames to fill', steps: [0, 1, 2], fresh: 3, many: 3, counts: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20], number: true }
   ],
   babies: [
@@ -98,11 +99,11 @@ function friendSlot(taken, wanted, slots) {
   return best;
 }
 
-const FRIEND_TOO_MANY = 5;
+const FRIEND_PLATES = 9;
 const FRIEND_NUMBER_WORDS = [
   'no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty',
-  'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'
+  'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine'
 ];
 
 const FRIEND_DOTS_MOST = 5;
@@ -141,7 +142,7 @@ function countOverSteps(wants) {
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_TOO_MANY, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
     dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
   };
 }

@@ -655,6 +655,8 @@ const ALIVE_FRONTS = {
 
 // ---- Sounds ------------------------------------------------------------------------
 
+const AFTER_ITS_NAME = { cat: 0.79, caterpillar: 1.06, cow: 1.08, dog: 0.86, duck: 1.56, frog: 0.83, horse: 0.88, pig: 0.76, rabbit: 0.84, rooster: 0.84, sheep: 0.91, snake: 0.79 };
+
 function createAliveSounds(audio) {
   const clips = {};
 
@@ -851,7 +853,6 @@ function createAliveSounds(audio) {
     }
   };
 
-  // A recording for the animals that have one (assets/animals/sounds).
   function playClip(key, up, from) {
     audio.whenRunning(function(ctx) {
       if (!clips[key]) {
@@ -877,7 +878,7 @@ function createAliveSounds(audio) {
   return function play(key, up, from) {
     if (!key) return;
     if (!made[key]) {
-      playClip(key, up || 1, from || 0);
+      playClip(key, up || 1, from || AFTER_ITS_NAME[key] || 0);
       return;
     }
     audio.playAlone(key, function(line, at) { made[key](line, at, up || 1); });
