@@ -34,6 +34,7 @@ const FINISHES = [
   ['tangram.html', null, function () { finishPuzzle(); }],
   ['write.html', 'letters', function () { startParty(); board.wake(); }],
   ['write.html', 'words', function () { startParty(); board.wake(); }],
+  ['light.html', 'match', function () { document.querySelector('#choices [aria-label="' + target.name + '"]').click(); }],
   ['paint.html', 'make', function () { finishWish(); }],
   ['fishing.html', 'catch', function () { finish.catchThem(); }],
   ['maze.html', null, function () { finishMazeBoard(); }],
@@ -216,7 +217,7 @@ atEverySize(function (test) {
   });
 
   test('light.html gives her one more minute even while she keeps picking colors', { tag: '@core' }, async ({ page, open, press }) => {
-    await openWithAMinuteLeft(page, open, press, 'light.html', null);
+    await openWithAMinuteLeft(page, open, press, 'light.html', 'freeplay');
     await page.clock.fastForward(61000);
     await expect(page.locator('#play-timer')).toHaveText('One more minute');
     await page.clock.fastForward(55000);

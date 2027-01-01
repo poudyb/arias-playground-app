@@ -31,7 +31,7 @@ function pushUniqueStruggle(arr, key) {
 }
 
 function createLightStats() {
-  return { wheel: 0, presets: 0 };
+  return { wheel: 0, presets: 0, matched: 0, unassisted: 0 };
 }
 
 function createModeStats(freeField) {

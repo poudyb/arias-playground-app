@@ -11,10 +11,11 @@
 <link rel="stylesheet" href="styles/fonts.css">
 <link rel="stylesheet" href="styles/shared.css">
 <link rel="stylesheet" href="styles/light.css">
+<link rel="stylesheet" href="styles/mode-slider.css">
 <link rel="stylesheet" href="styles/night.css">
 <link rel="stylesheet" href="styles/season.css">
 </head>
-<body data-endless>
+<body>
 
 <div id="play-timer" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -29,18 +30,35 @@
 
 <a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
 
+<div id="mode-buttons">
+  <button type="button" class="mode-btn active" data-mode="match">Match</button>
+  <button type="button" class="mode-btn" data-mode="freeplay" data-endless>Free Play</button>
+</div>
+
 <main id="app-main">
-  <button type="button" id="bulb" aria-label="Next color">
-    <svg aria-hidden="true" viewBox="0 0 180 200" fill="currentColor">
-      <path d="M68 151C68 125 32 121 32 76a58 58 0 1 1 116 0c0 45-36 49-36 75Z"/>
-      <g fill="none" stroke-linecap="round">
-      <path d="M51 72Q53 49 75 40" stroke="white" stroke-width="10" opacity=".75"/>
-      <path d="M70 155H110M72 168H108M83 181H97" stroke="#c9d4ee" stroke-width="11"/>
-      <path d="M12 76h8M24 22l8 8M160 76h8M148 30l8-8M24 130l8-8M148 122l8 8" stroke="currentColor" stroke-width="7"/>
-      </g>
+  <div id="lights">
+    <button type="button" id="wish">
+      <svg aria-hidden="true" viewBox="0 0 100 100" fill="currentColor" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+        <path d="M50 6 63 34 94 38 71 60 77 91 50 76 23 91 29 60 6 38 37 34Z"/>
+        <path hidden d="M50 92C34 76 5 58 5 32C5 8 34 1 50 24C66 1 95 8 95 32C95 58 66 76 50 92Z"/>
+        <path hidden d="M70 9A44 44 0 1 0 92 71A43 43 0 0 1 70 9Z"/>
+        <path hidden d="M50 28C21 -10 -9 36 24 50C-9 64 21 110 50 72C79 110 109 64 76 50C109 36 79 -10 50 28Z"/>
       </svg>
-  </button>
-  <div id="wheel" role="group" aria-label="Color wheel"><span id="marker"></span></div>
+    </button>
+    <span id="connection" aria-hidden="true"></span>
+    <button type="button" id="bulb" aria-label="Next color">
+      <svg aria-hidden="true" viewBox="0 0 180 200" fill="currentColor">
+        <path d="M68 151C68 125 32 121 32 76a58 58 0 1 1 116 0c0 45-36 49-36 75Z"/>
+        <g fill="none" stroke-linecap="round">
+          <path d="M51 72Q53 49 75 40" stroke="white" stroke-width="10" opacity=".75"/>
+          <path d="M70 155H110M72 168H108M83 181H97" stroke="#c9d4ee" stroke-width="11"/>
+          <path d="M12 76h8M24 22l8 8M160 76h8M148 30l8-8M24 130l8-8M148 122l8 8" stroke="currentColor" stroke-width="7"/>
+        </g>
+      </svg>
+    </button>
+  </div>
+  <div id="strand" role="group" aria-label="Your lights" hidden></div>
+  <div id="wheel" role="group" aria-label="Color wheel"><span id="guide" hidden></span><span id="marker"></span></div>
   <div id="choices" role="group" aria-label="Colors"></div>
 </main>
 
@@ -62,6 +80,10 @@
 <script src="shared/bedtime.js"></script>
 <script src="shared/session.js"></script>
 <script src="shared/page-boot.js"></script>
+<script src="shared/deal.js"></script>
+<script src="shared/progression.js"></script>
+<script src="shared/hints.js"></script>
 <script src="scripts/light-page.js"></script>
+<script src="shared/mode-slider.js"></script>
 </body>
 </html>
