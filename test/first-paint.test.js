@@ -28,5 +28,12 @@ test('a page with a painting asks for it before anything else', () => {
     const page = sourceOf(name);
     assert.ok(page.indexOf('shared/season-days.js') < page.indexOf('<body'), name);
   });
+  painted.forEach((name) => {
+    const page = sourceOf(name);
+    assert.ok(page.indexOf('shared/season-days.js') < page.indexOf('rel="stylesheet"'), name + ' waits for its styles before asking');
+    assert.ok(page.indexOf('shared/season-previews.js') > 0, name + ' has nothing to show until the painting arrives');
+  });
+  const paintings = fs.readdirSync(path.join(ROOT, 'assets')).filter((file) => file.endsWith('.webp')).map((file) => file.slice(0, -5));
+  assert.deepStrictEqual(Object.keys(require('../shared/season-previews.js').SEASON_PREVIEWS).sort(), paintings.sort());
   assert.deepStrictEqual(painted.sort(), ['calculator.html', 'clock.html', 'index.html', 'memory.html', 'write.html']);
 });

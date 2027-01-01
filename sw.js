@@ -3,6 +3,7 @@ const COMPLETE = new URL('complete', self.registration.scope).href;
 const HOME = new URL('index.html', self.registration.scope).href;
 const PICTURES_AND_SOUNDS = new URL('assets/files.json', self.registration.scope).href;
 const LINKS = { 'text/html': /(?:src|href)="([^"]+)"/g, 'text/css': /url\(["']?([^"')]+)/g, 'application/json': /"([^"]+)"/g };
+const TIME_TO_OPEN_MS = 4000;
 
 const versionOf = new Map();
 let newest = null;
@@ -107,6 +108,10 @@ async function update() {
   await Promise.all((await caches.keys()).filter((name) => name !== version && name !== current).map((name) => caches.delete(name)));
 }
 
+function pageHasOpened() {
+  return new Promise((resolve) => { setTimeout(resolve, TIME_TO_OPEN_MS); });
+}
+
 function updateOnce() {
   updating ||= update().finally(() => { updating = null; });
   return updating;
@@ -123,5 +128,5 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || request.headers.has('range') || !request.url.startsWith(self.registration.scope)) return;
   event.respondWith(answer(event));
-  if (request.mode === 'navigate') event.waitUntil(updateOnce());
+  if (request.mode === 'navigate') event.waitUntil(pageHasOpened().then(updateOnce));
 });

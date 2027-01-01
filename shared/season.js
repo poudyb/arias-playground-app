@@ -57,7 +57,11 @@ const SEASON = (function() {
   }
 
   const panorama = seasonPainting;
-  if (panorama) spot.behind = true;
+  const preview = new Image();
+  if (panorama) {
+    spot.behind = true;
+    preview.src = SEASON_PREVIEWS[document.documentElement.getAttribute('data-holiday')];
+  }
   const sheltered = !!(spot.behind || look.tables && look.tables[page]) && !(look.overHome && page === 'index');
 
   // ---- Small pictures other things use ------------------------------------------------
@@ -294,9 +298,10 @@ const SEASON = (function() {
     c.fillStyle = sky;
     c.fillRect(0, 0, w, full);
     SEASON_ART.stars(c, w, y + 16, 7);
-    if (panorama.naturalWidth) {
+    const painting = panorama.naturalWidth ? panorama : preview;
+    if (painting.naturalWidth) {
       const piece = function(from, part, left, width) {
-        c.drawImage(panorama, from * panorama.naturalWidth, 0, part * panorama.naturalWidth, panorama.naturalHeight, left, y, width, h);
+        c.drawImage(painting, from * painting.naturalWidth, 0, part * painting.naturalWidth, painting.naturalHeight, left, y, width, h);
       };
       piece(0.25, 0.5, span - 1, w - 2 * span + 2);
       piece(0, 0.25, 0, span);
@@ -879,7 +884,7 @@ const SEASON = (function() {
     }
     if (spot.inside) insideEl = layer('inside', document.querySelector(spot.inside));
     if (panorama) {
-      panorama.onload = function() {
+      panorama.onload = preview.onload = function() {
         drawScenes();
         if (still) drawAir(0);
       };
