@@ -298,3 +298,5 @@
   [data-holiday="blue-fifteen-day"] .shape-tile,
   [data-holiday="blue-fifteen-day"] .color-tile { background: linear-gradient(165deg, #2f66cf 0%, #1b459f 55%, #12307a 100%); }
 }
+
+.opening { display: none; }

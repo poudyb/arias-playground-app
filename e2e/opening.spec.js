@@ -45,6 +45,17 @@ atEverySize(function (test) {
     await proof('home-opens-painted');
   });
 
+  test('something friendly shows while every other file is still on its way, then makes room, index.html', { tag: '@core' }, async ({ page }) => {
+    const letGo = await hold(page, '*.css');
+    await page.goto('/index.html?season=christmas', { waitUntil: 'commit' });
+    const opening = page.locator('.opening');
+    await expect.poll(function () { return opening.evaluate(function (el) { return Number(getComputedStyle(el).opacity); }); }).toBe(1);
+    await expect(opening).toContainText("Aria's Playroom");
+    letGo();
+    await expect(opening).toBeHidden();
+    await expect(page.locator('.game-tile').first()).toBeVisible();
+  });
+
   test('a first visit shows the cards at once, over the sky of the holiday, index.html', { tag: '@core' }, async ({ page }) => {
     const letGo = await hold(page, 'shared/season.js');
     await page.goto('/index.html?season=christmas', { waitUntil: 'commit' });
