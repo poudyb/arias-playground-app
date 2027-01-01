@@ -44,7 +44,8 @@ touch first and what she will expect it to do, then play the whole round that wa
   only shows what it is once she finishes it gets a whole sentence: "You made a rocket!"
 - Open on a goal she can see. Put Free Play last. Calculator and Spelling
   open on Free Play because the lit keys already guide her to a sum or a
-  word. Light only keys that can get her there.
+  word, and Mix Colors does because all she wants there is to pour and mix: asked for a
+  color, she heard every other mix as wrong. Light only keys that can get her there.
 - A supply runs out. She can keep tapping it without filling the screen
   with pieces.
 - Leave her something to solve and time to solve it. If the pieces start

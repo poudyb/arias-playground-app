@@ -140,7 +140,7 @@ atEverySize(function (test) {
       const picker = page.locator('.who-card').first();
       if (await picker.isVisible()) await press(picker);
       await page.clock.fastForward(61000);
-      await expect(page.locator('#play-timer')).toHaveText('Last round');
+      await expect(page.locator('#play-timer')).toHaveText('Last one');
       for (let i = 0; i < 3; i++) {
         await page.locator('#play-timer').dispatchEvent('pointerdown');
         await page.clock.fastForward(40000);
@@ -157,7 +157,7 @@ atEverySize(function (test) {
   async function answerInTheLastRound(page, open, press, sum) {
     await openWithAMinuteLeft(page, open, press, 'calculator.html', 'freeplay');
     await page.clock.fastForward(61000);
-    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await expect(page.locator('#play-timer')).toHaveText('Last one');
     for (const key of sum) await press(page.locator('.calc-key[data-key="' + key + '"]'));
     await playUntil(page, function () { return !document.querySelector('.calc-key[data-key="+"]').disabled; }, 9000);
   }
@@ -204,6 +204,15 @@ atEverySize(function (test) {
     await page.clock.fastForward(61000);
     for (const key of '5-5=') await press(page.locator('.calc-key[data-key="' + key + '"]'));
     await playUntil(page, inBed, 9000);
+  });
+
+  test('one more minute is a promise: nothing leads out of the game while it lasts', { tag: '@core' }, async ({ page, open, press }) => {
+    await openWithAMinuteLeft(page, open, press, 'paint.html', 'freeplay');
+    await expect(page.locator('#link-home')).toBeVisible();
+    await page.clock.fastForward(61000);
+    await expect(page.locator('#play-timer')).toHaveText('One more minute');
+    expect(await page.evaluate(function () { return LAST_MINUTE.line; }), 'she hears what it says').toBe('One more minute!');
+    await expect(page.locator('#link-home')).toBeHidden();
   });
 
   test('in free play, where there is nothing to finish, a last round is a minute long', { tag: '@after-push' }, async ({ page, open, press }) => {

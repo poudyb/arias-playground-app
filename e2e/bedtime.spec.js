@@ -36,6 +36,25 @@ atEverySize(function (test) {
     await page.evaluate(() => sessionStorage.setItem('ariaMemorySession:level', JSON.stringify({ level: 1 })));
   });
 
+  test('the sleeping friends cover everything, and around New Year the countdown is still there', { tag: '@core' }, async ({ page, press, proof }) => {
+    await page.evaluate(function () { localStorage.setItem('ariaPortalPlayTimer', JSON.stringify({ endsAt: Date.now() - 1000, limitMinutes: 2 })); });
+    for (const name of ['index.html', 'dots.html']) {
+      await page.goto('/' + name + '?season=new-year');
+      await page.clock.runFor(6500);
+      await expect.poll(function () {
+        return page.evaluate(function () {
+          return Array.from(document.body.querySelectorAll('main, .game-tile, canvas:not(.bedtime)')).filter(function (el) { return getComputedStyle(el).visibility !== 'hidden'; }).map(function (el) { return el.className || el.tagName; });
+        });
+      }, name + ' shows nothing behind them, even where the cover falls short').toEqual([]);
+      await expect(page.locator('.bedtime-special')).toBeVisible();
+      await proof('countdown-at-bedtime-' + name.slice(0, 4));
+    }
+    await press(page.locator('.bedtime-special'));
+    await expect(page).toHaveURL(/countdown\.html/);
+    await page.goto('/index.html?season=christmas');
+    await expect(page.locator('body'), 'time is still up when she comes back').toHaveClass(/session-ended/);
+  });
+
   test('time running out lets her finish her round, then the friends yawn, get tucked in and fall asleep', async ({ page, openFromHome, press, proof }) => {
     await playFor(page, openFromHome, 2);
     await page.clock.runFor(1000);
@@ -57,7 +76,7 @@ atEverySize(function (test) {
     await expect(peek).toHaveCount(0);
 
     await page.clock.runFor(56000);
-    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await expect(page.locator('#play-timer')).toHaveText('Last one');
     await expect(page.locator('#session-end-overlay')).toBeHidden();
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
     await page.clock.runFor(1500);
@@ -113,7 +132,7 @@ atEverySize(function (test) {
     await page.clock.runFor(30000);
     await expect(page.locator('.bedtime-peek')).toHaveCount(0);
     await page.clock.runFor(31000);
-    await expect(page.locator('#play-timer')).toHaveText('Last round');
+    await expect(page.locator('#play-timer')).toHaveText('Last one');
     await page.clock.runFor(50000);
     await press(page.locator('.memory-card').first());
     await page.clock.runFor(58000);

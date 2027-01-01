@@ -549,6 +549,16 @@ function createBedtime() {
     paint(scene, (performance.now() - scene.start) / 1000);
   }
 
+  function offerCountdown(card) {
+    const isOn = (document.documentElement.getAttribute('data-specials') || '').split(' ').includes('countdown');
+    if (!card || !isOn || card.querySelector('.bedtime-special')) return;
+    const link = document.createElement('a');
+    link.className = 'bedtime-special';
+    link.href = 'countdown.html';
+    link.textContent = '🎆 Countdown! 🎇';
+    card.querySelector('.grown-ups-btn').before(link);
+  }
+
   function tuckIn(overlay, endsAt) {
     if (scene && scene.overlay === overlay) return;
     const notes = bedtimeNotes(window.localStorage, endsAt);
@@ -566,7 +576,9 @@ function createBedtime() {
     };
     scene = s;
     if (show) overlay.classList.add('is-tucking-in');
+    offerCountdown(s.card);
     layout(s);
+    overlay.style.setProperty('--bedtime-floor', s.look.floor);
     if (show) setTimeout(function () { overlay.classList.remove('is-tucking-in'); }, BEDTIME_CARD_AT * 1000);
     if (firstTime && speechUnlocked) {
       setTimeout(function () { speakText(bedtimeLines(endsAt).goodbye, { queue: true }); }, 3600);

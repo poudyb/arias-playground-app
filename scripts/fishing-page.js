@@ -46,7 +46,8 @@ let swimmerId = 0;
 let bucket = emptiedBucket();
 let ripples = [];
 const BUCKET_FISH = 5;
-const BUCKET_WAIT_SECONDS = 3.5;
+const BUCKET_WAIT_SECONDS = 14;
+const BUCKET_NUDGE_SECONDS = 4;
 const BUCKET_REST_SECONDS = 2.4;
 const BUCKET_DEPTHS = [0.62, 0.2, 0.78, 0.4, 0.9];
 const DIVE_SECONDS = 0.55;
@@ -696,7 +697,9 @@ function stepBucket(dt) {
     }
   });
   if (!bucket.full || bucket.fish.some(function(f) { return f.up; })) return;
+  const before = bucket.idle;
   bucket.idle += dt;
+  if (!bucket.out && Math.floor(before / BUCKET_NUDGE_SECONDS) < Math.floor(bucket.idle / BUCKET_NUDGE_SECONDS)) bucket.shake = 1;
   if (!bucket.out && bucket.idle > BUCKET_WAIT_SECONDS) tapBucket();
   else if (bucket.out && bucket.idle > BUCKET_REST_SECONDS && !session.endsHere()) emptyBucket();
 }

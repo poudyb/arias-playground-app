@@ -42,19 +42,11 @@ html { -webkit-tap-highlight-color: transparent; }
   position: fixed;
   pointer-events: none;
   z-index: 60;
-  animation: confetti-burst var(--duration) ease-out forwards;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-@keyframes confetti-burst {
-  0% {
-    transform: translate(0, 0) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--tx), var(--ty)) rotate(var(--rot));
-    opacity: 0;
-  }
-}
 
 #play-timer.is-visible {
   display: block;
@@ -107,6 +99,29 @@ body.session-ended #link-home {
   display: none;
 }
 
+body.is-last-round #link-home {
+  visibility: hidden;
+}
+
+body.session-ended > :not(#session-end-overlay, .grown-ups) {
+  visibility: hidden;
+  transition: visibility 0s 0.9s;
+}
+
+.bedtime-special {
+  display: block;
+  margin: 0 auto 1rem;
+  padding: 0.6rem 1rem;
+  width: fit-content;
+  border: 4px solid #ffd166;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #2b2f8f 0%, #7a3fb5 55%, #e0569b 100%);
+  color: #fff3c4;
+  font: 700 1.4rem/1.2 var(--font-letters);
+  text-align: center;
+  text-decoration: none;
+}
+
 #session-end-overlay {
   display: none;
   position: fixed;
@@ -136,6 +151,7 @@ body.session-ended #session-end-overlay {
 
 #session-end-overlay.has-bedtime {
   background: none;
+  box-shadow: 0 0 0 100vmax var(--bedtime-floor, #d9a477);
 }
 
 #session-end-overlay .bedtime {

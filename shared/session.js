@@ -1,7 +1,7 @@
 const LEFT_ALONE_MS = 60 * 1000;
 const LAST_ROUND_TOUCHES = ['pointerdown', 'pointerup', 'keydown'];
-const LAST_ROUND = { text: 'Last round', line: 'Last one!' };
-const LAST_MINUTE = { text: 'Last minute', line: 'One more minute!' };
+const LAST_ROUND = { text: 'Last one', line: 'Last one!' };
+const LAST_MINUTE = { text: 'One more minute', line: 'One more minute!' };
 const LAST_ROUND_GLOW_PX = 14;
 const SUMMARY_COLUMNS = [1, 2, 3];
 const SUMMARY_EASY_TO_READ = 0.8;
@@ -144,6 +144,7 @@ function createTimedSession(options) {
     showTimerText((isEndless() ? LAST_MINUTE : LAST_ROUND).text);
     if (!timerEl.classList.contains('is-last')) {
       timerEl.classList.add('is-last');
+      document.body.classList.add('is-last-round');
       timerEl.addEventListener('pointerdown', sayLastRound);
     }
     placeLastRound();
@@ -167,6 +168,7 @@ function createTimedSession(options) {
     LAST_ROUND_TOUCHES.forEach(function(type) { window.removeEventListener(type, onTouch, true); });
 
     stopGame();
+    document.body.classList.remove('is-last-round');
     document.body.classList.add('session-ended');
 
     if (timerEl) {

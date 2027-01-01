@@ -7,6 +7,7 @@ async function openPaint(page, open) {
   await drawLess(page);
   await open('paint.html');
   await page.evaluate(function () { FLUID_SIZES[3].every = 2; });
+  await page.locator('.mode-btn[data-mode="make"]').click();
 }
 
 // The colour on screen in the middle of the bowl, so a shader that draws nothing

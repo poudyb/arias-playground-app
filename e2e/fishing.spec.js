@@ -158,6 +158,10 @@ atEverySize(function (test) {
     await tapSwimmer(page, 's.look && matchesWish(s.look, wish)');
     await playUntil(page, function () { return bucket.full; }, 8000);
     await proof('bucket-full');
+    await page.clock.runFor(2500);
+    await playUntil(page, function () { return bucket.shake > 0; }, 4000);
+    await page.clock.runFor(6000);
+    expect(await page.evaluate(function () { return bucket.out; }), 'ten seconds on, still hers to tip').toBe(false);
     const spot = await page.evaluate(function () {
       const box = canvasEl.getBoundingClientRect();
       const at = bucketSpot();
@@ -176,6 +180,6 @@ atEverySize(function (test) {
     await page.mouse.click(spot[0], spot[1]);
     await playUntil(page, function () { return bucket.fish.length === 5 && !bucket.out && bucket.fish.every(function (f) { return !f.up && !f.floating; }); }, 3000);
     await proof('bucket-back');
-    await playUntil(page, function () { return !bucket.full && !wish.done; }, 14000);
+    await playUntil(page, function () { return !bucket.full && !wish.done; }, 24000);
   });
 });

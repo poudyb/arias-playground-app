@@ -1266,7 +1266,7 @@ function setMode(next) {
 
 function startPaint() {
   if (session.isSessionEnded()) return;
-  setMode(readSessionMode(PAINT_SESSION_KEY, 'make') === 'freeplay' ? 'freeplay' : 'make');
+  setMode(readSessionMode(PAINT_SESSION_KEY, 'freeplay') === 'make' ? 'make' : 'freeplay');
 }
 
 shelfEl.addEventListener('pointerdown', onPotDown);

@@ -31,7 +31,7 @@ async function runOutInMemory(page, openFromHome) {
   await expect(page.locator('#play-timer')).toHaveText(/left$/);
 
   await page.clock.runFor(61000);
-  await expect(page.locator('#play-timer')).toHaveText('Last round');
+  await expect(page.locator('#play-timer')).toHaveText('Last one');
   await expect(page.locator('#session-end-overlay')).toBeHidden();
   await page.clock.runFor(LAST_ROUND_MS);
   await locked(page);
