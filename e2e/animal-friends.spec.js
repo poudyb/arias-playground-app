@@ -179,7 +179,7 @@ atEverySize(function (test) {
     await openFood(page, open, 0);
     expect(await page.evaluate(function () { return [mode, round.wants]; }), 'it opens on Food').toEqual(['food', 1]);
     expect(new Set(await plates(page)).size, 'a different food on each plate').toBe(9);
-    await page.evaluate(function () { if (subject.key === 'pig') subject.key = 'rabbit'; });
+    await page.evaluate(function () { if (subject.key === 'pig') { subject.key = 'rabbit'; choices[0].key = 'carrot'; choices[1].key = 'fish'; } });
     await carry(page, await place(page, 'answer', false), await place(page, 'animal'));
     await page.mouse.up();
     await page.clock.runFor(300);

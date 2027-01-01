@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const {
-  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+  FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, friendPlates, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
   dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
 } = require('../shared/friends-logic.js');
 const { ANIMAL_FRIENDS, FRIEND_HOMES, FRIEND_FOODS } = require('../data/animal-friends.js');
@@ -34,7 +34,7 @@ test('every home and every food is the best answer for somebody', function() {
   Object.keys(ANIMAL_FRIENDS).forEach(function(key) {
     const friend = ANIMAL_FRIENDS[key];
     if (friend.homeStep === 0) homes[friend.home[0]] = true;
-    if (friend.foodStep === 0) foods[friend.food[0]] = true;
+    if (friend.foodStep !== undefined) foods[friend.food[0]] = true;
   });
   assert.deepStrictEqual(Object.keys(homes).sort(), Object.keys(FRIEND_HOMES).sort());
   assert.deepStrictEqual(Object.keys(foods).sort(), Object.keys(FRIEND_FOODS).sort());
@@ -70,13 +70,31 @@ test('whoever came last time waits while there are others', function() {
   assert.deepStrictEqual(second.filter(function(key) { return first.includes(key); }), []);
 });
 
+test('what each animal eats first is what a small child would say', function() {
+  const first = {};
+  Object.keys(ANIMAL_FRIENDS).forEach(function(key) { if (ANIMAL_FRIENDS[key].foodStep !== undefined) first[key] = ANIMAL_FRIENDS[key].food[0]; });
+  assert.deepStrictEqual(first, {
+    cow: 'grass', dog: 'bone', cat: 'fish', frog: 'fly', bird: 'worm', penguin: 'fish', monkey: 'banana', rabbit: 'carrot', pig: 'corn', hen: 'corn',
+    horse: 'hay', sheep: 'grass', elephant: 'banana', squirrel: 'acorn', duck: 'corn', bear: 'fish', tiger: 'meat', mouse: 'cheese', fox: 'meat', seal: 'fish'
+  });
+});
+
+test('the plates hold the best food of every animal in the round, and always something else to choose from', function() {
+  const foods = Object.keys(FRIEND_FOODS);
+  for (let n = 0; n < 200; n++) {
+    const queue = dealFriends(ANIMAL_FRIENDS, 'food', n % 2, []);
+    const plates = friendPlates(ANIMAL_FRIENDS, foods, queue, FRIEND_PLATES);
+    assert.strictEqual(new Set(plates).size, FRIEND_PLATES);
+    queue.forEach(function(key) { assert.ok(plates.includes(ANIMAL_FRIENDS[key].food[0]), key); });
+  }
+});
+
 test('other true answers count, and only the right baby does', function() {
   assert.ok(isFriendsAnswer(ANIMAL_FRIENDS, 'homes', 'duck', 'pond'));
   assert.ok(isFriendsAnswer(ANIMAL_FRIENDS, 'homes', 'duck', 'barn'));
   assert.ok(!isFriendsAnswer(ANIMAL_FRIENDS, 'homes', 'cow', 'sea'));
   assert.ok(isFriendsAnswer(ANIMAL_FRIENDS, 'food', 'horse', 'hay'));
   assert.ok(!isFriendsAnswer(ANIMAL_FRIENDS, 'food', 'cat', 'hay'));
-  Object.keys(FRIEND_FOODS).forEach(function(food) { assert.ok(isFriendsAnswer(ANIMAL_FRIENDS, 'food', 'pig', food)); });
   assert.ok(isFriendsAnswer(ANIMAL_FRIENDS, 'babies', 'cow', 'cow'));
   assert.ok(!isFriendsAnswer(ANIMAL_FRIENDS, 'babies', 'cow', 'pig'));
 });
@@ -114,7 +132,6 @@ test('food climbs to twenty: each new span first has frames to fill, then only a
 });
 
 test('every number she can hear has its word', function() {
-  assert.strictEqual(FRIEND_PLATES, Object.keys(FRIEND_FOODS).length);
   FRIEND_LEVELS.food.forEach(function(level, rung) {
     const loudest = span(level)[1] + FRIEND_PLATES;
     for (let n = 1; n <= loudest; n++) assert.ok(FRIEND_NUMBER_WORDS[n], n + ' at level ' + rung);

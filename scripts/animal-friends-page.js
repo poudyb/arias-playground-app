@@ -935,7 +935,7 @@ function newRound() {
     home.here = [];
   });
   if (mode === 'food') {
-    const foods = Object.keys(FRIEND_FOODS);
+    const foods = friendPlates(ANIMAL_FRIENDS, Object.keys(FRIEND_FOODS), queue, FRIEND_PLATES);
     choices = foods.map(function(key, i) {
       const spot = function() { return choiceSpot(i, foods.length); };
       const at = spot();

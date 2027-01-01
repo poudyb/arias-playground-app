@@ -72,6 +72,13 @@ function dealFriends(friends, game, rung, last, rand) {
   return shuffleFriends(picked, rand);
 }
 
+function friendPlates(friends, foods, queue, most, rand) {
+  const wanted = queue.map(function(key) { return friends[key].food[0]; });
+  const others = shuffleFriends(foods.filter(function(food) { return wanted.indexOf(food) < 0; }), rand);
+  const laid = wanted.filter(function(food, i) { return wanted.indexOf(food) === i; }).concat(others).slice(0, most);
+  return foods.filter(function(food) { return laid.indexOf(food) >= 0; });
+}
+
 function isFriendsAnswer(friends, game, animal, choice) {
   if (game === 'babies') return animal === choice;
   return friends[animal][game === 'homes' ? 'home' : 'food'].indexOf(choice) >= 0;
@@ -142,7 +149,7 @@ function countOverSteps(wants) {
 // Exported for Node's test runner; ignored in the browser (no `module`).
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
+    FRIEND_LEVELS, FRIEND_STEP_NAMES, FRIEND_PLATES, friendPlates, FRIEND_NUMBER_WORDS, FRIEND_DOTS_MOST, FRIEND_FRAME_SIZE,
     dealFriends, isFriendsAnswer, friendsRoundOutcome, friendSlot, friendFrames, friendFrameSlot, countOverSteps
   };
 }
