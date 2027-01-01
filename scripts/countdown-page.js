@@ -20,6 +20,7 @@ const audio = createAudioFeedback();
 
 let timers = [];
 let sparks = [];
+let confetti = [];
 let drawing = false;
 let drawnAt = 0;
 
@@ -83,6 +84,7 @@ function celebrate() {
   for (let at = 0; at < PARTY_SECONDS * 1000; at += 550) {
     later(at, function() { burst(innerWidth * (0.1 + Math.random() * 0.8), innerHeight * (0.1 + Math.random() * 0.5)); });
   }
+  for (let at = 0; at < PARTY_SECONDS * 1000; at += 4000) later(at, throwConfetti);
   let at = 2600;
   AULD_LANG_SYNE.forEach(function(note) {
     later(at, function() { audio.playPluck(note[0]); });
@@ -98,8 +100,31 @@ function burst(x, y) {
   for (let i = 0; i < many; i++) {
     const angle = i / many * Math.PI * 2;
     const speed = reach * (i % 2 ? 1 : 0.6);
-    sparks.push({ x: x, y: y, across: Math.cos(angle) * speed, down: Math.sin(angle) * speed, age: 0, color: i % 2 ? color : '#fff3c4' });
+    sparks.push({ x: x, y: y, across: Math.cos(angle) * speed, down: Math.sin(angle) * speed, age: 0, color: i % 2 ? color : '#ffe08a' });
   }
+  keepDrawing();
+}
+
+function throwConfetti() {
+  if (still) return;
+  for (let i = 0; i < 90; i++) {
+    confetti.push({ x: Math.random() * innerWidth, y: -Math.random() * innerHeight, fall: 160 + Math.random() * 160, turn: Math.random() * 6, color: COLORS[i % COLORS.length] });
+  }
+  keepDrawing();
+}
+
+function drawConfetti(passed) {
+  pen.globalAlpha = 1;
+  confetti.forEach(function(paper) {
+    paper.y += paper.fall * passed;
+    paper.turn += 3 * passed;
+    pen.fillStyle = paper.color;
+    pen.fillRect(paper.x + Math.sin(paper.turn) * 24, paper.y, 14, 4 + 14 * Math.abs(Math.cos(paper.turn)));
+  });
+  confetti = confetti.filter(function(paper) { return paper.y < innerHeight; });
+}
+
+function keepDrawing() {
   if (drawing) return;
   drawing = true;
   drawnAt = performance.now();
@@ -114,13 +139,19 @@ function draw(now) {
     spark.age += passed / 1.6;
     const out = 1 - Math.pow(1 - Math.min(1, still ? 0.5 : spark.age), 3);
     pen.globalAlpha = Math.max(0, 1 - spark.age);
-    pen.fillStyle = spark.color;
+    pen.strokeStyle = spark.color;
+    const x = spark.x + spark.across * out;
+    const y = spark.y + spark.down * out + (still ? 0 : 70 * spark.age * spark.age);
+    const tail = 0.22 * (1 - spark.age);
+    pen.lineWidth = 9 * (1 - 0.5 * spark.age);
     pen.beginPath();
-    pen.arc(spark.x + spark.across * out, spark.y + spark.down * out + (still ? 0 : 70 * spark.age * spark.age), 5, 0, Math.PI * 2);
-    pen.fill();
+    pen.moveTo(x - spark.across * tail, y - spark.down * tail);
+    pen.lineTo(x, y);
+    pen.stroke();
   });
   sparks = sparks.filter(function(spark) { return spark.age < 1; });
-  drawing = sparks.length > 0;
+  drawConfetti(passed);
+  drawing = sparks.length + confetti.length > 0;
   if (drawing) requestAnimationFrame(draw);
   else pen.clearRect(0, 0, sky.width, sky.height);
 }
@@ -128,6 +159,7 @@ function draw(now) {
 function fitSky() {
   sky.width = innerWidth;
   sky.height = innerHeight;
+  pen.lineCap = 'round';
 }
 
 function showTime() {
