@@ -81,6 +81,7 @@ function createHintNudge(options = {}) {
       else if (voiceOnMiss) { flash(true); armIdle(); }
       else armIdle();
     },
+    showNow: function() { startNudging(true); },
     stop: function() {
       misses = 0;
       nudging = false;

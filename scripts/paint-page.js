@@ -419,8 +419,9 @@ function canPour() {
 
 // A tap sends the pot over by itself for one scoop. Several taps wait in line.
 function askForPour(paint, fromEl) {
-  if (!canPour() || waiting.length >= MAX_WAITING_POURS) return;
+  if (!canPour()) return;
   speakText(paint.name, { rate: 0.95 });
+  if (waiting.length >= MAX_WAITING_POURS) return;
   waiting.push({ paint: paint, from: jarStart(fromEl), fromEl: fromEl });
   hint.stop();
   wake();
@@ -1083,10 +1084,13 @@ function checkGoal(justMixed) {
     finishWish();
     return;
   }
-  if (!justMixed) return;
-  speakText(namePaint(bowl.parts).paint.name, { rate: 0.9 });
-  audio.playSoftTone();
-  hint.registerMiss();
+  const onlyWashingHelps = paintHint(bowl, goal) === 'wash';
+  if (justMixed) {
+    speakText(namePaint(bowl.parts).paint.name, { rate: 0.9 });
+    audio.playSoftTone();
+    if (!onlyWashingHelps) hint.registerMiss();
+  }
+  if (onlyWashingHelps) hint.showNow();
 }
 
 function finishWish() {

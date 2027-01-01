@@ -91,6 +91,26 @@ atEverySize(function (test) {
     expect(heard.slice(-3)).toEqual(recipe.concat(made));
   });
 
+  test('Make It: once only the wash button can help, it lights at once, and a pot answers every quick tap', async ({ page, open, press }) => {
+    await standInVoice(page, 120);
+    await openPaint(page, open);
+    await page.clock.runFor(900);
+    const wrong = await page.evaluate(function () { return sources.concat(['red', 'yellow', 'blue']).find(function (key) { return PIGMENT_KEYS.includes(key) && !isPaintInRecipe(goal, key); }); });
+    const pot = page.locator('.paint-shelf [data-paint="' + wrong + '"]');
+    await press(pot);
+    await page.clock.runFor(400);
+    await page.evaluate(function () {
+      while (waiting.length < MAX_WAITING_POURS) waiting.push({ paint: pour.paint, from: pour.from, fromEl: pour.fromEl });
+      heard.texts.length = 0;
+    });
+    await press(pot);
+    expect(await page.evaluate(function () { return heard.texts; }), 'a pot answers even when no more can wait').toEqual([wrong]);
+    for (let i = 0; i < 60 && !await page.evaluate(function () { return !pour && !waiting.length && unmixed === 0 && bowl.total > 0; }); i++) await page.clock.runFor(200);
+    await page.clock.runFor(1500);
+    await expect(page.locator('#paint-wash')).toHaveClass(/hint-flash/);
+    expect(await page.evaluate(function () { return heard.texts.slice(-1)[0]; })).toBe('Wash the bowl and try again!');
+  });
+
   test('Every touch does something: a smeared tap, a resting thumb, the picture, the spoon and an empty well', async ({ page, open, press, proof }) => {
     await standInVoice(page, 120);
     await openPaint(page, open);

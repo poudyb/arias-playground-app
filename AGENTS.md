@@ -19,19 +19,24 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Easy to play comes before nice to look at. Plain numbers in big circles
   held her longer than a prettier game did. Whatever looks touchable answers a touch at once,
   its label included, and nothing else looks touchable. She never waits through a show.
-- Find out what Aria enjoys and clear the way to it. In Food, she enjoys the
-  grown-up giving an animal too much, saying "All done!", the burp, and the extras
-  flying back out. That may be a good intended experience in our game.
-- Never penalize what nobody told her not to do. In Food, an animal given extra eats
-  it all, gets rounder and rounder, burps itself back to size and leaves content. Ask one thing at a time, show the target, and move
-  on by itself when she's done, with no button to confirm.
-- Separately, align the most satisfying experience with the game's intended goal.
-  A burp can be meant as the consequence of overfeeding and still be what Aria
-  enjoys most. That is a
-  design lesson for every game: don't accidentally reward an outcome that the
-  game is trying to discourage. Decide what experience a mode is for, and make
-  its incentives support that experience. The lesson neither requires nor
-  forbids making the burp a desirable outcome in our Food game.
+- Ask one thing at a time. Food once asked which food and how many in the same round.
+  She found the worm, kept giving it, and the bird made a face, so she thought it didn't like worms.
+- Show her the target before she starts, such as empty circles to fill. If she can't see
+  how many, no number she gives is wrong.
+- Never penalize what nobody warned her about. A face, a word like "Too many!" or food
+  spat back out all read as a scolding. In Food, an animal given extra eats it all, gets
+  rounder and rounder, burps itself back to size and leaves content.
+- When she's done, move on by yourself. She can't know that a check mark means "next";
+  she asked for another animal and was stuck. If a button is the only way on, light it
+  the moment it's needed.
+- Never ignore a tap because of a limit she can't see.
+- The right answer is the one a two-year-old would say: a cow eats grass, a dog a bone.
+  Take other true answers too.
+- What she enjoys in another game comes from that whole game. She loves "too many" where
+  counting is all there is. Copied into a round about choosing a food, it became a trap.
+  Work out why she enjoys it, then play our round through as her before keeping it.
+- Decide what a mode is for and make the most satisfying thing in it serve that. Don't
+  accidentally reward an outcome the game is trying to discourage.
 - The voice says what to do ("Walk to the cow!") or names what she touched. It never
   tells her what just happened ("Yes! The purple fish!"); sound and confetti do that.
   "Hooray! You did it!" stays, because she loves it, and so does "Too many!", but only
