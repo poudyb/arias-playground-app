@@ -1,5 +1,11 @@
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const { SIZES, test, expect } = require('./play');
 const { PAGES, SCREENS, hardestLevels, spillsOn } = require('./shape');
+
+const GAMES_WITH_A_SUMMARY = PAGES.filter(function (page) {
+  return page !== 'index.html' && readFileSync(path.join(__dirname, '..', page), 'utf8').includes('shared/session.js');
+});
 
 const TROUBLE = {
   ariaAlphabetStats: ['A', 'B', 'C', 'D', 'E', 'F'],
@@ -55,7 +61,7 @@ test.describe('on every screen', { tag: '@after-push' }, function () {
     expect(await spillsOn(SCREENS, page, 'how to add it to the home screen')).toEqual([]);
   });
 
-  for (const file of PAGES.filter(function (page) { return page !== 'index.html'; })) {
+  for (const file of GAMES_WITH_A_SUMMARY) {
     test('a long session has a summary that fits, with the way out in reach, ' + file, async ({ page, proof }) => {
       await page.goto('/index.html');
       const { key, stats } = await page.evaluate(function (file) {
