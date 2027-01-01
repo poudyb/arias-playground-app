@@ -88,7 +88,7 @@ body {
   width: fit-content;
   margin: auto;
   position: relative;
-  top: -0.075em;
+  top: -0.059em;
 }
 #count.pops {
   animation: pop 0.45s ease-out;

@@ -45,7 +45,7 @@ atEverySize(function (test) {
       return (baseline - (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 - box.top - box.height / 2) / box.height;
     });
     expect(low, 'how far the number sits below the middle of the ball').toBeLessThan(0.005);
-    expect(low).toBeGreaterThan(-0.03);
+    expect(low).toBeGreaterThan(-0.005);
     const ball = await page.locator('#ball').boundingBox();
     await press(page.locator('#app-main'), { position: { x: ball.x - 60, y: ball.y + 200 } });
     await expect(page.locator('#count')).toHaveText('20');
