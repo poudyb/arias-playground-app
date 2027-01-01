@@ -1,0 +1,160 @@
+const FROM = 20;
+const FAVORITE = 15;
+const VOICE_JOINS_AT = 10;
+const WORDS = ['', 'One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!', 'Seven!', 'Eight!', 'Nine!', 'Ten!'];
+const COLORS = ['#ffd166', '#7ce0ff', '#ff9ecb', '#b7f58a', '#c9a6ff', '#ffffff'];
+const PARTY_SECONDS = 24;
+const AULD_LANG_SYNE = [
+  [3, 1], [5, 1.5], [5, 0.5], [5, 1], [7, 1], [6, 1.5], [5, 0.5], [6, 1], [7, 1], [5, 1.5], [5, 0.5], [7, 1], [8, 1], [9, 3],
+  [9, 1], [8, 1.5], [7, 0.5], [7, 1], [5, 1], [6, 1.5], [5, 0.5], [6, 1], [7, 1], [5, 1.5], [4, 0.5], [4, 1], [3, 1], [5, 3]
+];
+const BEAT_MS = 480;
+
+const ball = document.getElementById('ball');
+const countEl = document.getElementById('count');
+const wallClock = document.getElementById('wall-clock');
+const sky = document.getElementById('sky');
+const pen = sky.getContext('2d');
+const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const audio = createAudioFeedback();
+
+let timers = [];
+let sparks = [];
+let drawing = false;
+let drawnAt = 0;
+
+function later(ms, fn) {
+  timers.push(setTimeout(fn, ms));
+}
+
+function forgetTimers() {
+  timers.forEach(clearTimeout);
+  timers = [];
+}
+
+function pop(el) {
+  el.classList.remove('pops');
+  void el.offsetWidth;
+  el.classList.add('pops');
+}
+
+function showCount(text, down) {
+  countEl.textContent = text;
+  ball.style.setProperty('--down', down);
+  ball.classList.toggle('is-fifteen', text === FAVORITE);
+  pop(countEl);
+}
+
+function ready() {
+  forgetTimers();
+  cancelSpeech();
+  document.body.dataset.stage = 'ready';
+  showCount(FROM, 0);
+}
+
+function countTo(number) {
+  showCount(number, (FROM - number) / FROM);
+  if (number === FAVORITE) {
+    cryOut(['Fifteen!']);
+    burst(innerWidth * 0.2, innerHeight * 0.35);
+    burst(innerWidth * 0.8, innerHeight * 0.35);
+  } else if (number <= VOICE_JOINS_AT) cryOut([WORDS[number]]);
+  else audio.playKnock();
+}
+
+function start() {
+  forgetTimers();
+  document.body.dataset.stage = 'counting';
+  audio.playKnock();
+  const began = performance.now();
+  const tick = function(number) {
+    if (number === 0) return celebrate();
+    countTo(number);
+    later(began + (FROM - number + 1) * 1000 - performance.now(), function() { tick(number - 1); });
+  };
+  tick(FROM);
+}
+
+function celebrate() {
+  document.body.dataset.stage = 'party';
+  showCount('🎉', 1);
+  cryOut(['Happy New Year!']);
+  audio.playFanfare();
+  for (let at = 0; at < PARTY_SECONDS * 1000; at += 550) {
+    later(at, function() { burst(innerWidth * (0.1 + Math.random() * 0.8), innerHeight * (0.1 + Math.random() * 0.5)); });
+  }
+  let at = 2600;
+  AULD_LANG_SYNE.forEach(function(note) {
+    later(at, function() { audio.playPluck(note[0]); });
+    at += note[1] * BEAT_MS;
+  });
+  later(Math.max(at, PARTY_SECONDS * 1000) + 1500, ready);
+}
+
+function burst(x, y) {
+  const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+  const reach = Math.min(innerWidth, innerHeight) * 0.42;
+  const many = sparks.length > 300 ? 0 : 36;
+  for (let i = 0; i < many; i++) {
+    const angle = i / many * Math.PI * 2;
+    const speed = reach * (i % 2 ? 1 : 0.6);
+    sparks.push({ x: x, y: y, across: Math.cos(angle) * speed, down: Math.sin(angle) * speed, age: 0, color: i % 2 ? color : '#fff3c4' });
+  }
+  if (drawing) return;
+  drawing = true;
+  drawnAt = performance.now();
+  requestAnimationFrame(draw);
+}
+
+function draw(now) {
+  const passed = Math.min(0.05, Math.max(0, now - drawnAt) / 1000);
+  drawnAt = now;
+  pen.clearRect(0, 0, sky.width, sky.height);
+  sparks.forEach(function(spark) {
+    spark.age += passed / 1.6;
+    const out = 1 - Math.pow(1 - Math.min(1, still ? 0.5 : spark.age), 3);
+    pen.globalAlpha = Math.max(0, 1 - spark.age);
+    pen.fillStyle = spark.color;
+    pen.beginPath();
+    pen.arc(spark.x + spark.across * out, spark.y + spark.down * out + (still ? 0 : 70 * spark.age * spark.age), 5, 0, Math.PI * 2);
+    pen.fill();
+  });
+  sparks = sparks.filter(function(spark) { return spark.age < 1; });
+  drawing = sparks.length > 0;
+  if (drawing) requestAnimationFrame(draw);
+  else pen.clearRect(0, 0, sky.width, sky.height);
+}
+
+function fitSky() {
+  sky.width = innerWidth;
+  sky.height = innerHeight;
+}
+
+function showTime() {
+  wallClock.textContent = new Date().toLocaleTimeString('en-US');
+  setTimeout(showTime, 1000 - Date.now() % 1000);
+}
+
+ball.addEventListener('click', function() {
+  if (document.body.dataset.stage === 'ready') return start();
+  pop(countEl);
+  const at = ball.getBoundingClientRect();
+  burst(at.left + at.width / 2, at.top + at.height / 2);
+});
+
+document.getElementById('party').addEventListener('click', function(event) {
+  const toy = event.target.closest('button');
+  if (!toy) return;
+  pop(toy);
+  audio[toy.dataset.sound]();
+  const at = toy.getBoundingClientRect();
+  burst(at.left + at.width / 2, innerHeight * 0.45);
+});
+
+window.addEventListener('resize', fitSky);
+window.addEventListener('pagehide', ready);
+document.addEventListener('visibilitychange', function() {
+  if (document.hidden) ready();
+});
+fitSky();
+showTime();

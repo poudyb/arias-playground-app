@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Countdown — Aria's Playroom</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="styles/fonts.css">
+<link rel="stylesheet" href="styles/shared.css">
+<link rel="stylesheet" href="styles/countdown.css">
+<script src="shared/first-paint.js"></script>
+<script src="shared/season-days.js"></script>
+</head>
+<body data-stage="ready">
+
+<a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
+<div class="wall-clock" id="wall-clock"></div>
+<canvas class="sky" id="sky" aria-hidden="true"></canvas>
+
+<main id="app-main">
+  <div class="pole" id="pole">
+    <button type="button" class="ball" id="ball" aria-label="Start the countdown"><span id="count">20</span></button>
+  </div>
+  <div class="wish" id="wish" aria-hidden="true"><span>Happy</span> <span>New</span> <span>Year!</span></div>
+</main>
+
+<div class="party" id="party">
+  <button type="button" data-sound="playHop" aria-label="Party hat">🥳</button>
+  <button type="button" data-sound="playChime" aria-label="Bell">🔔</button>
+  <button type="button" data-sound="playSnap" aria-label="Clink">🥂</button>
+  <button type="button" data-sound="playKnock" aria-label="Drum">🥁</button>
+  <button type="button" data-sound="playFanfare" aria-label="Trumpet">🎺</button>
+</div>
+
+<script src="shared/touch-guard.js"></script>
+<script src="shared/feedback.js"></script>
+<script src="shared/speech.js"></script>
+<script src="scripts/countdown-page.js"></script>
+</body>
+</html>
