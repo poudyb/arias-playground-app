@@ -34,6 +34,18 @@ atEverySize(function (test) {
     await open('countdown.html');
     await page.clock.runFor(300);
     await proof('ready');
+    const low = await page.evaluate(function () {
+      const box = ball.getBoundingClientRect();
+      const line = countEl.getBoundingClientRect();
+      const pen = document.createElement('canvas').getContext('2d');
+      const style = getComputedStyle(countEl);
+      pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      const ink = pen.measureText(countEl.textContent);
+      const baseline = line.top + line.height / 2 + (ink.fontBoundingBoxAscent - ink.fontBoundingBoxDescent) / 2;
+      return (baseline - (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 - box.top - box.height / 2) / box.height;
+    });
+    expect(low, 'how far the number sits below the middle of the ball').toBeLessThan(0.005);
+    expect(low).toBeGreaterThan(-0.03);
     const ball = await page.locator('#ball').boundingBox();
     await press(page.locator('#app-main'), { position: { x: ball.x - 60, y: ball.y + 200 } });
     await expect(page.locator('#count')).toHaveText('20');

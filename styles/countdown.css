@@ -85,6 +85,8 @@ body {
 }
 #count {
   display: block;
+  position: relative;
+  top: -0.075em;
 }
 #count.pops {
   animation: pop 0.45s ease-out;
