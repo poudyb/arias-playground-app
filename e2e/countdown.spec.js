@@ -1,6 +1,23 @@
 const { atEverySize, standInVoice, expect } = require('./play');
 
 atEverySize(function (test) {
+  test('the countdown is beside the title at New Year and nowhere else', { tag: '@core' }, async ({ page, press, proof }) => {
+    await page.goto('/index.html?season=christmas');
+    await expect(page.locator('.special-card')).toBeHidden();
+    await page.goto('/index.html?season=new-year');
+    await page.clock.runFor(700);
+    const card = await page.locator('.special-card').boundingBox();
+    const title = await page.locator('.portal-title').boundingBox();
+    const games = await page.locator('#games').boundingBox();
+    expect(card.x).toBeGreaterThanOrEqual(0);
+    expect(card.y).toBeGreaterThanOrEqual(0);
+    expect(card.x + card.width).toBeLessThanOrEqual(title.x + 2);
+    expect(card.y + card.height).toBeLessThanOrEqual(games.y);
+    await proof('beside-the-title');
+    await press(page.locator('.special-card'));
+    await page.waitForURL('/countdown.html');
+  });
+
   test('countdown.html: one tap counts 20 to a New Year party, the voice says 15 and then 11 to 1', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await standInVoice(page, 500);
     await page.addInitScript(function () {
@@ -28,6 +45,7 @@ atEverySize(function (test) {
     await page.clock.runFor(1500);
     await expect(page.locator('#wish')).toBeVisible();
     await page.clock.runFor(1500);
+    await expect(page.locator('#count')).toHaveText('2027');
     await proof('party');
     expect(await page.evaluate(function () { return aloud; })).toEqual(['Fifteen!', 'Eleven!', 'Ten!', 'Nine!', 'Eight!', 'Seven!', 'Six!', 'Five!', 'Four!', 'Three!', 'Two!', 'One!', 'Happy New Year!']);
     expect(await page.evaluate(function () { return silent; }), 'keeps the voice awake, so the next number is on time').toEqual(['Twenty!', 'Nineteen!', 'Eighteen!', 'Seventeen!', 'Sixteen!', 'Fourteen!', 'Thirteen!', 'Twelve!']);

@@ -5,7 +5,7 @@ const { test: base, expect } = require('@playwright/test');
 
 const ROOT = path.join(__dirname, '..');
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.m4a': 'audio/mp4' };
-const GAMES = Array.from(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<a class="game-tile[^>]* href="([^"]+)"/g), function (link) { return link[1]; });
+const GAMES = Array.from(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<a class="(?:game-tile|special-card)[^>]* href="([^"]+)"/g), function (link) { return link[1]; });
 const GAMES_IN_A_CHECK = 4;
 
 const test = base.extend({
@@ -58,7 +58,7 @@ const test = base.extend({
 test('once opened, the home page opens with no connection', async ({ page, site }) => {
   site.isDown = true;
   await page.goto(site.url);
-  await expect(page.locator('.game-tile')).toHaveCount(GAMES.length);
+  await expect(page.locator('.game-tile, .special-card')).toHaveCount(GAMES.length);
   expect(GAMES.length).toBeGreaterThanOrEqual(18);
   expect(site.askedWhileDown, 'files the saved copy lacks').toEqual([]);
   expect(site.errors).toEqual([]);

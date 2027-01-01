@@ -74,6 +74,9 @@ body {
 [data-stage='ready'] .ball {
   animation: beckon 1.4s ease-in-out infinite;
 }
+.ball.is-year {
+  font-size: calc(var(--ball) * 0.36);
+}
 .ball.is-fifteen {
   color: #fff;
   border-color: #bfe0ff;

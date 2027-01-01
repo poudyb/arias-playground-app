@@ -44,7 +44,13 @@ function showCount(text, down) {
   countEl.textContent = text;
   ball.style.setProperty('--down', down);
   ball.classList.toggle('is-fifteen', text === FAVORITE);
+  ball.classList.toggle('is-year', text > FROM);
   pop(countEl);
+}
+
+function newYear() {
+  const today = new Date();
+  return today.getFullYear() + (today.getMonth() === 0 ? 0 : 1);
 }
 
 function ready() {
@@ -86,7 +92,7 @@ function start() {
 
 function celebrate() {
   document.body.dataset.stage = 'party';
-  showCount('🎉', 1);
+  showCount(newYear(), 1);
   cryOut(['Happy New Year!']);
   audio.playFanfare();
   for (let at = 0; at < PARTY_SECONDS * 1000; at += 550) {

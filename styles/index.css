@@ -20,8 +20,33 @@ main {
     from, to { transform: translateY(0); }
   }
 .portal-header {
+    position: relative;
     text-align: center;
   }
+.special-card {
+    position: absolute;
+    top: 0.9rem;
+    right: calc(50% + clamp(11rem, 33vh, 14.5rem));
+    display: none;
+    width: clamp(9rem, 17vw, 14rem);
+    padding: 0.5rem 0.4rem 0.6rem;
+    border: 4px solid #ffd166;
+    border-radius: 22px;
+    background: linear-gradient(145deg, #2b2f8f 0%, #7a3fb5 55%, #e0569b 100%);
+    box-shadow: 0 6px 0 #4a1f7a, 0 0 34px #ffd166;
+    color: #fff3c4;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    animation: special-glow 1.6s ease-in-out infinite alternate;
+  }
+:root[data-holiday="new-year"] .special-card[data-for="new-year"] { display: grid; }
+.special-card__art { font-size: clamp(1.6rem, 3.4vw, 2.7rem); line-height: 1.15; white-space: nowrap; }
+.special-card__label { font-size: clamp(1rem, 1.9vw, 1.5rem); font-weight: 700; line-height: 1.15; }
+.special-card:active, .special-card.is-opening { transform: translateY(4px); }
+@keyframes special-glow {
+    to { scale: 1.06; }
+  }
+@media (prefers-reduced-motion: reduce) { .special-card { animation: none; } }
 .portal-title {
     font-weight: 700;
     color: #fff;
@@ -435,21 +460,6 @@ main {
 .game-tile--opposites:active {
     box-shadow:
       0 4px 0 #00695c,
-      0 8px 16px rgba(0, 0, 0, 0.18);
-  }
-.game-tile--countdown {
-    background: linear-gradient(145deg, #1a2266 0%, #45378f 55%, #7d55b5 100%);
-    box-shadow:
-      0 8px 0 #10164a,
-      0 14px 28px rgba(0, 0, 0, 0.2);
-  }
-.game-tile--countdown .game-tile__label,
-.game-tile--countdown .game-tile__hint {
-    color: #fff3c4;
-  }
-.game-tile--countdown:active {
-    box-shadow:
-      0 4px 0 #10164a,
       0 8px 16px rgba(0, 0, 0, 0.18);
   }
 .game-tile--same {
@@ -937,7 +947,13 @@ main {
   .game-tile .game-tile__art--colors-dots, .game-tile .game-tile__art--same-pair, .game-tile .game-tile__art--memory { column-gap: 0.25rem; }
   .game-tile .game-tile__label { font-size: 0.7rem; line-height: 1.1; white-space: normal; }
 }
+@media (max-width: 43.99rem), (max-height: 30rem) {
+  .special-card { top: 0.6rem; right: auto; left: 0; width: 5.2rem; padding: 0.2rem; border-width: 3px; border-radius: 14px; }
+  .special-card__art { font-size: 1.05rem; }
+  .special-card__label { font-size: 0.75rem; }
+}
 @media (max-height: 30rem) and (orientation: landscape) {
+  .special-card { top: 0; left: 15rem; }
   :root { --columns: 7; --picture: calc((100dvh - 5.5rem) / 3 - 2.3rem); }
   .portal-header { text-align: left; margin-bottom: 1.1rem; }
   .parent-panel { position: absolute; top: -0.2rem; right: 0.6rem; }
