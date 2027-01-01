@@ -1,7 +1,8 @@
 const FROM = 20;
 const FAVORITE = 15;
-const VOICE_JOINS_AT = 10;
-const WORDS = ['', 'One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!', 'Seven!', 'Eight!', 'Nine!', 'Ten!'];
+const VOICE_JOINS_AT = 11;
+const WORDS = ['', 'One!', 'Two!', 'Three!', 'Four!', 'Five!', 'Six!', 'Seven!', 'Eight!', 'Nine!', 'Ten!',
+  'Eleven!', 'Twelve!', 'Thirteen!', 'Fourteen!', 'Fifteen!', 'Sixteen!', 'Seventeen!', 'Eighteen!', 'Nineteen!', 'Twenty!'];
 const COLORS = ['#ffd166', '#7ce0ff', '#ff9ecb', '#b7f58a', '#c9a6ff', '#ffffff'];
 const PARTY_SECONDS = 24;
 const AULD_LANG_SYNE = [
@@ -55,18 +56,25 @@ function ready() {
 
 function countTo(number) {
   showCount(number, (FROM - number) / FROM);
+  const isSpoken = number === FAVORITE || number <= VOICE_JOINS_AT;
+  if (isSpoken) cryOut([WORDS[number]]);
+  else {
+    keepVoiceAwake(WORDS[number]);
+    audio.playKnock();
+  }
   if (number === FAVORITE) {
-    cryOut(['Fifteen!']);
     burst(innerWidth * 0.2, innerHeight * 0.35);
     burst(innerWidth * 0.8, innerHeight * 0.35);
-  } else if (number <= VOICE_JOINS_AT) cryOut([WORDS[number]]);
-  else audio.playKnock();
+  }
+}
+
+function keepVoiceAwake(word) {
+  speakSequence([word], { rates: [SHOUT.rate], volumes: [0] });
 }
 
 function start() {
   forgetTimers();
   document.body.dataset.stage = 'counting';
-  audio.playKnock();
   const began = performance.now();
   const tick = function(number) {
     if (number === 0) return celebrate();
@@ -167,11 +175,10 @@ function showTime() {
   setTimeout(showTime, 1000 - Date.now() % 1000);
 }
 
-ball.addEventListener('click', function() {
+document.getElementById('app-main').addEventListener('click', function(event) {
   if (document.body.dataset.stage === 'ready') return start();
-  pop(countEl);
-  const at = ball.getBoundingClientRect();
-  burst(at.left + at.width / 2, at.top + at.height / 2);
+  if (event.target.closest('#ball')) pop(countEl);
+  burst(event.clientX, event.clientY);
 });
 
 document.getElementById('party').addEventListener('click', function(event) {

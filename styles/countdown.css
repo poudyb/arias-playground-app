@@ -38,6 +38,8 @@ body {
   pointer-events: none;
 }
 #app-main {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   position: fixed;
   inset: 16px 0 calc(min(17vw, 17vh) + 20px);
 }

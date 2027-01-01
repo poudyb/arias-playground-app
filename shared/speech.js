@@ -329,7 +329,7 @@ function cancelSpeech() {
 // over. Neither fires for a sequence that was cancelled or replaced — whoever
 // cancelled it owns the screen from then on.
 function speakSequence(parts, options = {}) {
-  const { rates = [], pitches = [], onPart, onEnd } = options;
+  const { rates = [], pitches = [], volumes = [], onPart, onEnd } = options;
   if (parts.length === 0) return;
   const heard = askToBeHeard();
   cancelSpeech();
@@ -338,6 +338,7 @@ function speakSequence(parts, options = {}) {
     const u = new SpeechSynthesisUtterance(part);
     u.rate = rates[i] != null ? rates[i] : 0.9;
     if (pitches[i] != null) u.pitch = pitches[i];
+    if (volumes[i] != null) u.volume = volumes[i];
     return u;
   });
   const first = utterances[0];
