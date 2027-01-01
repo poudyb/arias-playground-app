@@ -48,13 +48,12 @@ function newestIos() {
   return able.sort(function (a, b) { return b.version.localeCompare(a.version, 'en', { numeric: true }); })[0];
 }
 
+function devicesByIos() {
+  return Object.entries(JSON.parse(simctl('list', 'devices', '--json')).devices);
+}
+
 function findIpad() {
-  const byIos = Object.entries(JSON.parse(simctl('list', 'devices', '--json')).devices);
-  const running = byIos.flatMap(function ([, devices]) { return devices; }).filter(function (device) { return device.state !== 'Shutdown'; });
-  if (running.length) {
-    throw new Error('A simulator is already running (' + running.map(function (device) { return device.name; }).join(', ')
-      + '), and this Mac runs one at a time. Try again once it is shut down.');
-  }
+  const byIos = devicesByIos();
   const ios = newestIos();
   let kept = null;
   byIos.forEach(function ([runtime, devices]) {
@@ -63,9 +62,17 @@ function findIpad() {
       else simctl('delete', device.udid);
     });
   });
-  if (kept) return { udid: kept.udid, data: kept.dataPath, isNew: false };
+  if (kept) return { udid: kept.udid, data: kept.dataPath, isNew: !kept.lastUsedAt };
   const model = ios.supportedDeviceTypes.find(function (type) { return type.name === MODEL; });
   return { udid: simctl('create', NAME, model.identifier, ios.identifier).trim(), isNew: true };
+}
+
+function refuseASecondSimulator() {
+  const running = devicesByIos().flatMap(function ([, devices]) { return devices; }).filter(function (device) { return device.state !== 'Shutdown'; });
+  if (running.length) {
+    throw new Error('A simulator is already running (' + running.map(function (device) { return device.name; }).join(', ')
+      + '), and this Mac runs one at a time. Try again once it is shut down.');
+  }
 }
 
 async function letItSettle() {
@@ -175,6 +182,7 @@ function sendFile(pathname, response) {
 }
 
 async function startIpad() {
+  refuseASecondSimulator();
   const device = findIpad();
   const udid = device.udid;
   const post = createPost();
@@ -268,5 +276,7 @@ async function startIpad() {
   });
   return ipad;
 }
+
+if (require.main === module) console.log(findIpad().udid);
 
 module.exports = { startIpad };

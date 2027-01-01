@@ -135,7 +135,7 @@ in the game until shown otherwise.
 
 Safari on a simulated iPad has what WebKit on a Mac doesn't: pinching and a page
 stuck zoomed in, a thumb resting on the glass, when sound may start, and the app
-opened from the home screen. `heavy --simulator npm run check:ipad` plays those, in `ipad/`,
+opened from the home screen. `heavy --simulator "$(node ipad/ipad.js)" npm run check:ipad` plays those, in `ipad/`,
 with screenshots in `ipad-proof/`. Run it when a change touches one of them;
 it needs Xcode and isn't part of `npm run check`. It keeps one simulated iPad
 between runs, starts it only when no other simulator is running, and shuts it
