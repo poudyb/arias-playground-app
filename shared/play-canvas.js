@@ -11,6 +11,16 @@ const SLOW_FRAME_MS = 22;
 const FRAMES_JUDGED = 20;
 const SLOW_FRAMES = 12;
 const SHARPNESS_KEY = 'ariaPlaySharpness';
+const REMEMBERED_MS = 7 * 24 * 60 * 60 * 1000;
+
+function readSharpness() {
+  try {
+    const known = JSON.parse(localStorage.getItem(SHARPNESS_KEY));
+    return known && known.until > Date.now() ? known.sharp : 2;
+  } catch (_) {
+    return 2;
+  }
+}
 
 function createPlayCanvas(canvas, options) {
   const ctx = canvas.getContext('2d');
@@ -19,7 +29,7 @@ function createPlayCanvas(canvas, options) {
   let frame = null;
   let last = 0;
   let stopped = true;
-  let sharp = Math.min(2, window.devicePixelRatio || 1, Number(sessionStorage.getItem(SHARPNESS_KEY)) || 2);
+  let sharp = Math.min(2, window.devicePixelRatio || 1, readSharpness());
   let slow = 0;
   let judged = 0;
   const layers = {};
@@ -44,7 +54,7 @@ function createPlayCanvas(canvas, options) {
     if (judged === FRAMES_JUDGED) {
       if (slow >= SLOW_FRAMES && sharp > 1) {
         sharp = Math.max(1, sharp * 0.75);
-        sessionStorage.setItem(SHARPNESS_KEY, sharp);
+        localStorage.setItem(SHARPNESS_KEY, JSON.stringify({ sharp: sharp, until: Date.now() + REMEMBERED_MS }));
         measure();
       }
       judged = 0;

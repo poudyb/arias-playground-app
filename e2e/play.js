@@ -77,7 +77,7 @@ const test = base.test.extend({
 async function drawLess(page) {
   await page.addInitScript(function () {
     window.requestAnimationFrame = function (draw) {
-      return setTimeout(function () { draw(performance.now()); }, 50);
+      return setTimeout(function () { draw(performance.now()); }, 40);
     };
     window.cancelAnimationFrame = function (id) { clearTimeout(id); };
   });

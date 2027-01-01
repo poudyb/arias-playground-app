@@ -30,6 +30,15 @@ atEverySize(function (test) {
     await proof('every-digit');
   });
 
+  test('however much confetti there is, it is one layer, and it clears itself away, same-as.html', { tag: '@core' }, async ({ page, open }) => {
+    await open('same-as.html');
+    await page.evaluate(function () { for (let i = 0; i < 4; i++) spawnConfetti({ count: 70 }); });
+    expect(await page.evaluate(function () { return confettiPieces.length; })).toBe(280);
+    await expect(page.locator('.confetti')).toHaveCount(1);
+    await page.clock.runFor(2200);
+    await expect(page.locator('.confetti')).toHaveCount(0);
+  });
+
   test('Same As: the picture and the one that matches it celebrate together', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await open('same-as.html');
     await page.clock.runFor(1500);
@@ -38,7 +47,7 @@ atEverySize(function (test) {
     await expect(page.locator('.match-choice').nth(right)).toHaveClass(/\bpop\b/);
     await expect(page.locator('#ref-card')).toHaveClass(/\bpop\b/);
     const bursts = await page.evaluate(function () {
-      const starts = Array.from(document.querySelectorAll('.confetti'), function (bit) { return [parseFloat(bit.style.left), parseFloat(bit.style.top)]; });
+      const starts = confettiPieces.map(function (piece) { return [piece.x, piece.y]; });
       return [refCard, CHOICES[correctChoiceIdx].btn].map(function (card) {
         const box = card.getBoundingClientRect();
         return starts.filter(function (at) { return Math.hypot(at[0] - box.left - box.width / 2, at[1] - box.top - box.height / 2) < 20; }).length;
@@ -64,9 +73,9 @@ atEverySize(function (test) {
     }
     const from = await page.evaluate(function () {
       const card = document.getElementById('wish-picture').getBoundingClientRect();
-      const starts = Array.from(document.querySelectorAll('.confetti'), function (bit) { return bit.style.left; });
+      const starts = confettiPieces.map(function (piece) { return piece.x; });
       return wish.got.map(function (_, i) {
-        return starts.filter(function (left) { return Math.abs(parseFloat(left) - card.left - card.width * (i + 0.5) / wish.count) < 0.1; }).length;
+        return starts.filter(function (left) { return Math.abs(left - card.left - card.width * (i + 0.5) / wish.count) < 0.1; }).length;
       });
     });
     expect(from).toEqual(Array(count).fill(24));

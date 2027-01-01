@@ -372,6 +372,15 @@ function setupInteractionUnlock(callbacks = []) {
   });
 }
 
+const PX_PER_UNIT = { px: function() { return 1; }, vw: function() { return window.innerWidth / 100; }, vh: function() { return window.innerHeight / 100; } };
+let confettiPieces = [];
+let confettiSheet = null;
+let confettiDrawnAt = 0;
+
+function confettiPx(length) {
+  return parseFloat(length) * PX_PER_UNIT[length.slice(-2)]();
+}
+
 function spawnConfetti(options = {}) {
   const {
     colors = ['#e53935', '#1e88e5', '#ffeb3b', '#43a047'],
@@ -393,32 +402,70 @@ function spawnConfetti(options = {}) {
   // Whatever a right answer is in a game, this is what it always brings.
   if (typeof BLUE_FIFTEEN !== 'undefined') BLUE_FIFTEEN.goodOne();
 
+  const x = confettiPx(originLeft);
+  const y = confettiPx(originTop);
   for (let i = 0; i < count; i++) {
-    const el = document.createElement('div');
-    el.className = 'confetti';
-    const size = minSize + Math.random() * sizeJitter;
-    const duration = minDuration + Math.random() * durationJitter;
+    const picture = season && i % 3 === 0 ? season.confettiPicture : null;
     const angle = Math.random() * Math.PI * 2;
     const distance = minDistance + Math.random() * distanceJitter;
-
-    el.style.width = size + 'px';
-    el.style.height = size + 'px';
-    if (allowCircles && Math.random() > 0.5) el.style.borderRadius = '50%';
-    el.style.background = palette[Math.floor(Math.random() * palette.length)];
-    if (season && season.confettiPicture && i % 3 === 0) {
-      el.style.width = el.style.height = size * 1.7 + 'px';
-      el.style.borderRadius = '0';
-      el.style.background = season.confettiPicture + ' center / contain no-repeat';
-    }
-    el.style.left = originLeft;
-    el.style.top = originTop;
-    el.style.setProperty('--tx', Math.cos(angle) * distance + 'vw');
-    el.style.setProperty('--ty', Math.sin(angle) * distance + 'vh');
-    el.style.setProperty('--rot', Math.random() * 720 - 360 + 'deg');
-    el.style.setProperty('--duration', duration + 's');
-    document.body.appendChild(el);
-    window.setTimeout(function() { el.remove(); }, duration * 1000 + 80);
+    confettiPieces.push({
+      x: x,
+      y: y,
+      across: Math.cos(angle) * distance * window.innerWidth / 100,
+      down: Math.sin(angle) * distance * window.innerHeight / 100,
+      turn: (Math.random() * 4 - 2) * Math.PI,
+      size: (minSize + Math.random() * sizeJitter) * (picture ? 1.7 : 1),
+      isRound: allowCircles && Math.random() > 0.5,
+      color: palette[Math.floor(Math.random() * palette.length)],
+      picture: picture,
+      age: 0,
+      seconds: minDuration + Math.random() * durationJitter
+    });
   }
+  if (confettiSheet) return;
+  confettiSheet = document.createElement('canvas');
+  confettiSheet.className = 'confetti';
+  confettiSheet.width = window.innerWidth;
+  confettiSheet.height = window.innerHeight;
+  document.body.appendChild(confettiSheet);
+  confettiDrawnAt = performance.now();
+  requestAnimationFrame(drawConfettiSheet);
+}
+
+function drawConfettiSheet(now) {
+  const passed = Math.max(0, now - confettiDrawnAt) / 1000;
+  const pen = confettiSheet.getContext('2d');
+  confettiDrawnAt = now;
+  pen.setTransform(1, 0, 0, 1, 0, 0);
+  pen.clearRect(0, 0, confettiSheet.width, confettiSheet.height);
+  confettiPieces.forEach(function(piece) {
+    piece.age += passed / piece.seconds;
+    if (piece.age >= 1) return;
+    const out = Math.sin(piece.age * Math.PI / 2);
+    const turn = piece.turn * out;
+    const half = piece.size / 2;
+    pen.globalAlpha = 1 - out;
+    pen.setTransform(Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), piece.x + piece.across * out + half, piece.y + piece.down * out + half);
+    if (piece.picture) {
+      pen.drawImage(piece.picture, -half, -half, piece.size, piece.size);
+      return;
+    }
+    pen.fillStyle = piece.color;
+    if (!piece.isRound) {
+      pen.fillRect(-half, -half, piece.size, piece.size);
+      return;
+    }
+    pen.beginPath();
+    pen.arc(0, 0, half, 0, Math.PI * 2);
+    pen.fill();
+  });
+  confettiPieces = confettiPieces.filter(function(piece) { return piece.age < 1; });
+  if (confettiPieces.length) {
+    requestAnimationFrame(drawConfettiSheet);
+    return;
+  }
+  confettiSheet.remove();
+  confettiSheet = null;
 }
 
 // Center with a full-viewport flexbox rather than a translate: the

@@ -87,8 +87,6 @@ function drawFish(ctx, look, pose) {
   body.closePath();
   ctx.fillStyle = fill;
   ctx.fill(body);
-  ctx.save();
-  ctx.clip(body);
   // A paler belly and a shine along its back.
   ctx.fillStyle = shade(fill, 0.42);
   ctx.beginPath();
@@ -96,8 +94,10 @@ function drawFish(ctx, look, pose) {
     const p = at(i / FISH_STEPS, 0.48 + Math.sin(i / FISH_STEPS * Math.PI) * 0.08);
     ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1]);
   }
-  ctx.lineTo(-0.6, 0.6);
-  ctx.lineTo(0.6, 0.6);
+  for (let i = FISH_STEPS; i >= 0; i--) {
+    const p = at(Math.pow(i / FISH_STEPS, 1.7), 1);
+    ctx.lineTo(p[0], p[1]);
+  }
   ctx.fill();
   drawPattern(ctx, look, at, fill);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
@@ -108,7 +108,6 @@ function drawFish(ctx, look, pose) {
     ctx[i > 4 ? 'lineTo' : 'moveTo'](p[0], p[1]);
   }
   ctx.stroke();
-  ctx.restore();
   ctx.strokeStyle = SEA_INK;
   ctx.lineWidth = ink;
   ctx.stroke(body);
@@ -192,12 +191,12 @@ function drawPattern(ctx, look, at, fill) {
       const half = 0.042 - i * 0.006;
       ctx.beginPath();
       for (let k = 0; k <= 8; k++) {
-        const v = -1.1 + k * 0.275;
+        const v = -1 + k * 0.25;
         const p = at(s - half + 0.03 * v * v, v);
         ctx[k ? 'lineTo' : 'moveTo'](p[0], p[1]);
       }
       for (let k = 8; k >= 0; k--) {
-        const v = -1.1 + k * 0.275;
+        const v = -1 + k * 0.25;
         const p = at(s + half + 0.03 * v * v, v);
         ctx.lineTo(p[0], p[1]);
       }

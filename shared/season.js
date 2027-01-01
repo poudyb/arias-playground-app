@@ -601,7 +601,25 @@ const SEASON = (function() {
   // ---- What is alive ------------------------------------------------------------------------------
 
   // A tablet that can't keep up gets less of it rather than a slower game.
-  let some = 1;
+  const SOME_KEY = 'ariaSeasonAmount';
+  const REMEMBERED_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+  const LEAST_WORTH_MOVING = 0.4;
+  let some = readSome();
+
+  function readSome() {
+    try {
+      const known = JSON.parse(localStorage.getItem(SOME_KEY));
+      return known && known.until > Date.now() ? known.some : 1;
+    } catch (_) {
+      return 1;
+    }
+  }
+
+  function rememberSome() {
+    try {
+      localStorage.setItem(SOME_KEY, JSON.stringify({ some: some, until: Date.now() + REMEMBERED_FOR_MS }));
+    } catch (_) {}
+  }
 
   const life = SEASON_LIFE[look.life]({
     view: function() { return view; },
@@ -730,6 +748,7 @@ const SEASON = (function() {
   let sinceLook = 0;
   let sinceLights = 0;
   let slow = 0;
+  const SETTLES_AFTER_S = 2;
 
   function clearCaption(c) {
     if (!scene || !scene.caption) return;
@@ -826,12 +845,15 @@ const SEASON = (function() {
       root.classList.toggle('is-picking', !!document.querySelector('.who-picker:not([hidden])'));
     }
     if (still) return;
-    slow = gone > 60 && gone < 400 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow > 25 && some > 0.3) {
+    slow = gone > 45 && gone < 400 ? slow + 1 : Math.max(0, slow - 0.5);
+    if (slow > 20 && some > LEAST_WORTH_MOVING) {
       some *= 0.6;
       slow = 0;
+      rememberSome();
       life.fill();
+      if (some < LEAST_WORTH_MOVING) front.ctx.clearRect(0, 0, view.w, view.h);
     }
+    if (some < LEAST_WORTH_MOVING && clock > SETTLES_AFTER_S) return;
     growPiles(dt);
     life.step(dt, clock);
     front.ctx.clearRect(0, 0, view.w, view.h);
@@ -919,7 +941,7 @@ const SEASON = (function() {
   return Object.assign({}, look, {
     on: true,
     key: key,
-    confettiPicture: look.confettiPicture ? 'url(' + picture(64, centered(look.confettiPicture)).toDataURL() + ')' : null,
+    confettiPicture: look.confettiPicture ? picture(64, centered(look.confettiPicture)) : null,
     passBy: passBy,
     // Something went right. `all`: as much of it as there is.
     cheer: function(all) { if (life.cheer && !still) life.cheer(all); },
