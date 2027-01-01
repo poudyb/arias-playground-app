@@ -128,20 +128,45 @@ function onSaid(utterance, type, fn) {
   });
 }
 
+const STUCK_VOICE_MS = 5000;
+let stuckWatch = null;
+
+function voiceIsAlive() {
+  clearTimeout(stuckWatch);
+  stuckWatch = null;
+}
+
+function watchForStuckVoice() {
+  if (stuckWatch != null) return;
+  stuckWatch = setTimeout(function() {
+    stuckWatch = null;
+    window.speechSynthesis.cancel();
+  }, STUCK_VOICE_MS);
+}
+
 function handToVoice(utterance) {
   const voice = voiceNow();
   utterance.__quiet = voice === QUIET_VOICE;
   if (!utterance.__quiet) {
     spokenAloud.push(utterance);
-    onSaid(utterance, 'start', function() { utterance.__startedAt = performance.now(); });
-    onSaid(utterance, 'end', function() { forgetSpoken(utterance); });
-    onSaid(utterance, 'error', function() { forgetSpoken(utterance); });
+    onSaid(utterance, 'start', function() {
+      utterance.__startedAt = performance.now();
+      voiceIsAlive();
+    });
+    ['end', 'error'].forEach(function(type) {
+      onSaid(utterance, type, function() {
+        voiceIsAlive();
+        forgetSpoken(utterance);
+      });
+    });
+    watchForStuckVoice();
     if (voice.paused) voice.resume();
   }
   voice.speak(utterance);
 }
 
 function stopVoices() {
+  voiceIsAlive();
   spokenAloud = [];
   if (window.speechSynthesis) window.speechSynthesis.cancel();
   QUIET_VOICE.cancel();
@@ -156,6 +181,8 @@ function quietenSpeech() {
   live.forEach(function(utterance) { QUIET_VOICE.speak(utterance); });
 }
 
+const VOICES_WAIT_MS = 1000;
+
 // Voices can load asynchronously on first use; speaking before they're ready
 // drops the utterance silently. Run `go` now if voices are present, otherwise
 // once `voiceschanged` fires (one-shot).
@@ -164,7 +191,9 @@ function whenVoicesReady(synth, go) {
     go();
     return;
   }
+  const tooLong = setTimeout(onReady, VOICES_WAIT_MS);
   function onReady() {
+    clearTimeout(tooLong);
     synth.removeEventListener('voiceschanged', onReady);
     go();
   }
