@@ -146,6 +146,25 @@ atEverySize(function (test) {
     await expect(page.locator('#play-limit')).toHaveValue('unlimited');
   });
 
+  test('a limit holds from the moment it is picked, before any game is opened', { tag: '@core' }, async ({ page }) => {
+    const limit = page.locator('#play-limit');
+    await limit.selectOption('5');
+    await limit.selectOption('unlimited');
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' }), 'she cannot lift it').toBeVisible();
+    await expect(limit).toHaveValue('5');
+    await page.clock.runFor(301000);
+    await locked(page);
+  });
+
+  test('a custom limit holds once its minutes are typed', async ({ page }) => {
+    await page.locator('#play-limit').selectOption('custom');
+    expect(await page.evaluate(function () { return readPlayDeadline(); }), 'still being typed').toBe(null);
+    await page.locator('#custom-minutes').fill('30');
+    await page.locator('#custom-minutes').dispatchEvent('change');
+    await expect(page.getByRole('dialog', { name: 'For grown-ups' })).toBeHidden();
+    expect(await page.evaluate(function () { return readPlayDeadline().limitMinutes; })).toBe(30);
+  });
+
   test('a running limit can be shortened freely, but lifting or lengthening it asks a grown-up', async ({ page, openFromHome, press, proof }) => {
     const limit = page.locator('#play-limit');
     await limit.selectOption('10');

@@ -94,10 +94,6 @@ function applyPlayLimit(deadline) {
 function chooseLimit() {
   syncCustomVisibility();
   const running = readPlayDeadline();
-  if (!running) {
-    persistPlayLimitUi();
-    return;
-  }
   const next = nextPlayDeadline(running, resolveMinutes(), Date.now());
   if (!liftsPlayDeadline(running, next)) {
     applyPlayLimit(next);
@@ -127,8 +123,15 @@ function navigateToActivity(activity, href) {
 
 playLimit.addEventListener('change', function() {
   const running = readPlayDeadline();
-  if (running && playLimit.value === 'custom') customMinutes.value = String(running.limitMinutes);
-  chooseLimit();
+  if (playLimit.value !== 'custom') {
+    chooseLimit();
+    return;
+  }
+  if (running) customMinutes.value = String(running.limitMinutes);
+  syncCustomVisibility();
+  persistPlayLimitUi();
+  customMinutes.focus();
+  customMinutes.select();
 });
 customMinutes.addEventListener('input', persistPlayLimitUi);
 customMinutes.addEventListener('change', chooseLimit);
