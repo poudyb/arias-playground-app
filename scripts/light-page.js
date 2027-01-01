@@ -44,8 +44,9 @@ function light(degrees, radius) {
 
 function pick(event) {
   const box = wheel.getBoundingClientRect();
-  const x = (event.clientX - box.left) * 2 / box.width - 1;
-  const y = (event.clientY - box.top) * 2 / box.height - 1;
+  const offset = function (distance) { return Math.abs(distance) < 1 ? 0 : distance * 2 / box.width; };
+  const x = offset(event.clientX - box.left - box.width / 2);
+  const y = offset(event.clientY - box.top - box.height / 2);
   const radius = Math.min(1, Math.hypot(x, y));
   light((Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, radius);
 }
