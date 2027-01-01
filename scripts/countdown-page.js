@@ -171,8 +171,8 @@ function draw(now) {
 }
 
 function fitSky() {
-  sky.width = innerWidth;
-  sky.height = innerHeight;
+  sky.width = sky.clientWidth;
+  sky.height = sky.clientHeight;
   pen.lineCap = 'round';
 }
 
@@ -196,7 +196,7 @@ document.getElementById('party').addEventListener('click', function(event) {
   burst(at.left + at.width / 2, innerHeight * 0.45);
 });
 
-window.addEventListener('resize', fitSky);
+new ResizeObserver(fitSky).observe(sky);
 window.addEventListener('pagehide', ready);
 document.addEventListener('visibilitychange', function() {
   if (document.hidden) ready();
