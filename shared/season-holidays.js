@@ -1488,13 +1488,43 @@
     A.dot(c, 0.03, -1.02, 0.12, '#ffb6ce');
   }
 
-  const PARTY_TREES = ['#8f7fe0', '#5fb9c9', '#d987c0', '#7a8fe6'];
+  const NIGHT_TREES = ['#5f86b8', '#6f97c4', '#5579ad', '#7ba3c9'];
 
-  function confettiPiece(color, isRound) {
-    return function(c) {
-      if (isRound) A.dot(c, 0, 0, 0.62, color);
-      else A.box(c, -0.8, -0.42, 1.6, 0.84, 0.16, color);
-    };
+  function newYear() {
+    const now = new Date();
+    return now.getFullYear() + (now.getMonth() > 5 ? 1 : 0);
+  }
+
+  function partyHorn(c, x, y, u) {
+    A.at(c, x, y - u * 0.2, u * 0.5, -0.45, function() {
+      A.shape(c, [[-1, -0.1], [0.7, -0.42], [0.7, 0.42], [-1, 0.1]], '#ff7ea8');
+      A.shape(c, [[-0.45, -0.2], [-0.1, -0.27], [-0.1, 0.27], [-0.45, 0.2]], '#ffe08a');
+      A.shape(c, [[0.25, -0.34], [0.5, -0.38], [0.5, 0.38], [0.25, 0.34]], '#ffe08a');
+      A.dot(c, 0.7, 0, 0.14, '#c94f7c', 0.42);
+    });
+  }
+
+  function starInGrass(c, x, y, u) {
+    A.at(c, x, y, u * 0.42, 0.15, function() { A.foilStar(c); });
+  }
+
+  function tassel(c, color, on, i) {
+    const pale = A.mix(color, '#ffffff', 0.35);
+    for (let k = -3; k <= 3; k++) A.line(c, [[k * 0.5, 4], [k * 1.9, 15], [k * 2.3, 21 - Math.abs(k) * 0.7]], k % 2 ? color : pale, 2);
+    A.dot(c, 0, 3, 3.4, A.mix(color, '#4a2b7a', 0.18), 3);
+    if (i % 4 === 0) A.at(c, 0, 9, 7, 0, function() { A.foilStar(c); });
+  }
+
+  function townClock(c, x, y, h, dim) {
+    A.line(c, [[x, y], [x, y - h * 1.05]], '#3c4a86', h * 0.07);
+    A.box(c, x - h * 0.13, y - h * 0.08, h * 0.26, h * 0.09, h * 0.03, '#3c4a86');
+    A.dot(c, x, y - h * 1.28, h * 0.3, '#f0b53a');
+    A.dot(c, x, y - h * 1.28, h * 0.245, dim ? '#fff1bf' : '#fffaf0');
+    for (let k = 0; k < 12; k++) A.dot(c, x + Math.sin(k * TAU / 12) * h * 0.2, y - h * 1.28 - Math.cos(k * TAU / 12) * h * 0.2, h * (k % 3 ? 0.012 : 0.022), '#3c4a86');
+    A.line(c, [[x, y - h * 1.28], [x, y - h * 1.45]], '#26315f', h * 0.03);
+    A.line(c, [[x, y - h * 1.28], [x, y - h * 1.4]], '#26315f', h * 0.05);
+    A.dot(c, x, y - h * 1.28, h * 0.03, '#e0557f');
+    return dim ? [{ x: x, y: y - h * 1.28, r: h * 0.3, color: '#ffe9a8' }] : [];
   }
 
   function partyBalloons(c, x, y, h, colors) {
@@ -1524,41 +1554,36 @@
       restless: [[0.0296, 0.3780, 0.7], [0.0428, 0.3771, 0.7], [0.0089, 0.4498], [0.0195, 0.4498], [0.0077, 0.4843], [0.0195, 0.4871], [0.0839, 0.4572, 0.7], [0.0770, 0.4959], [0.0770, 0.5433], [0.0895, 0.5433], [0.0577, 0.5032], [0.1357, 0.5511, 0.7], [0.1493, 0.5511, 0.7], [0.0444, 0.5511, 0.7], [0.0368, 0.5971], [0.0540, 0.5999], [0.1179, 0.6008, 0.7], [0.1114, 0.6390], [0.0798, 0.6768, 0.7]],
       calm: [[0.0368, 0.7205], [0.0114, 0.6031], [0.1255, 0.6938], [0.1114, 0.7505], [0.1515, 0.7284], [0.1639, 0.7749], [0.1880, 0.6842, 0.7], [0.1832, 0.7238], [0.0543, 0.7215]]
     },
-    confetti: NEW_YEAR_COLORS.concat('#ffffff'),
+    confetti: NEW_YEAR_COLORS.slice(0, 4).concat('#ffffff'),
     confettiPicture: function(c) { A.star(c, 0, 0.05, 0.98, '#ffd772'); },
-    bulbs: NEW_YEAR_COLORS.slice(0, 5),
-    wire: '#6a5aa8',
-    bulb: hung(function(c, color, on, i) {
-      if (i % 2) A.star(c, 0, 12, 10, color);
-      else { A.dot(c, 0, 12, 7.4, color); A.dot(c, -2.4, 9.4, 2, 'rgba(255, 255, 255, 0.7)'); }
-    }),
+    bulbs: ['#ffc94d', '#ff8fb4', '#7fe3e0', '#ffc94d', '#b79bff'],
+    wire: '#c98f2e',
+    bulb: tassel,
     moods: {
-      day: { sky: ['#b9b4f2', '#dccdf7', '#ffe9ee'], cloud: 'rgba(255, 255, 255, 0.9)', hills: ['#c9c4f0', '#b9b5ea', '#a9a7e2', '#9a9ad9'] },
-      dusk: { sky: ['#1b1b5e', '#56409c', '#b567b4', '#ffb9a8'], cloud: 'rgba(200, 180, 240, 0.35)', hills: ['#6f64ae', '#6258a0', '#554d92', '#494284'] },
-      night: { sky: ['#070f33', '#1a2266', '#4a3c8f'], cloud: 'rgba(170, 180, 230, 0.2)', hills: ['#3b3a7c', '#33336f', '#2c2c62', '#252656'] }
+      day: { sky: ['#a9c8f2', '#ffe3d3', '#ffd9a0'], cloud: 'rgba(255, 255, 255, 0.9)', hills: ['#dfe6f8', '#d3def5', '#c6d4f1', '#b9caec'] },
+      dusk: { sky: ['#101c5a', '#3c4398', '#a468ad', '#ffbd8a'], cloud: 'rgba(200, 180, 240, 0.35)', hills: ['#7f8dc8', '#6f7fbd', '#6071b0', '#5263a2'] },
+      night: { sky: ['#071038', '#12246a', '#35489a'], cloud: 'rgba(170, 190, 240, 0.2)', hills: ['#40549a', '#384b8f', '#304283', '#283a78'] }
     },
-    heaven: ['#b9b4f2', '#ffeef2'],
-    tree: function(c, x, y, h, i, far, land) { tree(c, x, y, h, A.mix(PARTY_TREES[i % 4], land, far)); },
-    house: house('#fff1d6', '#7a52d6', '#ff8fb4', '#ffd772', function(c) { A.star(c, 0, -62, 9, '#ffd772'); }),
+    heaven: ['#a9c8f2', '#ffe9d2'],
+    tree: function(c, x, y, h, i, far, land) { tree(c, x, y, h, A.mix(NIGHT_TREES[i % 4], land, far)); },
+    house: house('#fff1d6', '#3f58a8', '#ff8fb4', '#ffd772', function(c) { A.star(c, 0, -62, 9, '#ffd772'); }),
     big: function(c, x, y, h, dim) {
-      const glows = [];
-      tree(c, x, y, h, dim ? '#5b4db0' : '#8f7fe0', function() {
-        [[-30, -60], [-15, -52], [2, -50], [18, -53], [32, -62], [-22, -82], [-4, -76], [14, -80]].forEach(function(p, i) { A.star(c, p[0], p[1], 5.4, NEW_YEAR_COLORS[i % 4]); });
-      });
-      if (dim) [[-0.22, 0.82], [0.02, 0.5], [0.3, 0.62]].forEach(function(p, i) { glows.push({ x: x + p[0] * h, y: y - p[1] * h, r: h * 0.04, color: NEW_YEAR_COLORS[i], blink: true }); });
-      partyBalloons(c, x - h * 0.42, y, h * 0.5, [NEW_YEAR_COLORS[1], NEW_YEAR_COLORS[0], NEW_YEAR_COLORS[2]]);
-      return glows;
+      const digits = String(newYear()).split('').map(Number);
+      const size = h * 0.44;
+      const spots = digits.map(function(digit, i) { return [x + (i % 2 ? 0.06 : -0.06) * h, y - h * (1.72 - i * 0.4)]; });
+      spots.forEach(function(p) { A.line(c, [[x, y], [p[0], p[1] + size * 0.45]], '#fff3d6', h * 0.012); });
+      spots.forEach(function(p, i) { A.foilDigit(c, digits[i], p[0], p[1], size, '#ffcf4f', (i % 2 ? 1 : -1) * 0.07); });
+      A.box(c, x - h * 0.07, y - h * 0.09, h * 0.14, h * 0.11, h * 0.02, '#ff7ea8');
+      A.box(c, x - h * 0.015, y - h * 0.09, h * 0.03, h * 0.11, 0.1, '#fff3d6');
+      return dim ? [{ x: x, y: y - h, r: h * 0.3, color: '#ffd772' }] : [];
     },
     buddy: function(c, x, y, h) { bear(c, x, y, h, '#c98f58', function() { partyBalloons(c, 24, -16, 44, [NEW_YEAR_COLORS[1], NEW_YEAR_COLORS[2]]); }, coneHat); },
-    post: function(c, x, y, h) { partyBalloons(c, x, y, h * 1.05, [NEW_YEAR_COLORS[3], NEW_YEAR_COLORS[0], NEW_YEAR_COLORS[1]]); },
-    bits: [littleBalloons(0), hatInGrass, littleBalloons(1), hatInGrass],
+    post: function(c, x, y, h, dim) { return townClock(c, x, y, h * 0.85, dim); },
+    bits: [starInGrass, hatInGrass, littleBalloons(0), partyHorn],
     life: 'blooms',
-    falls: { many: 12, size: [5, 9], speed: [26, 60], kinds: NEW_YEAR_COLORS.map(function(color, i) { return confettiPiece(color, i % 3 === 2); }) },
-    heapSize: 10,
-    heapDeep: 0.9,
     hat: coneHat,
-    tables: { tangram: ['#d6d0f5', '#231f52', '#b9b1ec', '#3a3478'], dots: ['#dcd8f8', '#211f50'], write: ['#5a49a8', '#211b52'], paint: ['#7a6bc4', '#282258'] },
-    trim: ['#fff1c9', '#b79bff'],
+    tables: { tangram: ['#cfdcf6', '#16255c', '#a9bfec', '#2c4188'], dots: ['#d9e4f8', '#16235a'], write: ['#3f58a8', '#15215a'], paint: ['#5f7cc4', '#1a2a66'] },
+    trim: ['#fff1c9', '#f0b53a'],
     path: '#f4e3c8',
     float: function(c, r, i) {
       A.dot(c, 0, -r * 0.5, r * 0.62, NEW_YEAR_COLORS[i % 5]);

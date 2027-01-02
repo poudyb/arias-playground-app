@@ -220,6 +220,73 @@ const SEASON_ART = (function() {
     c.fill();
   }
 
+  function foilStar(c) {
+    c.lineJoin = 'round';
+    c.strokeStyle = c.fillStyle = '#e39a1c';
+    c.lineWidth = 0.34;
+    star(c, 0, -0.5, 0.72, '#e39a1c');
+    c.stroke();
+    c.strokeStyle = '#ffd45e';
+    c.lineWidth = 0.18;
+    star(c, 0, -0.5, 0.68, '#ffd45e');
+    c.stroke();
+    line(c, [[-0.2, -0.72], [-0.05, -0.92]], 'rgba(255, 255, 255, 0.85)', 0.13);
+  }
+
+  function foilBalloon(c, color, isStar) {
+    const dark = mix(color, '#2a1c66', 0.3);
+    if (isStar) {
+      c.lineJoin = 'round';
+      star(c, 0, 0, 0.86, dark);
+      c.strokeStyle = dark;
+      c.lineWidth = 0.36;
+      c.stroke();
+      star(c, 0, -0.03, 0.84, color);
+      c.strokeStyle = color;
+      c.lineWidth = 0.2;
+      c.stroke();
+    } else {
+      shape(c, [[-0.13, 1.16], [0.13, 1.16], [0, 0.9]], dark);
+      dot(c, 0, 0, 0.84, dark, 1);
+      dot(c, -0.04, -0.05, 0.76, color, 0.91);
+    }
+    dot(c, -0.32, -0.38, 0.13, 'rgba(255, 255, 255, 0.75)', 0.21);
+  }
+
+  const DIGITS = [
+    'M0 -38C-24 -38 -24 38 0 38C24 38 24 -38 0 -38Z',
+    'M-12 -24L3 -38L3 38',
+    'M-20 -20C-18 -46 20 -44 19 -16C18 4 -14 20 -20 38L21 38',
+    'M-18 -30C-4 -46 20 -38 17 -18C15 -4 2 -2 -4 -2C8 -2 21 4 20 19C18 42 -10 44 -20 28',
+    'M10 38L10 -38L-22 16L23 16',
+    'M18 -38L-14 -38L-17 -5C0 -14 21 -6 20 15C18 42 -10 44 -20 28',
+    'M14 -38C-10 -24 -20 0 -18 18C-16 44 20 44 20 16C20 -6 -12 -8 -18 16',
+    'M-20 -38L20 -38C8 -12 -4 10 -6 38',
+    'M0 -2C-24 -8 -20 -38 0 -38C20 -38 24 -8 0 -2C-28 4 -24 38 0 38C24 38 28 4 0 -2Z',
+    'M-14 38C10 24 20 0 18 -18C16 -44 -20 -44 -20 -16C-20 6 12 8 18 -16'
+  ];
+
+  function foilDigit(c, digit, x, y, h, color, turn) {
+    at(c, x, y, h / 108, turn, function() {
+      const path = new Path2D(DIGITS[digit]);
+      c.lineCap = c.lineJoin = 'round';
+      const shine = c.createLinearGradient(-30, -50, 30, 50);
+      shine.addColorStop(0, mix(color, '#ffffff', 0.5));
+      shine.addColorStop(0.45, color);
+      shine.addColorStop(1, mix(color, '#b8600c', 0.4));
+      [[mix(color, '#7a3d08', 0.62), 31], [shine, 25]].forEach(function(pen) {
+        c.strokeStyle = pen[0];
+        c.lineWidth = pen[1];
+        c.stroke(path);
+      });
+      c.translate(-3.4, -4);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+      c.lineWidth = 3.6;
+      c.setLineDash([17, 30, 9, 44]);
+      c.stroke(path);
+    });
+  }
+
   function snowman(c, x, y, h) {
     at(c, x, y, h / 100, 0, function() {
       const ball = function(cy, r) {
@@ -667,6 +734,7 @@ const SEASON_ART = (function() {
   }
 
   return {
+    foilStar: foilStar, foilBalloon: foilBalloon, foilDigit: foilDigit,
     TAU: TAU, mix: mix, dice: dice, ball: ball, count: count, fifteen: fifteen, dot: dot, line: line, shape: shape, box: box, at: at, star: star, angel: angel, snowflake: snowflake, pine: pine, snowman: snowman,
     present: present, candyCane: candyCane, holly: holly, wreath: wreath, cabin: cabin, lampPost: lampPost, reindeer: reindeer, sleigh: sleigh, santaHat: santaHat,
     penguin: penguin, hillAt: hillAt, hill: hill, mountains: mountains, frost: frost, sky: sky, stars: stars, moon: moon

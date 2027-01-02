@@ -260,19 +260,24 @@ atEverySize(function (test) {
     expect(await inked('.season-front', around), 'gone from her card within a second or so').toBe(0);
 
     const show = async function () {
-      let most = 0;
-      for (let i = 0; i < 8; i++) {
-        await page.clock.runFor(700);
-        most += await inked('.season-air');
-      }
-      return most;
+      await page.evaluate(function () {
+        window.fireworksDrawn = 0;
+        window.drawPicture = window.drawPicture || CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function () {
+          if (this.canvas.classList.contains('season-air')) window.fireworksDrawn += 1;
+          return window.drawPicture.apply(this, arguments);
+        };
+      });
+      await page.clock.runFor(5600);
+      return page.evaluate(function () { return window.fireworksDrawn; });
     };
     const before = await show();
     await page.clock.setSystemTime(new Date('2026-12-31T23:59:59'));
     await page.clock.runFor(2500);
     const after = await show();
     await proof('midnight');
-    expect(after).toBeGreaterThan(before * 1.4);
+    expect(before, 'a few before midnight').toBeGreaterThan(0);
+    expect(after, 'many more after it').toBeGreaterThan(before * 1.4);
   });
 
   test('at New Year no firework opens over a game she is playing', async ({ page }) => {

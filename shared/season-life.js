@@ -400,7 +400,9 @@ const SEASON_LIFE = (function() {
   const RINGS = [[1, 26, 0], [0.74, 20, 0], [0.48, 14, 1], [0.25, 8, 2]];
 
   function blooms(kit, look) {
-    const snow = drift(kit, look);
+    const flying = bits(kit);
+    const colors = look.confetti;
+    let afloat = [];
     const glow = kit.picture(128, function(c) {
       const light = c.createRadialGradient(0.5, 0.5, 0, 0.5, 0.5, 0.5);
       light.addColorStop(0, 'rgba(255, 246, 214, 0.9)');
@@ -489,9 +491,37 @@ const SEASON_LIFE = (function() {
       c.globalAlpha = 1;
     }
 
-    return Object.assign({}, snow, {
+    function release(anywhere) {
+      const view = kit.view();
+      const r = Math.min(view.w, view.h) * between(0.026, 0.044);
+      const side = Math.random() < 0.5 ? between(0.01, 0.2) : between(0.8, 0.99);
+      return { x: view.w * side, y: anywhere ? Math.random() * view.h : view.h + r * 4, r: r, v: between(20, 38), wave: Math.random() * TAU, star: Math.random() < 0.3, color: pick(colors.slice(0, 5)) };
+    }
+
+    function scrap(c, p) {
+      A.at(c, p.x, p.y, p.r, p.turn, function() { A.box(c, -0.9, -0.4, 1.8, 0.8, 0.15, p.color); });
+    }
+
+    function toss(x, y, many, fast) {
+      for (let i = 0; i < many; i++) {
+        const a = between(-Math.PI * 0.95, -Math.PI * 0.05);
+        const v = fast * between(0.4, 1);
+        flying.add({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: between(3, 5.5), color: pick(colors), life: between(0.45, 0.9), pull: 240, drag: 1.4, draw: scrap });
+      }
+    }
+
+    function drawAfloat(c) {
+      afloat.forEach(function(p) {
+        const lean = Math.sin(p.wave) * 0.1;
+        A.line(c, [0, 1, 2, 3, 4, 5].map(function(k) { return [p.x + Math.sin(p.wave + k) * p.r * 0.12, p.y + p.r * (1 + k * 0.45)]; }), 'rgba(255, 244, 214, 0.75)', 1.4);
+        A.at(c, p.x, p.y, p.r, lean, function() { A.foilBalloon(c, p.color, p.star); });
+      });
+    }
+
+    return {
       fill: function() {
-        snow.fill();
+        afloat = [];
+        for (let i = 0; i < 7 * kit.many(); i++) if (kit.hasBack) afloat.push(release(true));
         if (!kit.still || !kit.hasBack) return;
         open = [];
         look.fireworkSpots.slice(0, 3).forEach(function(_, i) {
@@ -500,7 +530,13 @@ const SEASON_LIFE = (function() {
         });
       },
       step: function(dt, t) {
-        snow.step(dt, t);
+        flying.step(dt);
+        afloat = afloat.map(function(p) {
+          p.y -= p.v * dt;
+          p.wave += dt * 0.9;
+          p.x += Math.cos(p.wave) * p.r * 0.2 * dt;
+          return p.y < -p.r * 4 ? release(false) : p;
+        });
         open = open.filter(function(p) {
           p.age += dt;
           return p.age < p.rise + p.long;
@@ -519,16 +555,20 @@ const SEASON_LIFE = (function() {
       },
       behind: function(c, t) {
         draw(c, true);
-        snow.behind(c, t);
-        if (kit.roomy) snow.front(c, t);
+        drawAfloat(c);
       },
       front: function(c, t) {
-        if (!kit.roomy) snow.front(c, t);
         draw(c, false);
+        flying.draw(c);
       },
       touch: function(x, y) {
         const view = kit.view();
         const small = Math.min(view.w, view.h);
+        afloat = afloat.map(function(p) {
+          if (Math.hypot(p.x - x, p.y - y) > Math.max(40, p.r * 1.3)) return p;
+          toss(p.x, p.y, 16, 190);
+          return release(false);
+        });
         if (kit.sheltered) bloom(x, y, small * (kit.roomy ? 0.24 : 0.075), { long: kit.roomy ? 2.3 : 1.1 });
         else if (kit.roomy) bloom(x, y, small * 0.24, { long: 0.95, strength: 0.5 });
       },
@@ -536,8 +576,55 @@ const SEASON_LIFE = (function() {
         if (!kit.roomy) return;
         const view = kit.view();
         [0.14, 0.86, 0.5].forEach(function(at) { bloom(view.w * at, view.h * between(0.2, 0.45), Math.min(view.w, view.h) * 0.2, {}); });
+      },
+      tapped: function(pile, x) {
+        const at = kit.where(pile);
+        toss(Math.max(at.x, Math.min(at.x + at.w, x)), at.y, 14, 230);
+        pile.grown = 0.25;
+        pile.stale = true;
+      },
+      edge: {
+        deep: 1, up: 1.5, down: 2.1,
+        grow: growing(4),
+        draw: function(c, pile) {
+          const d = pile.deep;
+          const long = d * 1.25;
+          const many = Math.max(3, Math.round(pile.along / long));
+          const wide = pile.along / many;
+          const color = colors[Math.floor(pile.seed * 7) % 4];
+          const dark = A.mix(color, '#3a2470', 0.3);
+          const shown = Math.ceil(many / 2 * Math.min(1, pile.grown * 1.5));
+          const lift = function(x) { return pile.arc(Math.max(1, Math.min(pile.along - 1, x))) + Math.sin(x / pile.along * Math.PI * Math.max(2, Math.round(pile.along / (d * 9)))) * d * 0.16; };
+          for (let i = 0; i < many; i++) {
+            if (i >= shown && i < many - shown) continue;
+            const x = i * wide;
+            const a = lift(x);
+            const b = lift(x + wide);
+            const fat = d * 0.34;
+            c.beginPath();
+            c.moveTo(x, a);
+            c.quadraticCurveTo(x + wide * 0.5, (a + b) / 2 - fat * 1.5, x + wide, b);
+            c.quadraticCurveTo(x + wide * 0.5, (a + b) / 2 + fat * 1.5, x, a);
+            c.fillStyle = i % 2 ? dark : color;
+            c.fill();
+          }
+          [0, 1].forEach(function(end) {
+            const way = end ? -1 : 1;
+            [[0.4, 1.7, color]].forEach(function(curl) {
+              const from = end ? pile.along - curl[0] * d : curl[0] * d;
+              const points = [];
+              const length = curl[1] * d * Math.min(1, pile.grown * 1.3);
+              for (let y = 0; y <= length; y += 1.5) points.push([from + way * Math.sin(y / d * 5.2) * d * 0.2 * Math.min(1, y / d * 2), pile.arc(Math.max(1, Math.min(pile.along - 1, from))) + y]);
+              if (points.length > 1) A.line(c, points, curl[2], d * 0.17);
+            });
+          });
+          spots(pile, d * 13, function(x, arc, size, rand) {
+            if (x < d * 1.5 || x > pile.along - d * 1.5) return;
+            A.at(c, x, arc - d * 0.12, d * 1.05 * size, (rand() - 0.5) * 0.5, function() { (rand() < 0.35 ? look.hat : A.foilStar)(c); });
+          });
+        }
       }
-    });
+    };
   }
 
   // The wind and its leaves, and a turkey who takes a walk along the top of things.
