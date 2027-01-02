@@ -915,13 +915,13 @@ main {
 .game-tile .game-tile__art {
   min-height: 0;
   flex-wrap: nowrap;
-  font-size: clamp(1.5rem, min(var(--picture) * 0.8, 24cqi), 4.4rem);
+  font-size: clamp(1.5rem, min(var(--picture) * 0.8, 21.5cqi), 4.4rem);
 }
 .game-tile .game-tile__art--puzzle svg, .game-tile .game-tile__art--paint svg { width: auto; height: 100%; max-width: 100%; }
 .game-tile .game-tile__art__dot { width: 0.72em; height: 0.72em; }
 .game-tile .game-tile__art__calc-screen { font-size: 0.95em; }
 .game-tile__label, .game-tile__hint { flex: none; width: 100%; max-width: 100%; white-space: nowrap; }
-.game-tile__label { font-size: min(1.35rem, 7.6cqi); line-height: 1.2; }
+.game-tile__label { font-size: min(1.35rem, 7.1cqi); line-height: 1.2; }
 .game-tile__hint { font-size: min(1rem, 6cqi); line-height: 1.2; }
 @media (orientation: portrait) {
   .game-grid .game-tile:nth-child(3n + 1):nth-last-child(1) { grid-column: 3 / span 2; }
