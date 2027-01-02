@@ -47,6 +47,10 @@ atEverySize(function (test) {
         });
       }, name + ' shows nothing behind them, even where the cover falls short').toEqual([]);
       await expect(page.locator('.bedtime-special')).toBeVisible();
+      const [offer, card] = await Promise.all(['.bedtime-special', '.session-end-card'].map(function (part) { return page.locator(part).boundingBox(); }));
+      expect(offer.x + offer.width / 2, 'on the left, where the home page has it').toBeLessThan(page.viewportSize().width / 2);
+      expect(offer.y, 'and at the top').toBeLessThan(60);
+      expect(offer.y + offer.height <= card.y || offer.x + offer.width <= card.x, 'clear of the words').toBe(true);
       await proof('countdown-at-bedtime-' + name.slice(0, 4));
     }
     await press(page.locator('.bedtime-special'));

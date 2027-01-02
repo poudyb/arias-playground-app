@@ -549,14 +549,14 @@ function createBedtime() {
     paint(scene, (performance.now() - scene.start) / 1000);
   }
 
-  function offerCountdown(card) {
+  function offerCountdown(overlay) {
     const isOn = (document.documentElement.getAttribute('data-specials') || '').split(' ').includes('countdown');
-    if (!card || !isOn || card.querySelector('.bedtime-special')) return;
+    if (!isOn || overlay.querySelector('.bedtime-special')) return;
     const link = document.createElement('a');
     link.className = 'bedtime-special';
     link.href = 'countdown.html';
-    link.textContent = '🎆 Countdown! 🎇';
-    card.querySelector('.grown-ups-btn').before(link);
+    link.innerHTML = '<span aria-hidden="true">🎆🥳🎇</span>Countdown!';
+    overlay.append(link);
   }
 
   function tuckIn(overlay, endsAt) {
@@ -576,7 +576,7 @@ function createBedtime() {
     };
     scene = s;
     if (show) overlay.classList.add('is-tucking-in');
-    offerCountdown(s.card);
+    offerCountdown(overlay);
     layout(s);
     overlay.style.setProperty('--bedtime-floor', s.look.floor);
     if (show) setTimeout(function () { overlay.classList.remove('is-tucking-in'); }, BEDTIME_CARD_AT * 1000);
