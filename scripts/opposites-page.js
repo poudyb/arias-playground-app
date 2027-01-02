@@ -7,6 +7,13 @@ const askedEl = document.getElementById('opposite-asked');
 const answerEl = document.getElementById('opposite-answer');
 const MODE_SESSION_KEY = 'ariaOppositesSession';
 const ASK_GAP_PX = 10;
+const QUIZ_COUNTS = [2, 3, 4, 6];
+const quizLadder = createLadderProgression({
+  storageKey: 'ariaOppositesLadder',
+  rungs: QUIZ_COUNTS.length
+});
+const solved = new Set();
+let quizChoices = null;
 
 let activity = null;
 let wanted = null;
@@ -86,8 +93,25 @@ function pop(el) {
   el.classList.add('pop');
 }
 
-function liftAskedTile(asked) {
-  OPPOSITES.forEach(function(item) { tileOf(item).classList.toggle('is-asked', item === asked); });
+function dealOpposites(answer) {
+  const count = QUIZ_COUNTS[quizLadder.getRung()];
+  const choices = [answer];
+  for (const item of shuffleWith(OPPOSITES, Math.random)) {
+    if (item === answer || choices.includes(oppositeOf(item))) continue;
+    choices.push(item);
+    if (choices.length === count) break;
+  }
+  return shuffleWith(choices, Math.random);
+}
+
+function showChoices(choices) {
+  oppositeGrid.dataset.count = choices.length;
+  OPPOSITES.forEach(function(item) {
+    const tile = tileOf(item);
+    const index = choices.indexOf(item);
+    tile.hidden = index < 0;
+    tile.style.order = index;
+  });
 }
 
 function showAsk(answer) {
@@ -169,14 +193,22 @@ activity = createCollectionActivity({
   dom: { modeBtns, appMain, grid: oppositeGrid, chaseArena },
   onModeEnter: function(mode) {
     askEl.hidden = mode === 'freeplay';
-    if (mode !== 'quiz') liftAskedTile(null);
+    if (mode === 'freeplay') showChoices(OPPOSITES);
   },
   onFreeplayInteract: nameBoth,
+  quizItemWeight: function(item) { return solved.has(item) ? 0 : 1; },
   onQuizStart: function(answer) {
     showAsk(answer);
-    liftAskedTile(oppositeOf(answer));
+    if (!quizChoices) quizChoices = dealOpposites(answer);
+    showChoices(quizChoices);
   },
-  onQuizRoundResolved: function(round) { fillAsk(round.item); },
+  onQuizRoundResolved: function(round) {
+    fillAsk(round.item);
+    quizChoices = null;
+    solved.add(round.item);
+    if (solved.size === OPPOSITES.length) solved.clear();
+    quizLadder.recordRound(!round.firstTry ? 'missed' : round.hinted ? 'assisted' : 'clean');
+  },
   onChaseStart: function(answer) {
     askEl.hidden = false;
     showAsk(answer);

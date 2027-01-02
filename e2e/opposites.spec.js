@@ -21,8 +21,9 @@ atEverySize(function (test) {
     expect((await said(page)).pop()).toBe('Find the opposite of ' + asked.toLowerCase() + '!');
     await expect(page.locator('.opposite-tile[aria-label="' + asked + '"]')).toBeHidden();
     await proof('opposites-quiz');
+    await expect(page.locator('.opposite-tile:visible')).toHaveCount(2);
 
-    const wrong = page.locator('.opposite-tile:not(.is-asked):not([aria-label="' + answer + '"])').first();
+    const wrong = page.locator('.opposite-tile:visible:not([aria-label="' + answer + '"])').first();
     await press(wrong);
     await expect(page.locator('#opposite-answer svg')).toHaveCount(0);
     await page.clock.runFor(3000);
@@ -75,6 +76,7 @@ atEverySize(function (test) {
     await open('opposites.html');
     await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await expect(page.locator('#opposite-ask')).toBeHidden();
+    await expect(page.locator('.opposite-tile:visible')).toHaveCount(await page.evaluate(function () { return OPPOSITES.length; }));
     await press(page.locator('.opposite-tile[aria-label="Hot"]'));
     await page.clock.runFor(700);
     await expect(page.locator('.opposite-tile[aria-label="Cold"]')).toHaveClass(/pop/);
@@ -82,4 +84,37 @@ atEverySize(function (test) {
     await page.clock.runFor(1000);
     expect((await said(page)).slice(-2)).toEqual(['Hot', 'Cold']);
   });
+});
+
+const { test } = require('./play');
+
+test('opposites.html adds choices between rounds, keeps the same choices on return and eases back after misses', async ({ page, open, press, proof }) => {
+  await standInVoice(page, 300);
+  await open('opposites.html');
+  const cards = page.locator('.opposite-tile:visible');
+  const seen = new Set();
+  for (const count of [2, 2, 2, 3, 3, 3, 4, 4, 4, 6, 6, 6]) {
+    const { answer, asked } = await round(page);
+    expect(seen.has(asked)).toBe(false);
+    seen.add(asked);
+    await expect(cards).toHaveCount(count);
+    const names = await cards.evaluateAll(function (buttons) { return buttons.map(function (button) { return button.getAttribute('aria-label'); }); });
+    expect(names).toContain(answer);
+    expect(names).not.toContain(asked);
+    if (seen.size === 1) {
+      await press(page.locator('[data-mode="freeplay"]'));
+      await press(page.locator('[data-mode="quiz"]'));
+      await expect(cards).toHaveCount(count);
+      for (const name of names) await expect(page.locator('.opposite-tile[aria-label="' + name + '"]')).toBeVisible();
+    }
+    if (count === 6) {
+      await press(page.locator('.opposite-tile:visible:not([aria-label="' + answer + '"])').first());
+      await page.clock.runFor(3000);
+    }
+    await press(page.locator('.opposite-tile[aria-label="' + answer + '"]'));
+    await expect(cards).toHaveCount(count);
+    await page.clock.runFor(2100);
+  }
+  await expect(cards).toHaveCount(4);
+  await proof('back-to-four');
 });

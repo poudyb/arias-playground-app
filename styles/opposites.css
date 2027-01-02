@@ -135,7 +135,7 @@ body.chase-active { overflow: hidden; }
     transition: transform 0.12s ease, box-shadow 0.12s ease;
   }
 .opposite-tile:active { transform: translateY(2px); box-shadow: 0 2px 0 #00897b; }
-.opposite-tile.is-asked { visibility: hidden; }
+.opposite-tile[hidden] { display: none; }
 .opposite-tile .opposite-svg { flex: 1 1 0; min-height: 0; }
 .opposite-tile__name {
     flex: none;
@@ -145,6 +145,28 @@ body.chase-active { overflow: hidden; }
     line-height: 1.15;
     color: #004d40;
   }
+#app-main.app-main--quiz { container-type: size; }
+.opposite-grid--quiz {
+    --columns: 2;
+    --rows: 1;
+    --gap: clamp(10px, 2.5vmin, 28px);
+    --card: min(21rem, calc(100cqw / var(--columns) - var(--gap)), calc(100cqh / var(--rows) - var(--gap)));
+    grid-template-columns: repeat(var(--columns), var(--card));
+    grid-template-rows: repeat(var(--rows), var(--card));
+    justify-content: center;
+    gap: var(--gap);
+  }
+.opposite-grid--quiz .opposite-tile { grid-column: auto; }
+.opposite-grid--quiz[data-count="3"] { --columns: 3; }
+.opposite-grid--quiz[data-count="4"] { --rows: 2; }
+.opposite-grid--quiz[data-count="6"] { --columns: 3; --rows: 2; }
+@container (aspect-ratio < 1) {
+  .opposite-grid--quiz[data-count="6"] { --columns: 2; --rows: 3; }
+}
+@container (aspect-ratio > 2.6) {
+  .opposite-grid--quiz[data-count="4"] { --columns: 4; --rows: 1; }
+  .opposite-grid--quiz[data-count="6"] { --columns: 6; --rows: 1; }
+}
 .opposite-grid--quiz .opposite-tile__name {
     position: absolute;
     width: 1px;
@@ -279,11 +301,11 @@ body.chase-active { overflow: hidden; }
   }
 @media (orientation: landscape) {
   .opposite-grid { --across: 6; --down: 3; }
-  .opposite-tile:nth-child(13) { grid-column: 3 / span 2; }
+  .opposite-grid:not(.opposite-grid--quiz) .opposite-tile:nth-child(13) { grid-column: 3 / span 2; }
 }
 @media (max-height: 30rem) and (orientation: landscape) {
   .opposite-grid { --across: 8; --down: 2; }
-  .opposite-tile:nth-child(13) { grid-column: auto / span 2; }
+  .opposite-grid:not(.opposite-grid--quiz) .opposite-tile:nth-child(13) { grid-column: auto / span 2; }
 }
 @media (max-width: 700px), (max-height: 30rem) {
   .opposite-ask { top: 72px; }
