@@ -288,7 +288,7 @@ const SEASON = (function() {
     const glows = [];
     let panes = null;
     const home = page === 'index';
-    const height = home ? document.getElementById('games').getBoundingClientRect().top + window.scrollY + 12 : full;
+    const height = home ? document.querySelector('.game-grid').getBoundingClientRect().top + window.scrollY + 12 : full;
     const belowPage = page === 'write' && w < full;
     const h = belowPage ? document.getElementById('marker-bar').offsetHeight * 1.35 : Math.min(height, w * (home ? palette.widest || 0.5 : 0.34));
     const y = height - h;
@@ -895,13 +895,6 @@ const SEASON = (function() {
     front = layer('front');
     if (sheltered) front.classList.add('season-sheltered');
     newString(null, function() { return { w: document.documentElement.clientWidth, drop: 22 }; });
-    const divider = document.querySelector('.game-divider');
-    if (divider) {
-      const holder = document.createElement('div');
-      holder.className = 'season-divider';
-      divider.parentNode.insertBefore(holder, divider);
-      newString(holder, function() { return { w: divider.offsetWidth, drop: 16, swag: 120 }; });
-    }
     if (spot.behind || spot.pickerOnly) {
       air = layer('air');
       sceneEl = layer('scene');

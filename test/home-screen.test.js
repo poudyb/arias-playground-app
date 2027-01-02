@@ -50,7 +50,7 @@ test('the icons are the size they say and fill their square', () => {
 test('the home page lays out as many cards as it has, one for every game', () => {
   const page = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const grids = Array.from(page.matchAll(/<div class="game-grid" id="([\w-]+)" style="--games: (\d+)">([\s\S]*?)\n\s*<\/div>/g));
-  assert.strictEqual(grids.length, 2);
+  assert.strictEqual(grids.length, 4);
   grids.forEach(([, id, games, cards]) => { assert.strictEqual((cards.match(/<a class="game-tile/g) || []).length, Number(games), id); });
   const onCards = Array.from(page.matchAll(/<a class="game-tile[^>]*id="tile-([\w-]+)"/g), (match) => match[1]);
   const games = fs.readFileSync(path.join(ROOT, 'data', 'activities.js'), 'utf8');

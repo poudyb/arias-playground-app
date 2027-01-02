@@ -5,8 +5,8 @@ open it from `file://`: Chrome blocks the animal sound fetches there. Locally,
 run `python3 -m http.server 8080`. There is no build step.
 
 The home page's cards are written in `index.html`, so she sees every game before
-any script loads. Above the divider they stand in the order they were made, and a
-new game's card goes last there.
+any script loads. They sit in groups of a kind: first learning, then letters and numbers,
+then puzzles and colors, then animals. A new game's card goes last in the group it fits.
 
 Before extending a game, read the closest existing mode from start to finish and
 match its round, difficulty, feedback, and cleanup patterns. Difficulty changes
@@ -45,7 +45,8 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Open on a goal she can see. Put Free Play last. Calculator and Spelling
   open on Free Play because the lit keys already guide her to a sum or a
   word, and Mix Colors does because all she wants there is to pour and mix: asked for a
-  color, she heard every other mix as wrong. Light only keys that can get her there.
+  color, she heard every other mix as wrong. Color Light does too: the wheel is the fun of it.
+  Light only keys that can get her there.
 - A supply runs out. She can keep tapping it without filling the screen
   with pieces.
 - Leave her something to solve and time to solve it. If the pieces start

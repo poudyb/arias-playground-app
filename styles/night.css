@@ -315,7 +315,7 @@
     background: linear-gradient(145deg, #0d1b2a 0%, #1b263b 45%, #243447 100%);
   }
 
-  :root .game-divider { border-top-color: rgba(255, 255, 255, 0.24); }
+  :root .game-grid { background: rgba(255, 255, 255, 0.1); }
 
   :root .game-tile__label { color: #ffcc80; text-shadow: none; }
   :root .game-tile__hint { color: var(--night-muted); }

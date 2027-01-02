@@ -22,8 +22,6 @@
 .season-on .who-picker { background: transparent; }
 
 /* The home page's divider is a second string of lights. */
-.season-divider { position: relative; width: min(62%, 30rem); height: 0; margin: 0 auto; }
-.season-on .game-divider { visibility: hidden; }
 
 /* A hat is a picture the size of the character's own, laid right over it. */
 .season-on .walk-piece__body::after,

@@ -88,6 +88,26 @@ atEverySize(function (test) {
     }
   });
 
+  test('games of a kind sit together, each kind on its own panel', async ({ page, proof }) => {
+    await page.goto('/index.html');
+    const groups = await page.locator('.game-grid').evaluateAll(function (grids) {
+      return grids.map(function (grid) {
+        const box = grid.getBoundingClientRect();
+        const inside = Array.from(grid.children).every(function (card) {
+          const at = card.getBoundingClientRect();
+          return at.top >= box.top && at.bottom <= box.bottom && at.left >= box.left && at.right <= box.right;
+        });
+        return { top: box.top, bottom: box.bottom, games: grid.children.length, inside: inside };
+      });
+    });
+    expect(groups.map(function (group) { return group.games; })).toEqual([5, 5, 5, 5]);
+    groups.forEach(function (group, i) {
+      expect(group.inside, 'group ' + i + ' holds its cards').toBe(true);
+      if (i) expect(group.top, 'a gap above group ' + i).toBeGreaterThan(groups[i - 1].bottom);
+    });
+    await proof('groups');
+  });
+
   test('every game is there before any script has loaded', { tag: '@core' }, async ({ page, proof }) => {
     await page.route('**/*.js', function (route) { return route.fulfill({ contentType: 'text/javascript', body: '' }); });
     await page.goto('/index.html');
