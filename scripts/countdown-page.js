@@ -26,6 +26,7 @@ let sparks = [];
 let confetti = [];
 let drawing = false;
 let drawnAt = 0;
+let screenLock = null;
 
 function later(ms, fn) {
   timers.push(setTimeout(fn, ms));
@@ -55,7 +56,26 @@ function newYear() {
   return today.getFullYear() + (today.getMonth() === 0 ? 0 : 1);
 }
 
+async function keepScreenOn() {
+  if (!navigator.wakeLock || screenLock) return;
+  const asked = navigator.wakeLock.request('screen');
+  screenLock = asked;
+  try {
+    const lock = await asked;
+    lock.addEventListener('release', function() { if (screenLock === asked) screenLock = null; });
+  } catch (_) {
+    if (screenLock === asked) screenLock = null;
+  }
+}
+
+function letScreenSleep() {
+  const asked = screenLock;
+  screenLock = null;
+  if (asked) asked.then(function(lock) { return lock.release(); }, function() {});
+}
+
 function ready() {
+  letScreenSleep();
   forgetTimers();
   cancelSpeech();
   document.body.dataset.stage = 'ready';
@@ -70,10 +90,6 @@ function countTo(number) {
     keepVoiceAwake(WORDS[number]);
     audio.playKnock();
   }
-  if (number === FAVORITE) {
-    burst(innerWidth * 0.2, innerHeight * 0.35);
-    burst(innerWidth * 0.8, innerHeight * 0.35);
-  }
 }
 
 function keepVoiceAwake(word) {
@@ -81,6 +97,7 @@ function keepVoiceAwake(word) {
 }
 
 function start() {
+  keepScreenOn();
   forgetTimers();
   document.body.dataset.stage = 'counting';
   const began = performance.now();

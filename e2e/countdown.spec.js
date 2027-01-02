@@ -46,6 +46,11 @@ atEverySize(function (test) {
     await page.addInitScript(function () {
       window.aloud = [];
       window.silent = [];
+      window.screenHeld = 0;
+      Object.defineProperty(navigator, 'wakeLock', { value: { request: async function () {
+        window.screenHeld += 1;
+        return Object.assign(new EventTarget(), { release: async function () { window.screenHeld -= 1; } });
+      } } });
       const speak = speechSynthesis.speak;
       speechSynthesis.speak = function (line) {
         if (line.text) (line.volume ? aloud : silent).push(line.text);
@@ -74,6 +79,7 @@ atEverySize(function (test) {
     await expect(page.locator('#count')).toHaveText('15');
     await expect(page.locator('#ball')).toHaveClass(/is-fifteen/);
     await proof('fifteen');
+    expect(await page.evaluate(function () { return sparks.length; }), 'fifteen is a quiet surprise').toBe(0);
     for (let i = 0; i < 14; i++) await page.clock.runFor(1000);
     await expect(page.locator('#count')).toHaveText('1');
     await press(page.locator('.party button').first());
@@ -81,10 +87,12 @@ atEverySize(function (test) {
     await expect(page.locator('#wish')).toBeVisible();
     await page.clock.runFor(1500);
     await expect(page.locator('#count')).toHaveText('2027');
+    expect(await page.evaluate(function () { return screenHeld; }), 'the screen stays on for the song').toBe(1);
     await proof('party');
     expect(await page.evaluate(function () { return aloud; })).toEqual(['Fifteen!', 'Eleven!', 'Ten!', 'Nine!', 'Eight!', 'Seven!', 'Six!', 'Five!', 'Four!', 'Three!', 'Two!', 'One!', 'Happy New Year!']);
     expect(await page.evaluate(function () { return silent; }), 'keeps the voice awake, so the next number is on time').toEqual(['Twenty!', 'Nineteen!', 'Eighteen!', 'Seventeen!', 'Sixteen!', 'Fourteen!', 'Thirteen!', 'Twelve!']);
     for (let i = 0; i < 26; i++) await page.clock.runFor(1000);
     await expect(page.locator('#count')).toHaveText('20');
+    expect(await page.evaluate(function () { return screenHeld; }), 'and may sleep again after it').toBe(0);
   });
 });
