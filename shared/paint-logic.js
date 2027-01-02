@@ -97,17 +97,17 @@ function mixDistance(a, b) {
 // the same with white in, the same with black in, and the ones with no hue.
 const PAINTS = [
   { key: 'red', name: 'red', row: 'wheel', parts: [1, 0, 0, 0, 0] },
-  { key: 'red-orange', name: 'red orange', row: 'wheel', parts: [2, 1, 0, 0, 0] },
+  { key: 'red-orange', name: 'vermilion', row: 'wheel', parts: [2, 1, 0, 0, 0] },
   { key: 'orange', name: 'orange', row: 'wheel', parts: [1, 1, 0, 0, 0] },
-  { key: 'yellow-orange', name: 'yellow orange', row: 'wheel', parts: [1, 2, 0, 0, 0] },
+  { key: 'yellow-orange', name: 'amber', row: 'wheel', parts: [1, 2, 0, 0, 0] },
   { key: 'yellow', name: 'yellow', row: 'wheel', parts: [0, 1, 0, 0, 0] },
-  { key: 'yellow-green', name: 'yellow green', row: 'wheel', parts: [0, 2, 1, 0, 0] },
+  { key: 'yellow-green', name: 'lime', row: 'wheel', parts: [0, 2, 1, 0, 0] },
   { key: 'green', name: 'green', row: 'wheel', parts: [0, 1, 1, 0, 0] },
-  { key: 'blue-green', name: 'blue green', row: 'wheel', parts: [0, 1, 2, 0, 0] },
+  { key: 'blue-green', name: 'jade', row: 'wheel', parts: [0, 1, 2, 0, 0] },
   { key: 'blue', name: 'blue', row: 'wheel', parts: [0, 0, 1, 0, 0] },
-  { key: 'blue-purple', name: 'blue purple', row: 'wheel', parts: [1, 0, 2, 0, 0] },
+  { key: 'blue-purple', name: 'violet', row: 'wheel', parts: [1, 0, 2, 0, 0] },
   { key: 'purple', name: 'purple', row: 'wheel', parts: [1, 0, 1, 0, 0] },
-  { key: 'red-purple', name: 'red purple', row: 'wheel', parts: [2, 0, 1, 0, 0] },
+  { key: 'red-purple', name: 'magenta', row: 'wheel', parts: [2, 0, 1, 0, 0] },
 
   { key: 'pink', name: 'pink', row: 'light', parts: [1, 0, 0, 1, 0] },
   { key: 'coral', name: 'coral', row: 'light', parts: [2, 1, 0, 2, 0] },
@@ -204,10 +204,50 @@ function pickPaintGoal(rung, seen, random, mustHave) {
   return paintByKey(pickNotSeenLately(goals, seen, random));
 }
 
-function paintRecipe(paint) {
+function pigmentScoops(parts) {
   return PIGMENT_KEYS.reduce(function(scoops, key, i) {
-    return scoops.concat(new Array(paint.parts[i]).fill(key));
+    return scoops.concat(new Array(parts[i]).fill(key));
   }, []);
+}
+
+function paintRecipe(paint, box) {
+  const direct = pigmentScoops(paint.parts);
+  if (!box) return direct;
+  let best = direct;
+  for (const base of PAINTS) {
+    if (!box[base.key] || PIGMENT_KEYS.includes(base.key)) continue;
+    const remaining = paint.parts.map(function(amount, i) { return amount - base.parts[i]; });
+    if (remaining.some(function(amount) { return amount < 0; })) continue;
+    const extra = pigmentScoops(remaining);
+    if (new Set(extra).size !== 1) continue;
+    const mixed = direct.length - extra.length;
+    let divisor = Math.min(mixed, extra.length);
+    while (mixed % divisor || extra.length % divisor) divisor--;
+    const recipe = new Array(mixed / divisor).fill(base.key).concat(extra.slice(0, extra.length / divisor));
+    if (best === direct || recipe.length < best.length) best = recipe;
+  }
+  return best;
+}
+
+function paintGroups(scoops) {
+  const counts = new Map();
+  for (const key of scoops) counts.set(key, (counts.get(key) || 0) + 1);
+  return Array.from(counts, function([key, count]) { return { paint: paintByKey(key), count }; });
+}
+
+function paintMixWords(scoops, result) {
+  const groups = paintGroups(scoops);
+  if (groups.length < 2) return result.name;
+  if (scoops.length > BOWL_SCOOPS) return 'Adding ' + paintByKey(scoops.at(-1)).name + ' makes ' + result.name + '!';
+  const numbers = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  const equal = groups.every(function(group) { return group.count === groups[0].count; });
+  const names = groups.map(function(group) {
+    if (equal) return group.paint.name;
+    return numbers[group.count] + (group.count === 1 ? ' scoop of ' : ' scoops of ') + group.paint.name;
+  });
+  const last = names.pop();
+  const line = names.join(', ') + ' and ' + last + ' make ' + result.name + '!';
+  return line[0].toUpperCase() + line.slice(1);
 }
 
 // More than a trace of a paint that isn't in the recipe can't be stirred out.
@@ -283,6 +323,7 @@ if (typeof module !== 'undefined' && module.exports) {
     pickNotSeenLately,
     pickPaintGoal,
     paintRecipe,
+    paintMixWords,
     paintHint,
     isPaintInRecipe,
     hasMadePaint,

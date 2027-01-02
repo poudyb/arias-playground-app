@@ -35,7 +35,6 @@ const MIXES_BY_ITSELF = 0.1;
 const MIXES_PER_STIR = 0.55;
 const SETTLE_PER_SECOND = 0.4;
 const NEXT_WISH_MS = 3800;
-const SUM_DROPS = 6;
 const SLOW_FRAME_MS = 26;
 
 // Where things are on the bowl's 1000 by 800 drawing.
@@ -48,7 +47,6 @@ let shownTotal = 0;
 let unmixed = 0;
 let settling = false;
 let stillFor = 0;
-let sources = [];
 let poured = [];
 let pour = null;
 let waiting = [];
@@ -473,11 +471,13 @@ function addScoop() {
   const before = bowl;
   if (before.total === 0) {
     fluid.flood(toShader(pour.paint.parts));
-    sources = [];
     poured = [];
+  } else if (unmixed === 0) {
+    const base = namePaint(before.parts).paint;
+    poured = new Array(Math.min(BOWL_SCOOPS - 1, Math.round(before.total))).fill(base.key);
   }
   bowl = pourInto(bowl, pour.paint.parts, 1);
-  if (sources.indexOf(pour.paint.key) < 0) sources.push(pour.paint.key);
+  if (poured.length > BOWL_SCOOPS) poured.pop();
   poured.push(pour.paint.key);
   if (before.total > 0 && mixDistance(before.parts, bowl.parts) > 1.5) {
     unmixed = 1;
@@ -677,29 +677,33 @@ function updateMixing(dt) {
   return 1 - Math.exp(-dt * rate * 0.5);
 }
 
-// What went in, as a sum of drops: two yellow and a blue make yellow green. Past
-// SUM_DROPS it is only which paints, not how much of each.
 function drawSum(scoops) {
   const sum = document.createElement('span');
   sum.className = 'paint-sum';
-  scoops.filter(function(key, i) { return scoops.indexOf(key) === i; }).forEach(function(key) {
-    const many = scoops.length > SUM_DROPS ? 1 : scoops.filter(function(one) { return one === key; }).length;
-    for (let i = 0; i < many; i++) {
+  paintGroups(scoops).forEach(function(group) {
+    for (let i = 0; i < group.count; i++) {
       const dot = document.createElement('span');
       dot.className = 'paint-sum__drop' + (i === 0 ? ' is-first' : '');
-      dot.style.setProperty('--drop', mixHex(paintByKey(key).parts));
+      dot.style.setProperty('--drop', mixHex(group.paint.parts));
       sum.appendChild(dot);
     }
   });
   return sum;
 }
 
-function showName(paint) {
+function showName(paint, recipe, preview = false) {
+  nameEl.classList.toggle('is-recipe', preview);
   nameEl.textContent = '';
-  if (sources.length > 1) nameEl.appendChild(drawSum(poured));
+  const colors = new Set(recipe).size;
+  if (recipe.length <= BOWL_SCOOPS && colors > 1) nameEl.appendChild(drawSum(recipe));
+  nameEl.classList.toggle('is-long', recipe.length > 4 || colors > 2);
   nameEl.appendChild(document.createTextNode(paint.name));
   nameEl.style.setProperty('--ink', mixHex(paint.parts));
   nameEl.classList.add('is-shown');
+}
+
+function sayMix(paint, recipe) {
+  speakText(paintMixWords(recipe, paint), { rate: 0.9 });
 }
 
 function hideName() {
@@ -711,14 +715,14 @@ function onMixed() {
   settling = false;
   const paint = namePaint(bowl.parts).paint;
   spoonEl.style.setProperty('--tip', mixHex(bowl.parts));
-  showName(paint);
+  showName(paint, poured);
   session.mutateStats(function(stats) { stats.mixes += 1; });
   const isNew = keepPaint(paint);
   if (mode === 'make') {
     checkGoal(true);
     return;
   }
-  speakText(paint.name, { rate: 0.9 });
+  sayMix(paint, poured);
   if (isNew) {
     audio.playFanfare();
     burst(bowlEl, paint);
@@ -801,7 +805,6 @@ function updateWash(dt) {
   shownTotal = washFrom * Math.pow(left, 1.6);
   if (washing > 0) return;
   bowl = emptyBowl();
-  sources = [];
   poured = [];
   shownTotal = 0;
   spoonEl.style.removeProperty('--tip');
@@ -1027,8 +1030,8 @@ function wake() {
 
 // ---- Make It --------------------------------------------------------------------
 
-function sayWish() {
-  speakText('Make ' + goal.name + '!', { rate: 0.9 });
+function sayWish(queue = false) {
+  speakText('Make ' + goal.name + '!', { rate: 0.9, queue });
 }
 
 function dealWish() {
@@ -1054,7 +1057,7 @@ function dealWish() {
   emptyNow();
   introTimer = window.setTimeout(function() {
     introTimer = null;
-    if (!session.isSessionEnded()) sayWish();
+    if (!session.isSessionEnded()) sayWish(true);
   }, 420);
   hint.reset();
   wake();
@@ -1067,7 +1070,6 @@ function emptyNow() {
   unmixed = 0;
   settling = false;
   washing = 0;
-  sources = [];
   poured = [];
   drops = [];
   splats = [];
@@ -1086,7 +1088,7 @@ function checkGoal(justMixed) {
   }
   const onlyWashingHelps = paintHint(bowl, goal) === 'wash';
   if (justMixed) {
-    speakText(namePaint(bowl.parts).paint.name, { rate: 0.9 });
+    sayMix(namePaint(bowl.parts).paint, poured);
     audio.playSoftTone();
     if (!onlyWashingHelps) hint.registerMiss();
   }
@@ -1103,7 +1105,7 @@ function finishWish() {
     if (outcome === 'missed') pushUniqueStruggle(stats.makeStruggled, goal.name);
   });
   audio.playChime();
-  speakText(goal.name, { rate: 0.9 });
+  sayMix(goal, poured);
   wishThingEl.classList.add('is-painted');
   const serial = roundSerial;
   cheerTimer = window.setTimeout(function() {
@@ -1191,8 +1193,12 @@ function onTableDown(event) {
 }
 
 function showWhatMakes(paint) {
-  speakText(paint.name, { rate: 0.95 });
-  paintRecipe(paint).forEach(function(key) { flashHintEl(jarFor(key)); });
+  const recipe = paintRecipe(paint, paintBox);
+  sayMix(paint, recipe);
+  showName(paint, recipe, true);
+  for (const key of new Set(recipe)) {
+    flashHintEl(jarFor(key) || boxEl.querySelector('[data-paint="' + key + '"]'));
+  }
 }
 
 function onWishTap(event) {
@@ -1203,7 +1209,7 @@ function onWishTap(event) {
     void wishThingEl.offsetWidth;
     wishThingEl.classList.add('is-poked');
   }
-  if (locked) speakText(goal.name, { rate: 0.9 });
+  if (locked) sayMix(goal, poured);
   else sayWish();
 }
 

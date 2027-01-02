@@ -89,14 +89,15 @@ atEverySize(function (test) {
     await expect(page.locator('#wish-thing')).toHaveClass(/is-painted/);
     const heard = await page.evaluate(function () { return heard.texts; });
     const made = await page.evaluate(function () { return goal.name; });
-    expect(heard.slice(-3)).toEqual(recipe.concat(made));
+    const first = recipe[0][0].toUpperCase() + recipe[0].slice(1);
+    expect(heard.slice(-3)).toEqual(recipe.concat(first + ' and ' + recipe[1] + ' make ' + made + '!'));
   });
 
   test('Make It: once only the wash button can help, it lights at once, and a pot answers every quick tap', async ({ page, open, press }) => {
     await standInVoice(page, 120);
     await openPaint(page, open);
     await page.clock.runFor(900);
-    const wrong = await page.evaluate(function () { return sources.concat(['red', 'yellow', 'blue']).find(function (key) { return PIGMENT_KEYS.includes(key) && !isPaintInRecipe(goal, key); }); });
+    const wrong = await page.evaluate(function () { return PAINT_LEVELS[0].pots.find(function (key) { return !isPaintInRecipe(goal, key); }); });
     const pot = page.locator('.paint-shelf [data-paint="' + wrong + '"]');
     await press(pot);
     await page.clock.runFor(400);
@@ -160,11 +161,38 @@ atEverySize(function (test) {
     await page.clock.runFor(300);
     await page.evaluate(function () { heard.texts.length = 0; });
     await press(page.locator('.paint-well[data-paint="green"]'));
-    expect(await page.evaluate(function () { return heard.texts; })).toEqual(['green']);
+    expect(await page.evaluate(function () { return heard.texts; })).toEqual(['Yellow and blue make green!']);
     expect(await page.evaluate(function () {
       return Array.from(document.querySelectorAll('.paint-shelf .hint-flash')).map(function (jar) { return jar.dataset.paint; });
     })).toEqual(['yellow', 'blue']);
     await proof('what-makes-green');
+  });
+
+  test('paint.html explains a mix, then shows the purple already in the bowl when she adds red', { tag: '@core' }, async ({ page, open, press, proof }) => {
+    await standInVoice(page, 120);
+    await openPaint(page, open);
+    await press(page.locator('.mode-btn[data-mode="freeplay"]'));
+    const red = page.locator('.paint-shelf [data-paint="red"]');
+    await press(red);
+    await press(page.locator('.paint-shelf [data-paint="blue"]'));
+    await page.clock.runFor(6000);
+    await expect(page.locator('#paint-name')).toHaveText('purple');
+    expect(await page.evaluate(function () { return heard.texts.at(-1); })).toBe('Red and blue make purple!');
+    await press(page.locator('.paint-well[data-paint="red-purple"]'));
+    await expect(page.locator('#paint-name')).toHaveClass(/is-recipe/);
+    await expect(page.locator('.paint-well[data-paint="purple"]')).toHaveClass(/hint-flash/);
+    await expect(page.locator('#paint-name .paint-sum__drop')).toHaveCount(3);
+    await proof('magenta-recipe');
+    await press(red);
+    await page.clock.runFor(5000);
+    await expect(page.locator('#paint-name')).not.toHaveClass(/is-recipe/);
+    await expect(page.locator('#paint-name')).toHaveText('magenta');
+    expect(await page.evaluate(function () { return heard.texts.at(-1); })).toBe('Two scoops of purple and one scoop of red make magenta!');
+    const drops = await page.locator('#paint-name .paint-sum__drop').evaluateAll(function (dots) {
+      return dots.map(function (dot) { return dot.style.getPropertyValue('--drop'); });
+    });
+    expect(drops).toEqual(await page.evaluate(function () { return ['purple', 'purple', 'red'].map(function (key) { return mixHex(paintByKey(key).parts); }); }));
+    await proof('magenta');
   });
 
   test('Free Play: yellow and blue swirl, turn green, and green joins the paint box', async ({ page, open, press, proof }) => {

@@ -136,3 +136,24 @@ test('the shader is written from the same pigments', () => {
     p.K.concat(p.S).forEach((v) => assert.ok(glsl.includes(v.toFixed(5)), 'missing ' + v));
   });
 });
+
+test('she hears the ingredients, their amounts when they differ, and the color they make', () => {
+  assert.strictEqual(paint.paintMixWords(['red', 'blue'], paint.paintByKey('purple')), 'Red and blue make purple!');
+  assert.strictEqual(paint.paintMixWords(['purple', 'purple', 'red'], paint.paintByKey('red-purple')), 'Two scoops of purple and one scoop of red make magenta!');
+  assert.strictEqual(paint.paintMixWords(['red', 'yellow', 'blue'], paint.paintByKey('brown')), 'Red, yellow and blue make brown!');
+  assert.strictEqual(paint.paintMixWords(['purple', 'red'], paint.paintByKey('berry')), 'Purple and red make berry!');
+});
+
+test('a recipe can use a color she has in the box without changing the mix', () => {
+  const magenta = paint.paintByKey('red-purple');
+  assert.deepStrictEqual(paint.paintRecipe(magenta, {}), ['red', 'red', 'blue']);
+  assert.deepStrictEqual(paint.paintRecipe(magenta, { purple: true }), ['purple', 'purple', 'red']);
+  assert.deepStrictEqual(paint.paintRecipe(paint.paintByKey('peach'), { orange: true }), ['orange', 'white']);
+  const fullBox = Object.fromEntries(paint.PAINTS.map(function (p) { return [p.key, true]; }));
+  for (const goal of paint.PAINTS.filter(function (p) { return !paint.PIGMENT_KEYS.includes(p.key); })) {
+    const recipe = paint.paintRecipe(goal, fullBox);
+    assert.ok(!recipe.includes(goal.key));
+    const bowl = recipe.reduce((b, key) => paint.pourInto(b, paint.paintByKey(key).parts), paint.emptyBowl());
+    assert.ok(paint.mixDistance(bowl.parts, goal.parts) < 0.001, goal.name);
+  }
+});

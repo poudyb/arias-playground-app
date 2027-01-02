@@ -158,6 +158,13 @@ body {
     transition: opacity 0.2s ease, transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
     pointer-events: none;
   }
+.paint-name.is-long { font-size: calc(var(--bowl, 500px) * 0.045); }
+.paint-name.is-recipe {
+    z-index: 1;
+    bottom: auto;
+    top: 1%;
+    border-style: dashed;
+  }
 .paint-sum__drop {
     display: inline-block;
     width: 0.78em;
