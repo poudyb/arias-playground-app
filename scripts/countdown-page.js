@@ -43,9 +43,8 @@ function pop(el) {
   el.classList.add('pops');
 }
 
-function showCount(text, down) {
+function showCount(text) {
   countEl.textContent = text;
-  ball.style.setProperty('--down', down);
   ball.classList.toggle('is-fifteen', text === FAVORITE);
   ball.classList.toggle('is-year', text > FROM);
   pop(countEl);
@@ -79,11 +78,11 @@ function ready() {
   forgetTimers();
   cancelSpeech();
   document.body.dataset.stage = 'ready';
-  showCount(FROM, 0);
+  showCount(FROM);
 }
 
 function countTo(number) {
-  showCount(number, (FROM - number) / FROM);
+  showCount(number);
   const isSpoken = number === FAVORITE || number <= VOICE_JOINS_AT;
   if (isSpoken) cryOut([WORDS[number]]);
   else {
@@ -111,7 +110,7 @@ function start() {
 
 function celebrate() {
   document.body.dataset.stage = 'party';
-  showCount(newYear(), 1);
+  showCount(newYear());
   cryOut(['Happy New Year!']);
   audio.playFanfare();
   for (let at = 0; at < PARTY_SECONDS * 1000; at += 550) {
@@ -219,5 +218,6 @@ window.addEventListener('pagehide', ready);
 document.addEventListener('visibilitychange', function() {
   if (document.hidden) ready();
 });
+ball.style.setProperty('--count-seconds', FROM + 's');
 fitSky();
 showTime();

@@ -91,8 +91,13 @@ body {
   font: 800 calc(var(--ball) * 0.52) / 1 var(--font-letters);
   background: radial-gradient(circle at 35% 28%, #fff 0%, #ffe680 38%, #ffb02e 100%);
   box-shadow: 0 0 60px rgba(255, 214, 102, 0.75);
-  transform: translateY(calc(var(--down, 0) * (100vh - 36px - min(17vw, 17vh) - var(--ball))));
   transition: transform 0.9s ease-in-out;
+}
+[data-stage='counting'] .ball, [data-stage='party'] .ball {
+  transform: translateY(calc(100vh - 36px - min(17vw, 17vh) - var(--ball)));
+}
+[data-stage='counting'] .ball {
+  transition: transform var(--count-seconds) linear;
 }
 [data-stage='ready'] .ball {
   animation: beckon 1.4s ease-in-out infinite;

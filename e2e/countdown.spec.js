@@ -75,6 +75,17 @@ atEverySize(function (test) {
     const ball = await page.locator('#ball').boundingBox();
     await press(page.locator('#app-main'), { position: { x: ball.x - 60, y: ball.y + 200 } });
     await expect(page.locator('#count')).toHaveText('20');
+    const slide = await page.evaluate(function () {
+      const fall = document.getElementById('ball').getAnimations().find(function (move) { return move.transitionProperty === 'transform'; });
+      const heights = [4200, 4500, 4800, 5100].map(function (at) {
+        fall.currentTime = at;
+        return document.getElementById('ball').getBoundingClientRect().top;
+      });
+      return { lasts: fall.effect.getTiming().duration, steps: heights.slice(1).map(function (height, i) { return height - heights[i]; }) };
+    });
+    expect(slide.lasts, 'down the whole time, to the bottom at zero').toBe(20000);
+    slide.steps.forEach(function (step) { expect(step, 'moving between the numbers too, always as fast').toBeCloseTo(slide.steps[0], 0); });
+    expect(slide.steps[0]).toBeGreaterThan(2);
     await page.clock.runFor(5300);
     await expect(page.locator('#count')).toHaveText('15');
     await expect(page.locator('#ball')).toHaveClass(/is-fifteen/);
