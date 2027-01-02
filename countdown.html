@@ -16,6 +16,7 @@
 
 <a href="index.html" class="home-btn" id="link-home" aria-label="Back to games">← Home</a>
 <div class="wall-clock" id="wall-clock"></div>
+<div class="friends" aria-hidden="true"><i></i><i></i><i></i></div>
 <canvas class="sky" id="sky" aria-hidden="true"></canvas>
 
 <main id="app-main">
@@ -25,17 +26,21 @@
   <div class="wish" id="wish" aria-hidden="true"><span>Happy</span> <span>New</span> <span>Year!</span></div>
 </main>
 
+<div class="acts" id="acts" aria-hidden="true"></div>
+
 <div class="party" id="party">
-  <button type="button" data-sound="playHop" aria-label="Party hat">🥳</button>
-  <button type="button" data-sound="playChime" aria-label="Bell">🔔</button>
-  <button type="button" data-sound="playSnap" aria-label="Clink">🥂</button>
-  <button type="button" data-sound="playKnock" aria-label="Drum">🥁</button>
-  <button type="button" data-sound="playFanfare" aria-label="Trumpet">🎺</button>
+  <button type="button" data-act="blower" aria-label="Party blower">🥳</button>
+  <button type="button" data-act="bell" aria-label="Bell">🔔</button>
+  <button type="button" data-act="clink" aria-label="Clink">🥂</button>
+  <button type="button" data-act="drum" aria-label="Drum">🥁</button>
+  <button type="button" data-act="trumpet" aria-label="Trumpet">🎺</button>
 </div>
 
 <script src="shared/touch-guard.js"></script>
 <script src="shared/feedback.js"></script>
 <script src="shared/speech.js"></script>
+<script src="shared/party-sounds.js"></script>
+<script src="shared/party-acts.js"></script>
 <script src="scripts/countdown-page.js"></script>
 </body>
 </html>

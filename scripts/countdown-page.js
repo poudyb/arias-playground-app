@@ -18,6 +18,8 @@ const sky = document.getElementById('sky');
 const pen = sky.getContext('2d');
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const audio = createAudioFeedback();
+const sounds = createPartySounds(audio);
+const acts = createPartyActs(document.getElementById('acts'), burst);
 
 let timers = [];
 let sparks = [];
@@ -107,9 +109,9 @@ function celebrate() {
   later(Math.max(at, PARTY_SECONDS * 1000) + 1500, ready);
 }
 
-function burst(x, y) {
+function burst(x, y, size = 1) {
   const color = COLORS[Math.floor(Math.random() * COLORS.length)];
-  const reach = Math.min(innerWidth, innerHeight) * 0.42;
+  const reach = Math.min(innerWidth, innerHeight) * 0.42 * size;
   const many = sparks.length > 300 ? 0 : 36;
   for (let i = 0; i < many; i++) {
     const angle = i / many * Math.PI * 2;
@@ -191,9 +193,8 @@ document.getElementById('party').addEventListener('click', function(event) {
   const toy = event.target.closest('button');
   if (!toy) return;
   pop(toy);
-  audio[toy.dataset.sound]();
-  const at = toy.getBoundingClientRect();
-  burst(at.left + at.width / 2, innerHeight * 0.45);
+  sounds[toy.dataset.act]();
+  acts[toy.dataset.act](toy);
 });
 
 new ResizeObserver(fitSky).observe(sky);

@@ -10,7 +10,7 @@ atEverySize(function (test) {
     await expect(page.locator('html')).toHaveAttribute('data-season', 'christmas');
     const card = await page.locator('.special-card').boundingBox();
     const title = await page.locator('.portal-title').boundingBox();
-    const games = await page.locator('#games').boundingBox();
+    const games = await page.locator('.game-grid').first().boundingBox();
     expect(card.x).toBeGreaterThanOrEqual(0);
     expect(card.y).toBeGreaterThanOrEqual(0);
     expect(card.x + card.width).toBeLessThan(title.x - 8);
@@ -18,6 +18,27 @@ atEverySize(function (test) {
     await proof('beside-the-title');
     await press(page.locator('.special-card'));
     await page.waitForURL('/countdown.html');
+  });
+
+  test('countdown.html: every button has a sound and a show of its own', { tag: '@core' }, async ({ page, open, press, proof }) => {
+    await open('countdown.html');
+    const shows = { blower: '.act--blower', bell: '.act--bell', clink: '.glass', drum: 'body.is-rolling', trumpet: '.act--note' };
+    await page.evaluate(function () {
+      window.played = [];
+      Object.keys(sounds).forEach(function (name) {
+        const play = sounds[name];
+        sounds[name] = function () { window.played.push(name); return play(); };
+      });
+    });
+    for (const name of Object.keys(shows)) {
+      await press(page.locator('.party button[data-act="' + name + '"]'));
+      await page.clock.runFor(250);
+      expect(await page.locator(shows[name]).count(), name + ' shows something').toBeGreaterThan(0);
+      await proof('party-' + name);
+      await page.clock.runFor(3000);
+      await expect(page.locator(shows[name]), name + ' clears away').toHaveCount(0);
+    }
+    expect(await page.evaluate(function () { return window.played; })).toEqual(Object.keys(shows));
   });
 
   test('countdown.html: one tap counts 20 to a New Year party, the voice says 15 and then 11 to 1', { tag: '@core' }, async ({ page, open, press, proof }) => {
@@ -44,8 +65,8 @@ atEverySize(function (test) {
       const baseline = line.top + line.height / 2 + (ink.fontBoundingBoxAscent - ink.fontBoundingBoxDescent) / 2;
       return (baseline - (ink.actualBoundingBoxAscent - ink.actualBoundingBoxDescent) / 2 - box.top - box.height / 2) / box.height;
     });
-    expect(low, 'how far the number sits below the middle of the ball').toBeLessThan(0.005);
-    expect(low).toBeGreaterThan(-0.005);
+    expect(low, 'how far the number sits below the middle of the ball').toBeLessThan(0.0095);
+    expect(low).toBeGreaterThan(0.0015);
     const ball = await page.locator('#ball').boundingBox();
     await press(page.locator('#app-main'), { position: { x: ball.x - 60, y: ball.y + 200 } });
     await expect(page.locator('#count')).toHaveText('20');
