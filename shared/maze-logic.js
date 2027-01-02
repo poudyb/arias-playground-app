@@ -75,7 +75,7 @@ const MAZE_STEPS = {
 // the point she stands on; she stops when that circle touches a hedge or pond.
 const MAZE_BODY_RADIUS = 0.3;
 // Close enough to the friend to say hello: she stops right beside them.
-const MAZE_FRIEND_REACH = 0.85;
+const MAZE_FRIEND_REACH = 0.52;
 const MAZE_WALK_SPEED = 2.4;
 // A tap this close to her own feet is not a walk anywhere.
 const MAZE_TAP_DEADZONE = 0.15;

@@ -271,6 +271,7 @@ body {
     filter: drop-shadow(0 3px 3px rgba(27, 94, 32, 0.3));
     -webkit-user-drag: none;
   }
+.maze-piece--friend img { pointer-events: auto; }
 /* A soft shadow on the grass under each of them, the same for both. */
 .maze-piece__body::before {
     content: "";

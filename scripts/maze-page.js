@@ -452,7 +452,7 @@ function onStageTap(event) {
   if (!canTap()) return;
   quietForHerTap();
   const fieldRect = fieldEl.getBoundingClientRect();
-  const point = {
+  const point = friendEl.contains(event.target) ? mazeCellCenter(board.goal) : {
     x: (event.clientX - fieldRect.left) / tile,
     y: (event.clientY - fieldRect.top) / tile
   };

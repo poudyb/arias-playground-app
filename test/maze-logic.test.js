@@ -152,7 +152,9 @@ test('she stops beside the friend as soon as she reaches them', () => {
   assert.strictEqual(walk.result, 'friend');
   assert.ok(Math.abs(maze.mazeDistance(walk.to, { x: 4.5, y: 1.5 }) - maze.MAZE_FRIEND_REACH) < 0.03);
   const past = maze.mazeWalk(board, { x: 0.5, y: 2.2 }, { x: 4.7, y: 2.2 });
-  assert.strictEqual(past.result, 'friend', 'walking past the friend still says hello');
+  assert.strictEqual(past.result, 'arrive', 'a strip of grass still separates them');
+  const alongside = maze.mazeWalk(board, { x: 0.5, y: 1.95 }, { x: 4.7, y: 1.95 });
+  assert.strictEqual(alongside.result, 'friend', 'walking close enough to brush past still counts');
 });
 
 test('the hint is the farthest spot along the way round she can walk straight to', () => {
