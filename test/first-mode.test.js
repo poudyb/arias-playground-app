@@ -13,7 +13,7 @@ const pages = fs.readdirSync(ROOT).filter(function (name) { return name.endsWith
   return { name: name, tabs: tabs };
 }).filter(function (page) { return page.tabs.length > 0; });
 
-const FREE_PLAY_IS_THE_GAME = ['calculator.html', 'paint.html', 'spelling.html'];
+const FREE_PLAY_IS_THE_GAME = ['calculator.html', 'light.html', 'paint.html', 'spelling.html'];
 
 test('the tabs were found', () => {
   assert.ok(pages.length >= 10, pages.map(function (page) { return page.name; }).join(' '));

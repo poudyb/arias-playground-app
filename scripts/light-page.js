@@ -12,8 +12,10 @@ const presets = [
   { name: 'Red', hue: 0 }, { name: 'Orange', hue: 32 }, { name: 'Yellow', hue: 55 },
   { name: 'Green', hue: 128 }, { name: 'Blue', hue: 216 }, { name: 'Purple', hue: 280 }
 ];
-const choiceCounts = [3, 4, presets.length];
-const ladder = createLadderProgression({ storageKey: 'ariaLightLadder', rungs: choiceCounts.length });
+const pink = { name: 'Pink', hue: 320 };
+const turquoise = { name: 'Turquoise', hue: 180 };
+const rungs = [presets.filter(function (preset) { return preset.name !== 'Orange' && preset.name !== 'Purple'; }), presets, presets.concat(pink, turquoise)];
+const ladder = createLadderProgression({ storageKey: 'ariaLightLadder', rungs: rungs.length });
 const audio = createAudioFeedback();
 setupInteractionUnlock([function() { audio.getAudioCtx(); }]);
 let finger = null;
@@ -37,7 +39,7 @@ function shuffledDeck(items) {
 
 const shapes = Array.from(wish.querySelectorAll('path'));
 const nextShape = shuffledDeck(shapes);
-const nextColor = shuffledDeck(presets);
+const nextColors = rungs.map(shuffledDeck);
 
 function stopLight() {
   finger = null;
@@ -107,7 +109,6 @@ const hints = createHintNudge({
     positionOnWheel(guide, { hue: target.hue, radius: 0.8 });
     guide.hidden = false;
     flashHintEl(guide);
-    flashHintEl(choices.children[presets.indexOf(target)]);
     if (speak) promptLight();
   }
 });
@@ -115,18 +116,13 @@ const hints = createHintNudge({
 function dealLight() {
   nextRound = null;
   stage.classList.remove('matched');
-  target = nextColor();
+  const last = target;
+  const draw = nextColors[ladder.getRung()];
+  do target = draw(); while (target === last);
   const picture = nextShape();
   shapes.forEach(function (shape) { shape.toggleAttribute('hidden', shape !== picture); });
   wish.style.color = lightColor(target);
   wish.setAttribute('aria-label', 'Match ' + target.name);
-  const others = presets.filter(function (preset) { return preset !== target; });
-  const shown = shuffleWith(others, Math.random).slice(0, choiceCounts[ladder.getRung()] - 1);
-  presets.forEach(function (preset, index) {
-    const button = choices.children[index];
-    button.hidden = preset !== target && !shown.includes(preset);
-    button.classList.remove('hint-flash');
-  });
   misses = 0;
   assisted = false;
   light({ hue: 0, radius: 0 });
@@ -143,7 +139,6 @@ function finishMatch() {
     stats.matched++;
     if (!misses && !assisted) stats.unassisted++;
   });
-  choices.children[presets.indexOf(target)].classList.remove('hint-flash');
   stage.classList.add('matched');
   audio.playMatchTone();
   const box = bulb.getBoundingClientRect();
@@ -264,7 +259,7 @@ function setMode(mode) {
   rememberSessionMode(LIGHT_KEY, mode);
   modeButtons.forEach(function (button) { button.classList.toggle('active', button.dataset.mode === mode); });
   stage.dataset.mode = mode;
-  strand.hidden = mode !== 'freeplay';
+  strand.hidden = choices.hidden = mode !== 'freeplay';
   wish.hidden = mode === 'freeplay';
   bulb.setAttribute('aria-label', wish.hidden ? 'Next color' : 'Show me');
   if (mode === 'match') {
@@ -272,10 +267,6 @@ function setMode(mode) {
     return;
   }
   target = null;
-  Array.from(choices.children).forEach(function (button) {
-    button.hidden = false;
-    button.classList.remove('hint-flash');
-  });
   light(freeColor);
 }
 
@@ -286,7 +277,7 @@ modeButtons.forEach(function (button) {
 });
 
 function startLight() {
-  setMode(readSessionMode(LIGHT_KEY, 'match') === 'freeplay' ? 'freeplay' : 'match');
+  setMode(readSessionMode(LIGHT_KEY, 'freeplay') === 'match' ? 'match' : 'freeplay');
 }
 
 initGamePage({ session, stop: stopLight, start: startLight, onResume: startLight });

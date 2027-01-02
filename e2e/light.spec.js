@@ -1,11 +1,23 @@
 const { atEverySize, expect, standInVoice, test } = require('./play');
 
+const AT = { Red: 355, Orange: 30, Yellow: 60, Green: 120, Turquoise: 180, Blue: 230, Purple: 275, Pink: 320 };
+
+function wanted(page) {
+  return page.locator('#wish').getAttribute('aria-label').then(function (label) { return label.split(' ')[1]; });
+}
+
+async function touchOnWheel(page, name) {
+  const box = await page.locator('#wheel').boundingBox();
+  const angle = AT[name] * Math.PI / 180;
+  await page.mouse.click(box.x + box.width * (0.5 + Math.sin(angle) * 0.43), box.y + box.height * (0.5 - Math.cos(angle) * 0.43));
+}
+
 atEverySize(function (test) {
   test('light.html follows her finger, the presets and a tap on the bulb', { tag: '@core' }, async ({ page, open, press, proof, openFromHome }) => {
     await standInVoice(page, 300);
     await open('index.html');
     await openFromHome('light.html');
-    await press(page.locator('[data-mode="freeplay"].mode-btn'));
+    await expect(page.locator('[data-mode="freeplay"].mode-btn'), 'she starts by playing with the light').toHaveClass(/active/);
     const bulb = page.locator('#bulb svg');
     const wheel = page.locator('#wheel');
     await press(wheel);
@@ -39,23 +51,22 @@ atEverySize(function (test) {
   test('light.html shows one color, helps on request and deals the next match by itself', { tag: '@core' }, async ({ page, open, press, proof }) => {
     await standInVoice(page, 300);
     await open('light.html');
+    await press(page.locator('.mode-btn[data-mode="match"]'));
     const wish = page.locator('#wish');
-    const name = (await wish.getAttribute('aria-label')).split(' ')[1];
-    const right = page.locator('#choices [aria-label="' + name + '"]');
-    await expect(page.locator('#choices button:visible')).toHaveCount(3);
+    const name = await wanted(page);
+    await expect(page.locator('#choices button:visible'), 'only the wheel makes the color').toHaveCount(0);
     await press(wish);
     await page.clock.runFor(400);
     expect(await page.evaluate(function () { return window.heard.texts; })).toContain('Make the light ' + name.toLowerCase() + '!');
     await page.setViewportSize({ width: 375, height: 547 });
     await page.clock.runFor(600);
     await proof('first-match');
-    await press(page.locator('#choices button:visible:not([aria-label="' + name + '"])').first());
+    await touchOnWheel(page, name === 'Red' ? 'Green' : 'Red');
     await expect(wish).toHaveAttribute('aria-label', 'Match ' + name);
     await press(page.locator('#bulb'));
-    await expect(right).toHaveClass(/hint-flash/);
     await expect(page.locator('#guide')).toBeVisible();
     await proof('help');
-    await press(right);
+    await touchOnWheel(page, name);
     await expect(page.locator('#app-main')).toHaveClass(/matched/);
     await expect(page.locator('#guide')).toBeHidden();
     await page.clock.runFor(250);
@@ -68,8 +79,8 @@ atEverySize(function (test) {
   test('light.html keeps six lights to play back and switches modes during a cheer', async ({ page, open, press, proof }) => {
     await standInVoice(page, 300);
     await open('light.html');
-    const name = (await page.locator('#wish').getAttribute('aria-label')).split(' ')[1];
-    await press(page.locator('#choices [aria-label="' + name + '"]'));
+    await press(page.locator('.mode-btn[data-mode="match"]'));
+    await touchOnWheel(page, await wanted(page));
     await press(page.locator('.mode-btn[data-mode="freeplay"]'));
     await page.clock.runFor(2000);
     await expect(page.locator('#wish')).toBeHidden();
@@ -82,18 +93,20 @@ atEverySize(function (test) {
   });
 });
 
-test('light.html accepts a whole sweep as one try and works through every color before repeating', async ({ page, open, proof }) => {
+test('light.html accepts a whole sweep as one try and works up to every color', async ({ page, open, proof }) => {
   await standInVoice(page, 300);
   await open('light.html');
+  await page.locator('.mode-btn[data-mode="match"]').click();
   const seen = new Set();
   const wheel = page.locator('#wheel');
   const box = await wheel.boundingBox();
-  for (const count of [3, 3, 3, 4, 4, 4, 6]) {
-    const name = (await page.locator('#wish').getAttribute('aria-label')).split(' ')[1];
-    if (seen.size < 6) expect(seen.has(name)).toBe(false);
+  let last = null;
+  for (let i = 0; i < 16; i++) {
+    const name = await wanted(page);
+    expect(name, 'a new color each time').not.toBe(last);
+    last = name;
     seen.add(name);
-    await expect(page.locator('#choices button:visible')).toHaveCount(count);
-    const angle = { Red: 355, Orange: 30, Yellow: 60, Green: 120, Blue: 230, Purple: 275 }[name] * Math.PI / 180;
+    const angle = AT[name] * Math.PI / 180;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
@@ -105,5 +118,6 @@ test('light.html accepts a whole sweep as one try and works through every color 
     await expect(page.locator('#app-main')).toHaveClass(/matched/);
     await page.clock.runFor(1900);
   }
-  await proof('all-six');
+  expect(Array.from(seen).sort(), 'the harder ones come as she gets them').toEqual(Object.keys(AT).sort());
+  await proof('every-color');
 });

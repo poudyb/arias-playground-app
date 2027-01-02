@@ -146,7 +146,6 @@ body {
 #app-main[data-mode="freeplay"] { position: relative; padding-top: 7dvh; }
 #app-main[data-mode="freeplay"] #bulb { --size: 22dvh; }
 #app-main[data-mode="freeplay"] #wheel { width: min(86vw, 40dvh); }
-#choices button.hint-flash { animation: light-up 500ms ease-in-out 2; }
 @keyframes light-up {
   45% { transform: scale(1.14); filter: drop-shadow(0 0 9px white); }
 }
@@ -164,10 +163,10 @@ body {
   #wish { width: min(17vw, 33dvh); }
   #connection { width: 7vw; }
   #wheel, #app-main[data-mode="freeplay"] #wheel { grid-column: 2; grid-row: 1 / 3; width: min(46vw, 71dvh); }
+  #app-main[data-mode="match"] #lights { grid-row: 1 / 3; }
   #choices { gap: 1.2vw; }
   #choices button { width: min(6vw, 13dvh); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #app-main.matched #lights, #guide.hint-flash, #choices button.hint-flash { animation: none; }
-  #choices button.hint-flash { outline: 5px solid #ffe888; }
+  #app-main.matched #lights, #guide.hint-flash { animation: none; }
 }

@@ -34,7 +34,7 @@ const FINISHES = [
   ['tangram.html', null, function () { finishPuzzle(); }],
   ['write.html', 'letters', function () { startParty(); board.wake(); }],
   ['write.html', 'words', function () { startParty(); board.wake(); }],
-  ['light.html', 'match', function () { document.querySelector('#choices [aria-label="' + target.name + '"]').click(); }],
+  ['light.html', 'match', function () { choose(target); }],
   ['paint.html', 'make', function () { finishWish(); }],
   ['fishing.html', 'catch', function () { finish.catchThem(); }],
   ['maze.html', null, function () { finishMazeBoard(); }],
