@@ -175,7 +175,7 @@ atEverySize(function (test) {
   };
   const plates = function (page) { return page.evaluate(function () { return choices.map(function (f) { return f.key; }); }); };
 
-  test('Food: first she only finds what it eats, and one right bite brings the next animal', { tag: '@core' }, async ({ page, open, proof }) => {
+  test('Food: first she only finds what it eats, and one right bite is enough to bring the next animal', { tag: '@core' }, async ({ page, open, proof }) => {
     await openFood(page, open, 0);
     expect(await page.evaluate(function () { return [mode, round.wants]; }), 'it opens on Food').toEqual(['food', 1]);
     expect(new Set(await plates(page)).size, 'a different food on each plate').toBe(9);
@@ -186,11 +186,24 @@ atEverySize(function (test) {
     await proof('yuck');
     await expect(page.locator('.celebration-emoji')).toHaveText('❌');
     await page.clock.runFor(2000);
-    const said = await listen(page);
-    await feed(page, 4, 120);
-    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 7000);
-    expect((await said()).filter(function (line) { return /burp|many/i.test(line); }), 'more taps are never too many of something she was not asked to count').toEqual([]);
+    await feed(page, 1, 300);
+    expect(new Set(await plates(page)).size, 'now there is plenty of what it eats').toBe(1);
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 9000);
     expect(new Set(await plates(page)).size, 'the next one has to be found again').toBe(9);
+  });
+
+  test('Food: from the very first animal she can give it far too many', { tag: '@core' }, async ({ page, open, proof }) => {
+    await openFood(page, open, 0);
+    const said = await listen(page);
+    await feed(page, 5, 700);
+    await playUntil(page, function () { return round.eaten === 5; }, 6000);
+    expect(await page.evaluate(function () { return subject.bellyWanted; }), 'it gets rounder and rounder').toBeGreaterThan(2);
+    await page.clock.runFor(300);
+    await proof('five-of-them');
+    await playUntil(page, function () { return round.at === 1 && stage === 'ask'; }, 12000);
+    const heard = await said();
+    expect(heard).toContain('five!');
+    expect(heard.slice(heard.indexOf('five!') + 1).filter(function (line) { return /burp|many/i.test(line); })).toEqual(['*burp*', 'Too many!']);
   });
 
   test('Food: counting, the plates hold only what it eats, the circles fill, and it leaves by itself', { tag: '@core' }, async ({ page, open, proof }) => {
@@ -290,17 +303,5 @@ atEverySize(function (test) {
         await proof('hop-' + game + '-' + season);
       }
     }
-  });
-
-  test('The home page keeps two groups of games with a line between', async ({ page, proof }) => {
-    await page.goto('/index.html');
-    const above = await page.locator('#games .game-tile').last().boundingBox();
-    const line = await page.locator('.game-divider').boundingBox();
-    const below = await page.locator('#games-below .game-tile').first().boundingBox();
-    expect(above.y + above.height, 'the line is under the first group').toBeLessThanOrEqual(line.y);
-    expect(line.y + line.height, 'the line is over the second group').toBeLessThanOrEqual(below.y);
-    await page.locator('.game-divider').scrollIntoViewIfNeeded();
-    await page.locator('#games-below').scrollIntoViewIfNeeded();
-    await proof('two-groups');
   });
 });

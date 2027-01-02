@@ -975,6 +975,7 @@ function nextFriend(wait) {
   round.ate = [];
   round.waiting = [];
   round.eating = false;
+  round.found = false;
   round.counted = null;
   round.wants = round.level.counts ? round.level.counts[Math.floor(Math.random() * round.level.counts.length)] : 1;
   const key = round.queue[round.at];
@@ -999,7 +1000,7 @@ function nextFriend(wait) {
 }
 
 function isCounting() {
-  return mode === 'food' && round.wants > 1;
+  return mode === 'food' && (round.wants > 1 || round.found);
 }
 
 function layFoods(keyOf) {
@@ -1098,7 +1099,7 @@ const DEEPER_EACH = 0.07;
 const BIG_BURP_HOLD = 0.3;
 const TOO_MANY_AFTER_BURP = 0.5;
 const BIG_BURP_SECONDS = 2;
-const ROOM_FOR_ONE_MORE_SECONDS = 1.5;
+const ROOM_FOR_ONE_MORE_SECONDS = 3;
 const ALL_DONE_SECONDS = 0.9;
 const PARTY_BURP_HOLD = 0.3;
 const PARTY_BURP_GAP = 0.45;
@@ -1108,6 +1109,10 @@ function eat(food) {
   const about = FRIEND_FOODS[food.key];
   const bite = round.wants > FRIEND_DOTS_MOST || round.eaten >= round.wants || round.waiting.length ? GULP : BITE;
   round.eating = true;
+  if (!isCounting()) {
+    round.found = true;
+    layFoods(function() { return food.key; });
+  }
   actor.mouthWanted = 1;
   sendFood(food, function() {
     const m = mouthOf(actor);
@@ -1138,13 +1143,7 @@ function eat(food) {
         stage = 'ask';
         audio.playMatchTone();
         feel(actor, 'happy', 0.6);
-        if (!isCounting()) {
-          say(about.word);
-          stage = 'show';
-          fed(actor);
-          return;
-        }
-        say(FRIEND_NUMBER_WORDS[round.eaten] + '!');
+        say(round.wants === 1 && round.eaten === 1 ? about.word : FRIEND_NUMBER_WORDS[round.eaten] + '!');
         hint.reset();
         eatWaiting();
       });
@@ -1192,7 +1191,7 @@ function leaveWhenFull() {
       after(BIG_BURP_SECONDS, function() { fed(actor); });
       return;
     }
-    say('All done!');
+    if (round.wants > 1) say('All done!');
     if (round.level.number) countOver();
     else fed(actor);
   });
