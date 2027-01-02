@@ -26,6 +26,9 @@ touch first and what she will expect it to do, then play the whole round that wa
 - Never penalize what nobody warned her about. A face, a word like "Too many!" or food
   spat back out all read as a scolding. In Food, an animal given extra eats it all, gets
   rounder and rounder, burps itself back to size and leaves content.
+- Giving an animal far too much is the fun of Food, so she can do it from the very first
+  round: the food she finds fills every plate. The burp has to follow from eating too much
+  where she can see it. Without that it comes from nowhere.
 - When she's done, move on by yourself. She can't know that a check mark means "next";
   she asked for another animal and was stuck. If a button is the only way on, light it
   the moment it's needed.
@@ -49,6 +52,9 @@ touch first and what she will expect it to do, then play the whole round that wa
   Light only keys that can get her there.
 - A supply runs out. She can keep tapping it without filling the screen
   with pieces.
+- A new learning game should feel like Letters, Numbers, Shapes and Colors. If each picture
+  takes working out, start with very few: Opposites opened on about 15 and overwhelmed her,
+  so it opens on two.
 - Leave her something to solve and time to solve it. If the pieces start
   in the shape she's making, all she has to do is slide them over.
 - Show her the other pictures before repeating one.
@@ -77,6 +83,10 @@ number yet is that kind of step too, because she carries on from it: it gets
 no X, only the circles showing the gap and a glow on the key that carries on. Reuse the ARASAAC image pool in
 `assets/spelling/` when it fits, and verify the image rather than trusting its
 filename.
+
+A holiday changes only how the pages look, never how a game plays; the README's Holidays
+section has the one exception. A special activity, such as the New Year countdown, is a
+page of its own.
 
 The holiday pictures in `assets/*.webp` are paintings. To change one, have the
 image generator that painted it repaint that part, and blend only that part back
