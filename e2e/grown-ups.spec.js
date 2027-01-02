@@ -66,6 +66,15 @@ atEverySize(function (test) {
     await tab.close();
   });
 
+  test('the grown-ups panel says how smoothly each game ran today', { tag: '@core' }, async ({ page, openFromHome, press, proof }) => {
+    await runOutInMemory(page, openFromHome);
+    await page.mouse.click(200, 60);
+    await page.clock.runFor(600);
+    await press(page.locator('#grown-ups'));
+    if (page.viewportSize().height > 480) await expect(page.locator('.grown-ups__pace')).toContainText(/memory: \d+ a second, \d+% late, longest \d+ ms/);
+    await proof('pace');
+  });
+
   test('each wrong answer rests longer', async ({ page, openFromHome, press, proof }) => {
     await runOutInMemory(page, openFromHome);
     await press(page.locator('#grown-ups'));

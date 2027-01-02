@@ -384,6 +384,14 @@ body.session-ended #session-end-overlay {
   -webkit-tap-highlight-color: transparent;
 }
 
+.grown-ups__pace {
+  margin: 0.8rem 0 0;
+  color: #6b6480;
+  font: 400 0.7rem/1.35 var(--font-ui);
+  text-align: left;
+  white-space: pre-line;
+}
+
 .grown-ups__key:active {
   background: #e2e2e2;
 }
@@ -443,6 +451,7 @@ body.session-ended #session-end-overlay {
   .grown-ups__problem { font-size: 1.5rem; margin-bottom: 0.7rem; }
   .grown-ups__keys { gap: 6px; }
   .grown-ups__key { height: 2.5rem; }
+  .grown-ups__pace { display: none; }
   body .view-freeplay--quiz [class*="-grid--quiz"] {
     min-height: 0;
     grid-template-rows: none;

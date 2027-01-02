@@ -67,6 +67,7 @@ function createGrownUps() {
     '<p class="grown-ups__problem"><span class="grown-ups__sum"></span><span class="grown-ups__answer"></span></p>' +
     '<div class="grown-ups__rest"><span></span></div>' +
     '<div class="grown-ups__keys">' + GROWN_UPS_KEYS.map(grownUpKeyHtml).join('') + '</div>' +
+    '<p class="grown-ups__pace"></p>' +
     '</div>';
   document.body.appendChild(dialog);
 
@@ -74,6 +75,7 @@ function createGrownUps() {
   const sum = dialog.querySelector('.grown-ups__sum');
   const answer = dialog.querySelector('.grown-ups__answer');
   const keys = dialog.querySelectorAll('.grown-ups__key');
+  const pace = dialog.querySelector('.grown-ups__pace');
   const restBar = dialog.querySelector('.grown-ups__rest span');
   let problem = null;
   let typed = '';
@@ -143,6 +145,7 @@ function createGrownUps() {
   return {
     ask: function (whenRight) {
       onRight = whenRight;
+      pace.textContent = PACE.lines().join('\n');
       if (!resting) deal();
       restUntilDue(readGrownUpRest());
       dialog.hidden = false;
